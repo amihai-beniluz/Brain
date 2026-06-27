@@ -1,0 +1,1896 @@
+"""
+CNS Graph Builder — Part 1: Core class structure.
+Build methods (auditory, motor, etc.) will be added in subsequent chunks.
+"""
+import json
+import networkx as nx
+
+
+class CnsGraphBuilder:
+    # ── Anatomical classification ─────────────────────────────────────────────
+    # Midline structures have a single node at x=0.
+    # Every other structure is bilateral (creates _L / _R node pair).
+    MIDLINE = frozenset({
+        # Visual
+        "Optic_Chiasma",
+        # Motor decussations
+        "Pyramidal_Decussation",
+        # Somatosensory decussation
+        "Medial_Lemniscal_Decussation",
+        # Brainstem midline nuclei
+        "Raphe", "PAG", "RVM", "RF", "VTA", "CN_III_VI_Nuclei",
+        # Limbic midline
+        "Mammillary_Bodies",
+        # Hypothalamo-pituitary axis (paired but lie on midline plane)
+        "Post_Pituitary", "Ant_Pituitary",
+        # CSF / ventricular system
+        "Choroid_Plexus", "Lat_Ventricles", "Foramen_Monro", "Third_Vent",
+        "Sylvian_Aq", "Fourth_Vent", "Foramina_LM",
+        "Subarachnoid", "Arachnoid_Gran", "Venous_Sinuses",
+        # Systemic effector pools (treated as single compartments)
+        "Visceral_Organs", "Target_Muscles", "Heart",
+        # Brainstem commissural / decussation landmarks
+        "Posterior_Commissure",
+        # Spinal CSF space
+        "Spinal_Canal",
+    })
+
+    # ── Node display metadata ─────────────────────────────────────────────────
+    # Tuple format: (full_name, abbreviation, description)
+    # abbreviation = "" means no useful short form; just show full_name.
+    NODE_METADATA = {
+        # Visual pathway
+        "Retina":                   ("Retina", "",
+            "Light-sensitive tissue lining the posterior eye; photoreceptors (rods and cones) transduce photons into neural signals."),
+        "LGB":                      ("Lateral Geniculate Body", "LGB",
+            "Primary thalamic relay for visual information; receives retinotopic input and projects via optic radiations to V1."),
+        "V1":                       ("Primary Visual Cortex", "V1",
+            "First cortical visual area (Brodmann area 17); performs edge detection, orientation selectivity, and spatial frequency analysis."),
+        "SC":                       ("Superior Colliculus", "SC",
+            "Midbrain structure coordinating reflexive saccades and orienting responses to visual, auditory, and somatosensory stimuli."),
+        "Pretectal":                ("Pretectal Nucleus", "",
+            "Midbrain pretectal area mediating the pupillary light reflex by relaying retinal signals to the Edinger–Westphal nucleus."),
+        "EW":                       ("Edinger–Westphal Nucleus", "EW",
+            "Parasympathetic preganglionic nucleus of CN III; drives pupil constriction and lens accommodation via the ciliary ganglion."),
+        "Ciliary_G":                ("Ciliary Ganglion", "",
+            "Parasympathetic ganglion in the orbit relaying CN III signals to the constrictor pupillae and ciliary muscles of the eye."),
+        "SCN":                      ("Suprachiasmatic Nucleus", "SCN",
+            "Master circadian pacemaker in the anterior hypothalamus; entrains 24-hour biological rhythms via retinohypothalamic tract input."),
+        "Optic_Chiasma":            ("Optic Chiasm", "",
+            "Midline X-shaped structure where nasal retinal fibers from each eye decussate, enabling contralateral visual field representation."),
+        "Posterior_Commissure":     ("Posterior Commissure", "",
+            "Midline commissural bundle connecting pretectal nuclei bilaterally, mediating the consensual pupillary light reflex."),
+        # Auditory & Language
+        "Cochlear_Nerve":           ("Cochlear Nerve", "CN VIII",
+            "Primary afferent nerve of hearing carrying tonotopically organized signals from cochlear inner hair cells to the brainstem."),
+        "Dorsal_Cochlear_Nucleus":  ("Dorsal Cochlear Nucleus", "DCN",
+            "First central auditory relay; integrates spectral cues and sends predominantly crossed projections via the dorsal acoustic stria."),
+        "Ventral_Cochlear_Nucleus": ("Ventral Cochlear Nucleus", "VCN",
+            "Main cochlear relay nucleus providing bilateral input to superior olivary complexes for binaural sound localization."),
+        "Trapezoid_N":              ("Trapezoid Body Nucleus", "",
+            "Brainstem auditory crossing point containing the MNTB; critical for computing interaural level differences for sound localization."),
+        "SOC":                      ("Superior Olivary Complex", "SOC",
+            "First site of binaural convergence; computes interaural time and level differences (ITD/ILD) for sound localization."),
+        "IC":                       ("Inferior Colliculus", "IC",
+            "Major midbrain auditory integration hub that synthesizes ascending and descending auditory information and coordinates reflexes."),
+        "MGB":                      ("Medial Geniculate Body", "MGB",
+            "Thalamic relay for auditory information; projects tonotopically organized signals to primary auditory cortex."),
+        "Aud_Cortex":               ("Primary Auditory Cortex", "A1",
+            "Tonotopically organized cortex on Heschl's gyrus (Brodmann areas 41/42) processing frequency, timing, and acoustic features."),
+        "Wernicke":                 ("Wernicke's Area", "",
+            "Left posterior superior temporal language area essential for speech comprehension and semantic processing."),
+        "Broca":                    ("Broca's Area", "",
+            "Left inferior frontal gyrus (Brodmann areas 44/45) critical for speech production, syntactic processing, and verbal working memory."),
+        # Motor pathway
+        "M1":                       ("Primary Motor Cortex", "M1",
+            "Precentral gyrus layer-V Betz cells generating corticospinal and corticobulbar commands for precise voluntary movements."),
+        "Internal_Capsule":         ("Internal Capsule", "IC",
+            "Compact white-matter corridor between thalamus and basal ganglia carrying all major ascending and descending fiber tracts."),
+        "Cerebral_Peduncle":        ("Cerebral Peduncle", "",
+            "Midbrain white-matter bundle containing corticospinal, corticobulbar, and corticopontine tracts descending from cortex."),
+        "Red_Nucleus":              ("Red Nucleus", "RN",
+            "Midbrain tegmental nucleus receiving cerebellar and cortical input; contributes to limb coordination via the rubrospinal tract."),
+        "Medullary_Pyramid":        ("Medullary Pyramid", "",
+            "Ventral medullary bulge formed by the corticospinal tract just before its partial decussation."),
+        "Pyramidal_Decussation":    ("Pyramidal Decussation", "",
+            "Caudal medullary crossing where ~85% of corticospinal fibers decussate to form the contralateral lateral corticospinal tract."),
+        "Ant_Horn":                 ("Anterior Horn", "",
+            "Ventral spinal gray matter containing alpha and gamma motor neurons (lower motor neurons) that directly innervate skeletal muscle."),
+        "Target_Muscles":           ("Target Muscles", "",
+            "Skeletal muscle effector pool receiving lower motor neuron commands via the acetylcholine-mediated neuromuscular junction."),
+        # Somatosensory pathway
+        "DRG":                      ("Dorsal Root Ganglion", "DRG",
+            "Cluster of pseudounipolar first-order somatosensory neurons whose peripheral axons innervate skin, muscles, and joints."),
+        "Dorsal_Column":            ("Dorsal Column", "",
+            "Ipsilateral ascending tracts (gracile and cuneate fasciculi) carrying fine touch, vibration, and proprioception to the medulla."),
+        "DC_Nuclei":                ("Dorsal Column Nuclei", "",
+            "Caudal medullary relay nuclei (nucleus gracilis and cuneatus) whose second-order axons decussate as internal arcuate fibers."),
+        "Medial_Lemniscal_Decussation": ("Medial Lemniscal Decussation", "",
+            "Midline crossing in the caudal medulla where internal arcuate fibers decussate to form the contralateral medial lemniscus."),
+        "VPL":                      ("Ventral Posterolateral Nucleus", "VPL",
+            "Somatotopically organized thalamic nucleus relaying discriminative touch and proprioception from the contralateral body to S1."),
+        "S1":                       ("Primary Somatosensory Cortex", "S1",
+            "Postcentral gyrus (Brodmann areas 3, 1, 2) encoding the body-surface homunculus; processes touch, pain, temperature, and proprioception."),
+        # Limbic system
+        "Hippocampus":              ("Hippocampus", "",
+            "Medial temporal lobe structure essential for episodic and spatial memory encoding; exhibits long-term potentiation as a synaptic learning mechanism."),
+        "Amygdala":                 ("Amygdala", "",
+            "Almond-shaped limbic nucleus orchestrating fear conditioning, emotional memory consolidation, and rapid autonomic threat responses."),
+        "Entorhinal_Ctx":           ("Entorhinal Cortex", "",
+            "Hippocampal gateway cortex containing grid cells; mediates memory consolidation by linking neocortical representations to the hippocampus."),
+        "Cingulate":                ("Cingulate Cortex", "",
+            "Medial cortex integrating emotion, pain, attention, and conflict monitoring with motor and autonomic outputs."),
+        "Nuc_Accumbens":            ("Nucleus Accumbens", "NAc",
+            "Ventral striatal reward hub receiving dopaminergic VTA input; central to motivation, addiction, and reinforcement learning."),
+        "Mammillary_Bodies":        ("Mammillary Bodies", "",
+            "Diencephalic Papez-circuit relay nuclei receiving hippocampal fornix input and projecting to the anterior thalamus for memory processing."),
+        "Thal_Ant":                 ("Anterior Thalamic Nucleus", "",
+            "Papez circuit relay between mammillary bodies and cingulate cortex; critical for spatial navigation and episodic memory encoding."),
+        "PVN":                      ("Paraventricular Nucleus", "PVN",
+            "Hypothalamic nucleus integrating autonomic, neuroendocrine, and limbic signals; releases CRH into the hypophyseal portal system."),
+        "LHA":                      ("Lateral Hypothalamic Area", "LHA",
+            "Hunger-promoting 'feeding center' containing orexin/hypocretin neurons that drive wakefulness, appetite, and sympathetic arousal."),
+        "VMN":                      ("Ventromedial Nucleus", "VMN",
+            "Satiety-promoting hypothalamic nucleus; bilateral lesions cause hyperphagia and disrupt reproductive and energy-balance regulation."),
+        # Higher cortical areas
+        "PFC":                      ("Prefrontal Cortex", "PFC",
+            "Anterior frontal lobe (Brodmann 9/46/10) mediating working memory, executive planning, decision-making, and top-down attentional control."),
+        "Parietal_Assoc":           ("Parietal Association Cortex", "",
+            "Superior parietal lobule integrating visuospatial, proprioceptive, and motor signals for spatial attention and action (dorsal 'where/how' stream)."),
+        "Temporal_Assoc":           ("Temporal Association Cortex", "",
+            "Inferior temporal cortex processing object identity, faces, and semantic content; endpoint of the ventral 'what' visual stream."),
+        "OFC":                      ("Orbitofrontal Cortex", "OFC",
+            "Ventral prefrontal region encoding reward value and stimulus-reinforcement associations; critical for adaptive decision-making."),
+        "Thal_MD":                  ("Mediodorsal Thalamic Nucleus", "MD",
+            "Thalamic relay with reciprocal prefrontal connections regulating working memory gating, cognitive flexibility, and executive function."),
+        # Basal ganglia
+        "Caudate":                  ("Caudate Nucleus", "",
+            "Dorsal striatum head receiving prefrontal input; contributes to cognitive and oculomotor aspects of basal ganglia loops."),
+        "Putamen":                  ("Putamen", "",
+            "Largest sensorimotor portion of the striatum receiving M1 and S1 input; central to direct and indirect pathways for motor control."),
+        "GPi":                      ("Globus Pallidus Interna", "GPi",
+            "Principal GABAergic output of the basal ganglia tonically inhibiting the thalamus; major deep brain stimulation target in Parkinson's disease."),
+        "GPe":                      ("Globus Pallidus Externa", "GPe",
+            "Intermediate basal ganglia nucleus in the indirect pathway; receives striatal inhibition and gates STN activity."),
+        "STN":                      ("Subthalamic Nucleus", "STN",
+            "Excitatory glutamatergic nucleus in the indirect and hyperdirect pathways; DBS target for Parkinson's disease motor symptoms."),
+        "SNc":                      ("Substantia Nigra pars compacta", "SNc",
+            "Dopaminergic midbrain nucleus projecting via the nigrostriatal tract; its degeneration causes the cardinal features of Parkinson's disease."),
+        "SNr":                      ("Substantia Nigra pars reticulata", "SNr",
+            "GABAergic basal ganglia output nucleus homologous to GPi; tonically suppresses superior colliculus saccades."),
+        "Thal_VA":                  ("Ventral Anterior Thalamic Nucleus", "VA",
+            "Basal ganglia-recipient thalamic nucleus relaying disinhibited motor signals back to premotor and supplementary motor cortex."),
+        "Thal_VL":                  ("Ventral Lateral Thalamic Nucleus", "VL",
+            "Cerebellar-recipient thalamic relay projecting to M1; integrates cerebellar timing signals into primary motor cortex output."),
+        # Cerebellar system
+        "Pontine_Nuclei":           ("Pontine Nuclei", "",
+            "Large brainstem relay cluster receiving cortical input and projecting via the middle cerebellar peduncle to the contralateral cerebellar cortex."),
+        "Cerebellar_Ctx_Motor":     ("Cerebellar Cortex — Motor Zone", "",
+            "Lateral cerebellar hemisphere (three-layer cortex) processing motor coordination, timing, and error correction via Purkinje cell output."),
+        "Cerebellar_Ctx_Sensory":   ("Cerebellar Cortex — Sensory Zone", "",
+            "Intermediate and vermal cerebellar cortex integrating proprioceptive and vestibular feedback via spinocerebellar and vestibulocerebellar inputs."),
+        "Dentate":                  ("Dentate Nucleus", "",
+            "Largest deep cerebellar nucleus; receives Purkinje inhibition from the lateral hemisphere and drives Thal_VL via the superior cerebellar peduncle."),
+        "Interposed_Fastigial":     ("Interposed & Fastigial Nuclei", "",
+            "Deep cerebellar nuclei coordinating limb movement and postural tone via rubrospinal and vestibulospinal outputs through the SCP."),
+        "Inf_Olive":                ("Inferior Olive", "",
+            "Medullary climbing-fiber source conveying motor error signals to Purkinje cells; essential for cerebellar motor learning and timing calibration."),
+        # Autonomic & Endocrine
+        "IML":                      ("Intermediolateral Cell Column", "IML",
+            "Lateral horn (T1–L2/3) of the spinal cord containing preganglionic sympathetic neurons that drive the entire sympathetic nervous system."),
+        "Symp_Chain":               ("Sympathetic Chain Ganglia", "",
+            "Paravertebral ganglionic chain housing postganglionic noradrenergic neurons innervating skin, blood vessels, and sweat glands."),
+        "Prevertebral_G":           ("Prevertebral Ganglia", "",
+            "Celiac and mesenteric ganglia containing postganglionic neurons innervating abdominal viscera via splanchnic nerves."),
+        "Adrenal_Medulla":          ("Adrenal Medulla", "",
+            "Chromaffin cells acting as modified postganglionic sympathetic neurons; releases epinephrine and norepinephrine into the bloodstream during stress."),
+        "Adrenal_Cortex":           ("Adrenal Cortex", "",
+            "Steroid-producing cortex releasing cortisol in response to ACTH; mediates the HPA-axis glucocorticoid stress response."),
+        "Thyroid":                  ("Thyroid Gland", "",
+            "Endocrine gland releasing T3/T4 in response to TSH; regulates metabolic rate, thermogenesis, and CNS development."),
+        "NTS":                      ("Nucleus Tractus Solitarius", "NTS",
+            "Primary visceral afferent relay in the dorsal medulla receiving taste, cardiac, respiratory, and gastrointestinal vagal signals."),
+        "Dorsal_Vagus_Nuc":         ("Dorsal Motor Nucleus of Vagus", "",
+            "Preganglionic parasympathetic nucleus of CN X projecting to thoracic and abdominal viscera for 'rest and digest' control."),
+        "Nucleus_Ambiguus":         ("Nucleus Ambiguus", "",
+            "Brainstem nucleus containing preganglionic cardiac parasympathetic neurons (CN X) and motor neurons for swallowing and phonation."),
+        "Salivatory_Nuclei":        ("Salivatory Nuclei", "",
+            "Superior and inferior salivatory nuclei providing parasympathetic innervation to salivary and lacrimal glands via CN VII and IX."),
+        "Insula":                   ("Insular Cortex", "",
+            "Cortex buried within the lateral sulcus integrating interoceptive, gustatory, autonomic, and salience-network signals."),
+        "Heart":                    ("Heart", "",
+            "Cardiac muscle pump regulated by autonomic balance: sympathetic acceleration vs. vagal (parasympathetic) slowing."),
+        "Post_Pituitary":           ("Posterior Pituitary", "",
+            "Neurohypophysis storing and releasing vasopressin (ADH) and oxytocin directly from hypothalamic axon terminals into systemic circulation."),
+        "Ant_Pituitary":            ("Anterior Pituitary", "",
+            "Adenohypophysis releasing tropic hormones (ACTH, TSH, LH, FSH, GH, PRL) under hypothalamic releasing-factor control."),
+        "Visceral_Organs":          ("Visceral Organs", "",
+            "Collective pool of thoracic and abdominal organs (gut, lungs, bladder) receiving bilateral autonomic innervation."),
+        # ARAS & Neuromodulators
+        "Locus_Coeruleus":          ("Locus Coeruleus", "LC",
+            "Primary noradrenergic nucleus in the dorsal pons; broadcasts norepinephrine broadly to cortex and spinal cord, gating arousal and attention."),
+        "Nuc_Basalis":              ("Nucleus Basalis of Meynert", "NBM",
+            "Basal forebrain cholinergic nucleus (Ch4) projecting broadly to neocortex; degeneration is a hallmark of Alzheimer's disease pathology."),
+        "Tuberomammillary":         ("Tuberomammillary Nucleus", "TMN",
+            "Sole source of histaminergic projections to the forebrain; strongly promotes wakefulness and is inhibited by sedating H1-antihistamines."),
+        "Raphe":                    ("Raphe Nuclei", "",
+            "Midline serotonergic brainstem nuclei (B1–B9) modulating mood, sleep–wake transitions, pain sensitivity, and appetite via widespread projections."),
+        "VTA":                      ("Ventral Tegmental Area", "VTA",
+            "Dopaminergic midbrain nucleus giving rise to the mesolimbic (reward) and mesocortical (executive function) dopaminergic pathways."),
+        "RF":                       ("Reticular Formation", "RF",
+            "Core brainstem network spanning medulla, pons, and midbrain; regulates arousal, consciousness, motor tone, and cardiovascular reflexes."),
+        "PAG":                      ("Periaqueductal Gray", "PAG",
+            "Midbrain gray surrounding the cerebral aqueduct; orchestrates descending pain modulation, defensive behaviors, and autonomic responses."),
+        # Sensory & Pain
+        "Olfactory_Receptors":      ("Olfactory Receptor Neurons", "",
+            "Bipolar neurons in the nasal olfactory epithelium expressing odorant receptor proteins; primary afferents of CN I projecting through the cribriform plate."),
+        "Olfactory_Bulb":           ("Olfactory Bulb", "",
+            "First central olfactory relay; glomeruli receive convergent receptor-neuron input and mitral/tufted cells form the olfactory tract."),
+        "Olfactory_Tract":          ("Olfactory Tract", "",
+            "White-matter bundle of mitral and tufted cell axons projecting from the olfactory bulb toward the olfactory trigone."),
+        "Olfactory_Trigone":        ("Olfactory Trigone", "",
+            "Triangular junction where the olfactory tract divides into lateral, medial, and intermediate striae projecting to distinct olfactory targets."),
+        "Olfactory_Tubercle":       ("Olfactory Tubercle", "",
+            "Ventral striatal region integrating olfactory and reward signals; part of the mesolimbic dopamine circuit (anterior perforated substance)."),
+        "Piriform_Ctx":             ("Piriform Cortex", "",
+            "Primary olfactory paleocortex receiving direct olfactory bulb input without thalamic relay; projects to PFC and amygdala for odor evaluation."),
+        "Vestibular_Nerve":         ("Vestibular Nerve", "CN VIII",
+            "Afferent division of CN VIII carrying linear acceleration and rotational head-movement signals from utricle, saccule, and semicircular canals."),
+        "Vestibular_Nuclei":        ("Vestibular Nuclei", "",
+            "Four brainstem nuclei (superior, inferior, medial, lateral) integrating vestibular, visual, and proprioceptive signals for balance and VOR."),
+        "Thal_VPM":                 ("Ventral Posteromedial Nucleus", "VPM",
+            "Thalamic relay for facial somatosensation (CN V) and taste (via NTS); projects to orofacial S1 and gustatory insular cortex."),
+        "Vestibular_Ctx":           ("Vestibular Cortex", "",
+            "Parieto-insular cortex processing vestibular input for spatial orientation and multisensory integration with visual and proprioceptive signals."),
+        "Post_Horn":                ("Posterior Horn", "",
+            "Dorsal spinal gray matter housing interneurons and second-order neurons that process nociceptive, thermal, and mechanosensory signals."),
+        "RVM":                      ("Rostral Ventromedial Medulla", "RVM",
+            "Serotonergic medullary region mediating bidirectional descending pain modulation; off-cells inhibit and on-cells facilitate dorsal horn nociception."),
+        # Trigeminal pathway
+        "Trigeminal_Nerve":         ("Trigeminal Nerve", "CN V",
+            "Largest cranial nerve with three divisions (V1 ophthalmic, V2 maxillary, V3 mandibular) carrying somatosensory signals from the face and head."),
+        "Trigeminal_Mes_Nuc":       ("Trigeminal Mesencephalic Nucleus", "",
+            "Unique intra-brainstem sensory nucleus housing proprioceptive primary afferents from jaw muscles — the only sensory ganglion within the CNS."),
+        "Trigeminal_Principal_Nuc": ("Trigeminal Principal Sensory Nucleus", "",
+            "Main relay for discriminative epicritic touch of the face; homologous to the dorsal column nuclei of the trunk and limbs."),
+        "Trigeminal_Spinal_Nuc":    ("Trigeminal Spinal Nucleus", "",
+            "Elongated medullary/cervical nucleus processing facial pain, temperature, and crude touch; pars caudalis is homologous to the spinal dorsal horn."),
+        "Trigeminal_Lemniscus":     ("Trigeminal Lemniscus", "",
+            "Crossed ascending fiber bundle carrying all trigeminal second-order axons to contralateral VPM (analogous to the medial lemniscus for the body)."),
+        # CSF & Ventricular system
+        "Choroid_Plexus":           ("Choroid Plexus", "",
+            "Specialized ependymal tissue producing ~500 mL/day of CSF from blood plasma via active ion transport within the ventricular system."),
+        "Lat_Ventricles":           ("Lateral Ventricles", "",
+            "C-shaped cavities within each cerebral hemisphere; the largest components of the ventricular system producing and containing CSF."),
+        "Foramen_Monro":            ("Foramen of Monro", "",
+            "Paired interventricular foramina connecting each lateral ventricle to the midline third ventricle for CSF drainage."),
+        "Third_Vent":               ("Third Ventricle", "",
+            "Midline diencephalic cavity flanked by the thalami; CSF passes caudally through the cerebral aqueduct of Sylvius."),
+        "Sylvian_Aq":               ("Cerebral Aqueduct of Sylvius", "",
+            "Narrow midbrain channel connecting the third and fourth ventricles; blockage causes non-communicating (obstructive) hydrocephalus."),
+        "Fourth_Vent":              ("Fourth Ventricle", "",
+            "Rhomboid fossa between the cerebellum and brainstem; CSF exits via the lateral foramina of Luschka and median foramen of Magendie."),
+        "Foramina_LM":              ("Foramina of Luschka & Magendie", "",
+            "Apertures in the fourth ventricle roof (two lateral Luschka + one median Magendie) allowing CSF to escape into the subarachnoid space."),
+        "Subarachnoid":             ("Subarachnoid Space", "",
+            "Fluid-filled space between the arachnoid and pia mater through which CSF circulates around the entire brain and spinal cord."),
+        "Arachnoid_Gran":           ("Arachnoid Granulations", "",
+            "Protrusions of arachnoid membrane into dural venous sinuses that absorb CSF by bulk flow into the venous drainage system."),
+        "Venous_Sinuses":           ("Dural Venous Sinuses", "",
+            "Endothelial-lined dural channels (superior sagittal, transverse, sigmoid, etc.) draining CSF and venous blood toward the jugular veins."),
+        "TRN":                      ("Thalamic Reticular Nucleus", "TRN",
+            "GABAergic shell surrounding the dorsal thalamus; selectively filters and gates thalamocortical transmission during attention and sleep spindles."),
+        "Spinal_Canal":             ("Spinal Central Canal", "",
+            "Ependyma-lined CSF-filled channel running the length of the spinal cord, continuous with the fourth ventricle above."),
+        # Cranial motor & peripheral
+        "Eye_Muscles":              ("Extraocular Muscles", "",
+            "Six muscles per orbit innervated by CN III, IV, and VI executing saccades, smooth pursuit, vergence, and gaze-stabilization reflexes."),
+        "Vestibulospinal_Tract":    ("Vestibulospinal Tract", "VST",
+            "Descending spinal tract from vestibular nuclei regulating postural muscle tone, limb extensor reflexes, and head-body coordination."),
+        "Facial_Nuc_VII":           ("Facial Nucleus", "CN VII",
+            "Brainstem motor nucleus of the facial nerve; lower motor neurons directly innervate all ipsilateral muscles of facial expression."),
+        "Hypoglossal_Nuc_XII":      ("Hypoglossal Nucleus", "CN XII",
+            "Brainstem motor nucleus of the hypoglossal nerve; alpha motor neurons innervate intrinsic and extrinsic tongue muscles for speech and swallowing."),
+        "Facial_Muscles":           ("Facial Muscles", "",
+            "Muscles of facial expression (orbicularis oris, zygomaticus, etc.) receiving CN VII commands for communication and emotional display."),
+        "Tongue_Muscles":           ("Tongue Muscles", "",
+            "Intrinsic and extrinsic tongue muscles innervated by CN XII performing articulation, swallowing, mastication, and taste positioning."),
+        # Spinothalamic
+        "Spinothalamic_Tract":      ("Spinothalamic Tract", "STT",
+            "Contralateral ascending spinal tract (lateral: pain/temperature; anterior: crude touch) projecting from posterior horn to VPL/VPM thalamus."),
+        "Thal_VPL":                 ("Ventral Posterolateral Nucleus — Pain", "VPL",
+            "Thalamic relay for spinothalamic pain and temperature signals from the body; projects to somatosensory cortex for conscious pain localization."),
+        "CN_III_VI_Nuclei":         ("Oculomotor & Abducens Nuclei", "CN III/VI",
+            "Brainstem somatic motor nuclei controlling horizontal (CN VI) and vertical/torsional (CN III) eye movements via extraocular muscles."),
+    }
+
+    # ── Region display properties ─────────────────────────────────────────────
+    REGION_COLORS = {
+        "Cortex":       "#E53935",
+        "Limbic":       "#8E24AA",
+        "Diencephalon": "#1E88E5",
+        "Brainstem":    "#43A047",
+        "Spinal_Cord":  "#FFB300",
+        "Ventricles":   "#00E676",
+        "Peripheral":   "#757575",
+    }
+    REGION_LEVELS = {
+        "Cortex":       0,
+        "Limbic":       1,
+        "Diencephalon": 2,
+        "Brainstem":    3,
+        "Spinal_Cord":  4,
+        "Ventricles":   2,
+        "Peripheral":   5,
+    }
+    # Lateral x-offset per region; Ventricles stay on x=0 (midline plumbing).
+    REGION_X_OFFSET = {
+        "Cortex":       400,
+        "Limbic":       240,
+        "Diencephalon": 120,
+        "Brainstem":     40,
+        "Spinal_Cord":   60,
+        "Peripheral":   320,
+        "Ventricles":     0,
+    }
+
+    # ─────────────────────────────────────────────────────────────────────────
+    def __init__(self):
+        self.G = nx.DiGraph()
+
+    # ── Node creation ─────────────────────────────────────────────────────────
+
+    def add_node_smart(self, base_name, system_name, region, coords_3d,
+                       is_bilateral=True):
+        """
+        Primary node-creation entry point.
+
+        Parameters
+        ----------
+        base_name   : str   Short, underscore-separated anatomical name.
+                            For bilateral nodes this becomes the stem:
+                            e.g. "M1" → "M1_L" and "M1_R".
+        system_name : str   Functional system label (used for grouping / colour in UI).
+        region      : str   Anatomical region key — must be in REGION_COLORS.
+        coords_3d   : tuple (x, y, z) base position.
+                            x = absolute lateral offset (≥ 0).
+                            For bilateral nodes _L gets  -x,  _R gets +x.
+                            For midline nodes x is ignored (forced to 0).
+        is_bilateral: bool  True  → create base_name_L and base_name_R.
+                            False → create a single midline node named base_name.
+
+        Returns
+        -------
+        tuple of node name(s) that were created/updated.
+        """
+        color = self.REGION_COLORS.get(region, "#757575")
+        level = self.REGION_LEVELS.get(region, 3)
+        bx, by, bz = coords_3d
+
+        meta = self.NODE_METADATA.get(base_name, ("", "", ""))
+        full_name   = meta[0] or base_name.replace("_", " ")
+        abbrev      = meta[1]
+        description = meta[2] if len(meta) > 2 else ""
+        display_label = f"{full_name} ({abbrev})" if abbrev else full_name
+
+        def _add(name, nx_coord):
+            if name.endswith("_L"):
+                side = " — L"
+            elif name.endswith("_R"):
+                side = " — R"
+            else:
+                side = ""
+            self.G.add_node(
+                name,
+                label=display_label + side,
+                description=description,
+                group=system_name,
+                color=color,
+                region=region,
+                level=level,
+                title=f"{display_label}{side} | System: {system_name} | Region: {region}",
+                x=float(nx_coord),
+                y=float(by),
+                z=float(bz),
+            )
+
+        if is_bilateral:
+            lateral = max(abs(bx), 30)   # enforce minimum separation
+            _add(base_name + "_L", -lateral)
+            _add(base_name + "_R", +lateral)
+            return base_name + "_L", base_name + "_R"
+        else:
+            _add(base_name, 0.0)
+            return (base_name,)
+
+    # ── Edge creation ─────────────────────────────────────────────────────────
+
+    def add_path_edge(self, src, dst, tract_name, sign=0, neurotransmitter="Unknown"):
+        """Add a single directed edge (idempotent; later call wins on data)."""
+        effect = {1: "Excitatory", -1: "Inhibitory", 0: "Modulatory"}.get(sign, "Unknown")
+        _desc_map = {
+            ("Glutamate",       +1): "Glutamatergic excitatory projection depolarizing the postsynaptic neuron.",
+            ("GABA",            -1): "GABAergic inhibitory projection hyperpolarizing and suppressing the postsynaptic neuron.",
+            ("Dopamine",         0): "Dopaminergic modulatory projection modifying synaptic gain and reward-related plasticity.",
+            ("Serotonin",        0): "Serotonergic modulatory projection regulating mood, arousal, and synaptic efficacy.",
+            ("Norepinephrine",   0): "Noradrenergic modulatory projection gating arousal and attention via adrenergic receptors.",
+            ("ACh",             +1): "Cholinergic excitatory projection activating nicotinic receptors at the neuromuscular junction.",
+            ("ACh",              0): "Cholinergic modulatory projection activating muscarinic receptors for parasympathetic or cortical effects.",
+            ("Histamine",        0): "Histaminergic modulatory projection promoting wakefulness via cortical H1 receptors.",
+            ("CRH",             +1): "Corticotropin-releasing hormone signal activating the anterior pituitary to release ACTH.",
+            ("ACTH",            +1): "ACTH hormonal signal stimulating cortisol synthesis and release from the adrenal cortex.",
+            ("TSH",             +1): "Thyroid-stimulating hormone signal promoting thyroid hormone synthesis and secretion.",
+            ("ADH",             +1): "Vasopressin (ADH) or oxytocin systemic release regulating water balance and social behavior.",
+            ("Cortisol",        -1): "Glucocorticoid negative feedback attenuating HPA axis activity at the hypothalamus and hippocampus.",
+            ("Epinephrine",     +1): "Catecholamine systemic release mediating the acute fight-or-flight cardiovascular stress response.",
+        }
+        description = _desc_map.get(
+            (neurotransmitter, sign),
+            f"{neurotransmitter}-mediated {effect.lower()} signal transmission.",
+        )
+        self.G.add_edge(
+            src, dst,
+            label=tract_name,
+            description=description,
+            title=f"{tract_name} | NT: {neurotransmitter} | {effect}",
+            sign=sign,
+            neurotransmitter=neurotransmitter,
+        )
+
+    # ── Bilateral edge helpers ────────────────────────────────────────────────
+    # All four helpers silently append a side tag to tract_name so edges stay
+    # distinguishable in the tooltip.
+
+    def _bi(self, src, dst, label, sign=0, nt="Unknown"):
+        """Ipsilateral: L→L and R→R."""
+        self.add_path_edge(src + "_L", dst + "_L", label + " (L)", sign, nt)
+        self.add_path_edge(src + "_R", dst + "_R", label + " (R)", sign, nt)
+
+    def _cross(self, src, dst, label, sign=0, nt="Unknown"):
+        """Contralateral / decussating: L→R and R→L."""
+        self.add_path_edge(src + "_L", dst + "_R", label + " (L→R)", sign, nt)
+        self.add_path_edge(src + "_R", dst + "_L", label + " (R→L)", sign, nt)
+
+    def _to_m(self, src, dst_mid, label, sign=0, nt="Unknown"):
+        """Bilateral source → midline target (both sides converge)."""
+        self.add_path_edge(src + "_L", dst_mid, label + " (L)", sign, nt)
+        self.add_path_edge(src + "_R", dst_mid, label + " (R)", sign, nt)
+
+    def _from_m(self, src_mid, dst, label, sign=0, nt="Unknown"):
+        """Midline source -> bilateral targets (broadcasts to both sides)."""
+        self.add_path_edge(src_mid, dst + "_L", label + " (->L)", sign, nt)
+        self.add_path_edge(src_mid, dst + "_R", label + " (->R)", sign, nt)
+
+    # ── Pathway analysis ─────────────────────────────────────────────────────
+
+    def get_pathway_properties(self, source, target):
+        """
+        Shortest directed path from source → target with net-sign computation.
+        Accepts fully suffixed node names (e.g. "M1_L", "Ant_Horn_R").
+        Returns None if no path exists.
+        """
+        try:
+            path = nx.shortest_path(self.G, source, target)
+        except (nx.NetworkXNoPath, nx.NodeNotFound):
+            return None
+
+        net_sign, edges, untagged = 1, [], []
+        for u, v in zip(path[:-1], path[1:]):
+            data = self.G.edges[u, v]
+            sign = data.get("sign", 0)
+            edges.append({
+                "from": u, "to": v,
+                "tract": data.get("label", ""),
+                "sign": sign,
+                "neurotransmitter": data.get("neurotransmitter", "Unknown"),
+            })
+            if sign in (1, -1):
+                net_sign *= sign
+            else:
+                untagged.append((u, v))
+
+        return {
+            "path":           path,
+            "edges":          edges,
+            "net_sign":       net_sign,
+            "interpretation": {1: "Net Excitatory (+1)", -1: "Net Inhibitory (-1)"}.get(
+                                  net_sign, f"Net sign = {net_sign}"),
+            "untagged_edges": untagged,
+            "complete":       not untagged,
+        }
+
+    # ── Graph statistics ──────────────────────────────────────────────────────
+
+    def report_bilateral_stats(self):
+        """
+        Counts bilateral pairs (nodes sharing a _L/_R stem) and midline nodes,
+        then prints a summary including the full midline node list.
+        """
+        pairs, midline_nodes = set(), []
+        for n in self.G.nodes():
+            if n.endswith("_L") and (n[:-2] + "_R") in self.G.nodes():
+                pairs.add(n[:-2])
+            elif not (n.endswith("_L") or n.endswith("_R")):
+                midline_nodes.append(n)
+
+        lines = [
+            f"Bilateral pairs : {len(pairs):4d}  ({len(pairs)*2} nodes)",
+            f"Midline nodes   : {len(midline_nodes):4d}",
+            f"Total nodes     : {self.G.number_of_nodes()}",
+            f"Total edges     : {self.G.number_of_edges()}",
+            "",
+            "Midline node list:",
+        ] + [f"  {n}" for n in sorted(midline_nodes)]
+        report = "\n".join(lines)
+        print(report)
+        return report
+
+    # ── Connectivity verification ─────────────────────────────────────────────
+
+    def verify_connectedness(self):
+        components = list(nx.connected_components(self.G.to_undirected()))
+        print(f"\n[Verification] Isolated islands: {len(components)}")
+        if len(components) == 1:
+            print("[OK] Graph is fully connected.")
+        else:
+            print("[X]  Split detected:")
+            for i, c in enumerate(components):
+                sample = sorted(c)[:3]
+                print(f"     Island {i+1}: {sample}… ({len(c)} nodes)")
+
+    # ── 3-D interactive export ────────────────────────────────────────────────
+
+    def generate_interactive_html(self, filename="cns_mainframe_complete.html"):
+        """
+        Produces a self-contained 3-D force-directed HTML atlas.
+        Requires internet access to load 3d-force-graph from the unpkg CDN.
+        Node x/y/z attributes seed the physics warm-start positions.
+        """
+        nodes_data = [
+            {
+                "id":          n,
+                # Use the stored display label ("Full Name (Abbrev) — L/R") when available.
+                "name":        a.get("label", n),
+                "group":       a.get("group",       "Unknown"),
+                "color":       a.get("color",       "#757575"),
+                "region":      a.get("region",      "Brainstem"),
+                "description": a.get("description", ""),
+                "x":           a.get("x",           0),
+                "y":           a.get("y",           0),
+                "z":           a.get("z",           0),
+                # xTarget / yTarget drive the soft forceX / forceY constraints.
+                "xTarget":     a.get("xTarget", a.get("x", 0)),
+                "yTarget":     a.get("yTarget", a.get("y", 0)),
+            }
+            for n, a in self.G.nodes(data=True)
+        ]
+        edge_colors = {1: "#E53935", -1: "#43A047", 0: "#666688"}
+        links_data = [
+            {
+                "source":      s,
+                "target":      d,
+                "label":       a.get("label",           ""),
+                "description": a.get("description",     ""),
+                "nt":          a.get("neurotransmitter", "Unknown"),
+                "sign":        a.get("sign", 0),
+                "color":       edge_colors.get(a.get("sign", 0), "#666688"),
+            }
+            for s, d, a in self.G.edges(data=True)
+        ]
+
+        graph_json = json.dumps({"nodes": nodes_data, "links": links_data})
+        nn, ne = len(nodes_data), len(links_data)
+
+        html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CNS 3D Anatomical Atlas</title>
+  <style>
+    *{{margin:0;padding:0;box-sizing:border-box}}
+    body{{background:#0d0d1a;color:#e0e0e0;font-family:Tahoma,sans-serif;overflow:hidden}}
+    #gc{{width:100vw;height:100vh}}
+    #panel{{position:fixed;top:12px;left:12px;background:rgba(8,8,24,.88);
+            padding:14px;border-radius:10px;max-width:380px;max-height:65vh;
+            overflow-y:auto;z-index:100;border:1px solid #2a2a4a}}
+    #panel h2{{font-size:14px;color:#fff;margin-bottom:8px}}
+    #detail{{font-size:12px;color:#aaa;line-height:1.6}}
+    .nd{{color:#bbb;font-size:11px;line-height:1.5;display:block;margin-top:5px}}
+    #stats{{position:fixed;top:12px;right:12px;background:rgba(8,8,24,.88);
+             padding:10px 14px;border-radius:10px;z-index:100;
+             border:1px solid #2a2a4a;font-size:11px;color:#666}}
+    #legend{{position:fixed;bottom:12px;right:12px;background:rgba(8,8,24,.88);
+              padding:12px 14px;border-radius:10px;z-index:100;border:1px solid #2a2a4a}}
+    #legend h3{{font-size:12px;color:#ccc;margin-bottom:7px}}
+    .li{{display:flex;align-items:center;margin:3px 0;font-size:11px;color:#bbb}}
+    .dot{{width:10px;height:10px;border-radius:50%;margin-right:8px;flex-shrink:0}}
+    .sq{{width:10px;height:4px;border-radius:1px;margin-right:8px;flex-shrink:0}}
+    hr.sep{{border:none;border-top:1px solid #2a2a4a;margin:7px 0}}
+    #hint{{position:fixed;bottom:12px;left:12px;font-size:10px;color:#444}}
+  </style>
+</head>
+<body>
+  <div id="panel">
+    <h2>CNS 3D Anatomical Atlas</h2>
+    <div id="detail">Hover a node or edge for details.</div>
+  </div>
+  <div id="stats">Nodes: {nn} &nbsp;&bull;&nbsp; Edges: {ne}</div>
+  <div id="legend">
+    <h3>Brain Regions</h3>
+    <div class="li"><div class="dot" style="background:#E53935"></div>Cortex</div>
+    <div class="li"><div class="dot" style="background:#8E24AA"></div>Limbic</div>
+    <div class="li"><div class="dot" style="background:#1E88E5"></div>Diencephalon</div>
+    <div class="li"><div class="dot" style="background:#43A047"></div>Brainstem</div>
+    <div class="li"><div class="dot" style="background:#FFB300"></div>Spinal Cord</div>
+    <div class="li"><div class="dot" style="background:#00E676"></div>Ventricles</div>
+    <div class="li"><div class="dot" style="background:#757575"></div>Peripheral</div>
+    <hr class="sep">
+    <div class="li"><div class="sq" style="background:#E53935"></div>Excitatory</div>
+    <div class="li"><div class="sq" style="background:#43A047"></div>Inhibitory</div>
+    <div class="li"><div class="sq" style="background:#666688"></div>Modulatory</div>
+  </div>
+  <div id="hint">Left-drag: rotate &nbsp; Scroll: zoom &nbsp; Right-drag: pan &nbsp; 2-finger twist: Z-rotate</div>
+  <div id="gc"></div>
+  <script src="https://unpkg.com/d3@7/dist/d3.min.js"></script>
+  <script src="https://unpkg.com/3d-force-graph@1/dist/3d-force-graph.min.js"></script>
+  <script>
+      const gd = {graph_json};
+      const det = document.getElementById('detail');
+      const Graph = ForceGraph3D()(document.getElementById('gc'))
+        .backgroundColor('#0d0d1a')
+        .graphData(gd)
+        .nodeId('id').nodeLabel(n=>n.name).nodeColor(n=>n.color)
+        .nodeVal(3).nodeOpacity(0.92)
+        .linkSource('source').linkTarget('target').linkLabel(l=>l.label)
+        .linkColor(l=>l.color).linkOpacity(0.55).linkWidth(1.4)
+        .linkDirectionalArrowLength(5).linkDirectionalArrowRelPos(1)
+        .linkDirectionalParticles(l=>l.sign!==0?2:0)
+        .linkDirectionalParticleSpeed(0.005).linkDirectionalParticleWidth(2)
+        .onNodeHover(n=>{{
+          document.body.style.cursor=n?'pointer':'default';
+          if(n){{
+            let h=`<b style="color:#fff">${{n.name}}</b><br>`;
+            h+=`Region: <span style="color:${{n.color}}">${{n.region}}</span><br>`;
+            h+=`System: ${{n.group}}`;
+            if(n.description) h+=`<span class="nd">${{n.description}}</span>`;
+            h+=`<br><span style="color:#555;font-size:10px">x=${{n.x.toFixed(0)}} y=${{n.y.toFixed(0)}} z=${{n.z.toFixed(0)}}</span>`;
+            det.innerHTML=h;
+          }}else{{
+            det.innerHTML='Hover a node or edge for details.';
+          }}
+        }})
+        .onLinkHover(l=>{{
+          if(!l)return;
+          const eff=l.sign===1?'<span style="color:#E53935">Excitatory</span>':l.sign===-1?'<span style="color:#43A047">Inhibitory</span>':'<span style="color:#888">Modulatory</span>';
+          const s=typeof l.source==='object'?l.source.name:l.source;
+          const t=typeof l.target==='object'?l.target.name:l.target;
+          let h=`<b style="color:#fff">${{l.label||'Connection'}}</b><br>${{s}}&rarr;${{t}}<br>NT:${{l.nt}} &nbsp;${{eff}}`;
+          if(l.description) h+=`<span class="nd">${{l.description}}</span>`;
+          det.innerHTML=h;
+        }});
+      // X: pull toward anatomical lateral tier (dominant constraint).
+      Graph.d3Force('x', d3.forceX(d => d.xTarget).strength(0.3));
+      // Y: pull toward scaled anatomical neuraxis position.
+      Graph.d3Force('y', d3.forceY(d => d.yTarget).strength(0.1));
+      // Z: strong centering (matches X strength) prevents long-tube stretching.
+      Graph.d3Force('z', d3.forceZ(0).strength(0.3));
+      // Reduced charge avoids explosive repulsion so the anatomical tiers dominate.
+      Graph.d3Force('charge').strength(-150);
+      Graph.d3Force('link').distance(90).strength(0.25);
+    
+      // 2-finger twist → camera roll (Z-axis rotation).
+      (function () {{
+        const container = document.getElementById('gc');
+        const controls  = Graph.controls();
+        const camera    = Graph.camera();
+    
+        // Rodrigues' rotation — rotate vector v around unit axis ax by angle a.
+        function rotVec(v, ax, a) {{
+          const c = Math.cos(a), s = Math.sin(a);
+          const d = v.x*ax.x + v.y*ax.y + v.z*ax.z;
+          return {{
+            x: v.x*c + (ax.y*v.z - ax.z*v.y)*s + ax.x*d*(1-c),
+            y: v.y*c + (ax.z*v.x - ax.x*v.z)*s + ax.y*d*(1-c),
+            z: v.z*c + (ax.x*v.y - ax.y*v.x)*s + ax.z*d*(1-c),
+          }};
+        }}
+    
+        function tAngle(t) {{
+          return Math.atan2(t[1].clientY - t[0].clientY, t[1].clientX - t[0].clientX);
+        }}
+    
+        let active = false, a0 = 0, up0 = null;
+    
+        container.addEventListener('touchstart', function (e) {{
+          if (e.touches.length !== 2) return;
+          e.stopImmediatePropagation();   // חסימה הרמטית של TrackballControls בשלב ה-Capture
+          controls.enabled = false;
+          active   = true;
+          a0       = tAngle(e.touches);
+          up0      = {{ x: camera.up.x, y: camera.up.y, z: camera.up.z }};
+        }}, {{ capture: true, passive: false }});
+    
+        container.addEventListener('touchmove', function (e) {{
+          if (!active || e.touches.length !== 2) return;
+          e.stopImmediatePropagation();
+          e.preventDefault();             // מניעת גלילת העמוד בזמן הניווט
+          const delta = tAngle(e.touches) - a0;
+          
+          // ציר הסיבוב (Roll) הוא הוקטור בין המצלמה למרכז הפוקוס (Target)
+          const p = camera.position, tg = controls.target;
+          const len = Math.hypot(p.x - tg.x, p.y - tg.y, p.z - tg.z) || 1;
+          const ax  = {{ x: (tg.x-p.x)/len, y: (tg.y-p.y)/len, z: (tg.z-p.z)/len }};
+          
+          const u = rotVec(up0, ax, delta);
+          camera.up.set(u.x, u.y, u.z);
+          if (controls.up) controls.up.set(u.x, u.y, u.z);
+          
+          // כפיית עדכון מיידי של מטריצת הסיבוב של המצלמה מול יעד ה-Target
+          camera.lookAt(tg);
+        }}, {{ capture: true, passive: false }});
+    
+        container.addEventListener('touchend', function (e) {{
+          if (!active || e.touches.length >= 2) return;
+          e.stopImmediatePropagation();
+          active = false;
+          controls.enabled = true; // החזרת השליטה לבקרים המובנים בצורה חלקה
+        }}, {{ capture: true, passive: false }});
+      }})();
+    </script>
+</body>
+</html>"""
+
+        with open(filename, "w", encoding="utf-8") as f:
+            f.write(html)
+        print(f"[+] 3D Atlas '{filename}' written ({nn} nodes, {ne} edges).")
+
+
+    # ── Build methods — Part 2: Visual & Auditory pathways ───────────────────
+
+    def build_visual_pathway_bilateral(self):
+        """
+        Bilateral retino-geniculo-striate pathway with correct nasal/temporal
+        chiasmatic routing, plus non-image-forming projections.
+
+        Anatomy:
+          Temporal retinal fibers stay ipsilateral (Retina_L → LGB_L).
+          Nasal retinal fibers cross at Optic_Chiasma (midline) and project to
+          the contralateral LGB (_to_m + _from_m pattern).
+          Each LGB projects ipsilaterally to V1 via the optic radiations.
+        """
+        S = "Visual"
+        self.add_node_smart("Retina",    S, "Peripheral",   (80, 590,  310))
+        self.add_node_smart("LGB",       S, "Diencephalon", (30, 700, -130))
+        self.add_node_smart("V1",        S, "Cortex",       (30, 1200, -380))
+        self.add_node_smart("SC",        S, "Brainstem",    (12, 540, -110))
+        self.add_node_smart("Pretectal", S, "Brainstem",    (12, 555, -100))
+        self.add_node_smart("EW",        S, "Brainstem",    (10, 540,  -70))
+        self.add_node_smart("Ciliary_G", S, "Peripheral",   (52, 560,  305))
+        self.add_node_smart("SCN",       S, "Diencephalon", (10, 680,  210))
+        self.add_node_smart("Optic_Chiasma", S, "Diencephalon",
+                            (0, 630, 280), is_bilateral=False)
+
+        # Temporal fibers — ipsilateral, never cross
+        self._bi("Retina", "LGB",
+                 "Optic Nerve — Temporal Fibers (ipsilateral)",
+                 sign=+1, nt="Glutamate")
+
+        # Nasal fibers — converge on chiasma, then fan out to contralateral LGB
+        self._to_m("Retina", "Optic_Chiasma",
+                   "Optic Nerve — Nasal Fibers",
+                   sign=+1, nt="Glutamate")
+        self._from_m("Optic_Chiasma", "LGB",
+                     "Optic Tract — Crossed Nasal Fibers",
+                     sign=+1, nt="Glutamate")
+
+        # Geniculo-striate (optic radiations) — strictly ipsilateral
+        self._bi("LGB", "V1", "Optic Radiations", sign=+1, nt="Glutamate")
+
+        # Retinohypothalamic tract (circadian entrainment)
+        self._bi("Retina", "SCN",
+                 "Retinohypothalamic Tract", sign=+1, nt="Glutamate")
+
+        # Retinotectal tract (reflexive saccades)
+        self._bi("Retina", "SC",
+                 "Retinotectal Tract", sign=+1, nt="Glutamate")
+
+        # Pupillary light reflex: Retina → Pretectal → EW → Ciliary_G
+        # Direct (ipsilateral): Pretectal → EW same side.
+        # Consensual (bilateral): Pretectal → Posterior_Commissure (midline) → both EW nuclei,
+        # modelling the crossed projection that drives the contralateral pupil.
+        self.add_node_smart("Posterior_Commissure", S, "Brainstem",
+                            (0, 550, -95), is_bilateral=False)
+
+        self._bi("Retina",    "Pretectal",
+                 "Retinopretectal Tract", sign=+1, nt="Glutamate")
+        self._bi("Pretectal", "EW",
+                 "Pretectooculomotor Fibers (direct)")
+        self._to_m("Pretectal", "Posterior_Commissure",
+                   "Pretectal Commissural Fibers (consensual)")
+        self._from_m("Posterior_Commissure", "EW",
+                     "Posterior Commissure — Bilateral EW Drive")
+        self._bi("EW", "Ciliary_G",
+                 "CN III Parasympathetic Drive", sign=+1, nt="ACh")
+
+    def build_auditory_pipeline(self):
+        """
+        Bilateral ascending auditory pathway from cochlea to cortex.
+
+        Key crossing point: cochlear nuclei project to BOTH superior olivary
+        complexes via the trapezoid body (most fibers cross, some stay ipsilateral),
+        giving each SOC — and every station above — bilateral input.
+        From the SOC upward, connections are predominantly ipsilateral.
+        """
+        S = "Auditory & Language"
+        self.add_node_smart("Cochlear_Nerve",          S, "Peripheral",   (72, 390, -35))
+        self.add_node_smart("Dorsal_Cochlear_Nucleus", S, "Brainstem",    (55, 405, -70))
+        self.add_node_smart("Ventral_Cochlear_Nucleus",S, "Brainstem",    (50, 395, -60))
+        self.add_node_smart("Trapezoid_N",             S, "Brainstem",    (32, 390, -55))
+        self.add_node_smart("SOC",             S, "Brainstem",    (32, 380, -45))
+        self.add_node_smart("IC",              S, "Brainstem",    (12, 510, -90))
+        self.add_node_smart("MGB",             S, "Diencephalon", (28, 710, -80))
+        self.add_node_smart("Aud_Cortex",      S, "Cortex",       (80, 1150, -30))
+        self.add_node_smart("Wernicke",        S, "Cortex",       (80, 1180, -80))
+        self.add_node_smart("Broca",           S, "Cortex",       (70, 1380, 220))
+
+        # CN VIII bifurcates immediately into DCN and VCN — strictly ipsilateral
+        self._bi("Cochlear_Nerve", "Dorsal_Cochlear_Nucleus",
+                 "Afferent Acoustic Fibers — to DCN", sign=+1, nt="Glutamate")
+        self._bi("Cochlear_Nerve", "Ventral_Cochlear_Nucleus",
+                 "Afferent Acoustic Fibers — to VCN", sign=+1, nt="Glutamate")
+
+        # DCN → Trapezoid Body — predominantly crossed (dorsal acoustic stria)
+        self._cross("Dorsal_Cochlear_Nucleus", "Trapezoid_N",
+                    "Trapezoid Body — DCN Crossed (dorsal acoustic stria)",
+                    sign=+1, nt="Glutamate")
+
+        # VCN → Trapezoid Body — both crossed (dominant) and ipsilateral for ILD computation
+        self._cross("Ventral_Cochlear_Nucleus", "Trapezoid_N",
+                    "Trapezoid Body — VCN Crossed (dominant)",
+                    sign=+1, nt="Glutamate")
+        self._bi("Ventral_Cochlear_Nucleus", "Trapezoid_N",
+                 "Trapezoid Body — VCN Ipsilateral",
+                 sign=+1, nt="Glutamate")
+
+        # Trapezoid → SOC — each SOC now holds bilateral cochlear input
+        self._bi("Trapezoid_N", "SOC",
+                 "Binaural Integration Drive", sign=+1, nt="Glutamate")
+
+        # SOC → IC via Lateral Lemniscus — ipsilateral main ascent;
+        # commissure of IC provides an additional crossed link.
+        self._bi("SOC", "IC",
+                 "Lateral Lemniscus (ipsilateral)", sign=+1, nt="Glutamate")
+        self._cross("SOC", "IC",
+                    "Commissure of Inferior Colliculus", sign=+1, nt="Glutamate")
+
+        # IC → MGB → Aud_Cortex — all ipsilateral from here
+        self._bi("IC",        "MGB",       "Brachium of Inferior Colliculus",
+                 sign=+1, nt="Glutamate")
+        self._bi("MGB",       "Aud_Cortex", "Acoustic Radiation",
+                 sign=+1, nt="Glutamate")
+
+        # Language processing chain (left-dominant in vivo; modelled bilaterally)
+        self._bi("Aud_Cortex", "Wernicke", "Short Association Fibers")
+        self._bi("Wernicke",   "Broca",    "Arcuate Fasciculus")
+
+    def build_motor_pipeline(self):
+        """
+        Descending motor pathway: M1 → corticospinal tract → Pyramidal Decussation → Ant_Horn.
+
+        Anatomy:
+          The corticospinal tract descends ipsilaterally through the internal capsule,
+          cerebral peduncle, and medullary pyramid before decussating.
+          _to_m marks the bilateral pyramids converging on the midline Pyramidal_Decussation
+          landmark node; _cross then routes each pyramid to the *contralateral* anterior horn
+          (the actual crossed projection of the lateral CST).
+          Red_Nucleus is included as a representative brainstem motor nucleus receiving
+          corticorubral input and projecting rubrospinally.
+        """
+        S = "Motor"
+
+        self.add_node_smart("M1",                    S, "Cortex",       (50, 1350,  220))
+        self.add_node_smart("Internal_Capsule",      S, "Diencephalon", (35,  890,  100))
+        self.add_node_smart("Cerebral_Peduncle",     S, "Brainstem",    (25,  570,  -30))
+        self.add_node_smart("Red_Nucleus",           S, "Brainstem",    (12,  555,  -90))
+        self.add_node_smart("Medullary_Pyramid",     S, "Brainstem",    (15,  290,  -25))
+        self.add_node_smart("Pyramidal_Decussation", S, "Brainstem",    ( 0,  250,  -20),
+                            is_bilateral=False)
+        self.add_node_smart("Ant_Horn",              S, "Spinal_Cord",  (15,  100,  -20))
+        self.add_node_smart("Target_Muscles",        S, "Peripheral",   ( 0,    0,    0),
+                            is_bilateral=False)
+
+        # Ipsilateral descent through the neuraxis
+        self._bi("M1",                "Internal_Capsule",
+                 "Corticospinal Tract — Corona Radiata",          sign=+1, nt="Glutamate")
+        self._bi("Internal_Capsule",  "Cerebral_Peduncle",
+                 "Corticospinal Tract — Posterior Limb IC",       sign=+1, nt="Glutamate")
+        self._bi("Cerebral_Peduncle", "Medullary_Pyramid",
+                 "Corticospinal Tract — Basis Pontis to Pyramid", sign=+1, nt="Glutamate")
+
+        # Corticorubral projection → Red Nucleus (brainstem motor nucleus) → rubrospinal
+        self._bi("M1",          "Red_Nucleus", "Corticorubral Tract", sign=+1, nt="Glutamate")
+        self._bi("Red_Nucleus", "Ant_Horn",    "Rubrospinal Tract",   sign=+1, nt="Glutamate")
+
+        # Pyramidal Decussation — midline landmark: bilateral pyramids converge here
+        self._to_m("Medullary_Pyramid", "Pyramidal_Decussation",
+                   "Corticospinal Tract — Pre-Decussation Convergence", sign=+1, nt="Glutamate")
+
+        # The actual decussation: L Pyramid → R Ant_Horn, R Pyramid → L Ant_Horn
+        self._cross("Medullary_Pyramid", "Ant_Horn",
+                    "Pyramidal Decussation — Lateral CST (crossed)", sign=+1, nt="Glutamate")
+
+        # Alpha motor neuron → effector pool
+        self._to_m("Ant_Horn", "Target_Muscles",
+                   "Lower Motor Neuron — Alpha Efferent", sign=+1, nt="ACh")
+
+    def build_somatosensory_pipeline(self):
+        """
+        DCML pathway: DRG → Dorsal Column → DC Nuclei → Medial Lemniscal Decussation → VPL → S1.
+
+        Anatomy:
+          First-order neurons ascend ipsilaterally in the dorsal columns and synapse in
+          the nucleus gracilis / cuneatus (DC_Nuclei) at the caudal medulla.
+          Second-order axons (internal arcuate fibers) cross at the Medial_Lemniscal_Decussation
+          midline node (_to_m to converge, _from_m to disperse as the contralateral medial
+          lemniscus) and ascend to VPL thalamus.
+          Third-order neurons project ipsilaterally (post-crossing) to S1.
+        """
+        S = "Somatosensory"
+
+        self.add_node_smart("DRG",                          S, "Peripheral",   (50,   80,   10))
+        self.add_node_smart("Dorsal_Column",                S, "Spinal_Cord",  (15,  130,  -15))
+        self.add_node_smart("DC_Nuclei",                    S, "Brainstem",    (18,  320,  -40))
+        self.add_node_smart("Medial_Lemniscal_Decussation", S, "Brainstem",    ( 0,  330,  -35),
+                            is_bilateral=False)
+        self.add_node_smart("VPL",                          S, "Diencephalon", (25,  760,  -45))
+        self.add_node_smart("S1",                           S, "Cortex",       (40, 1380,  150))
+
+        # First-order neuron: ipsilateral ascent in the dorsal columns
+        self._bi("DRG",           "Dorsal_Column",
+                 "Primary Afferent — Dorsal Root",          sign=+1, nt="Glutamate")
+        self._bi("Dorsal_Column", "DC_Nuclei",
+                 "DCML — Ipsilateral Dorsal Column Ascent", sign=+1, nt="Glutamate")
+
+        # Second-order neuron: internal arcuate fibers decussate at the medial lemniscal decussation
+        self._to_m("DC_Nuclei", "Medial_Lemniscal_Decussation",
+                   "Internal Arcuate Fibers — Entering Decussation", sign=+1, nt="Glutamate")
+        self._from_m("Medial_Lemniscal_Decussation", "VPL",
+                     "Medial Lemniscus — Post-Decussation Ascent",   sign=+1, nt="Glutamate")
+
+        # Third-order neuron: thalamocortical radiation (ipsilateral after crossing)
+        self._bi("VPL", "S1",
+                 "Thalamocortical Radiation — Somatosensory", sign=+1, nt="Glutamate")
+
+
+    def build_limbic_system(self):
+        """
+        Limbic system: Papez circuit, amygdala fear circuit, and key hypothalamic nuclei.
+
+        Papez circuit: Hippocampus → Fornix → Mammillary_Bodies → Thal_Ant
+                       → Cingulate → Entorhinal_Ctx → Hippocampus.
+        Amygdala drives hypothalamic arousal/fear and receives PFC top-down control.
+        Nucleus Accumbens (ventral striatum) bridges limbic motivation and basal ganglia.
+        """
+        S = "Limbic"
+
+        # ── Archicortical / limbic cortex ─────────────────────────────────────
+        self.add_node_smart("Hippocampus",    S, "Limbic",       (40,  950,  80))
+        self.add_node_smart("Amygdala",       S, "Limbic",       (45, 1000, 200))
+        self.add_node_smart("Entorhinal_Ctx", S, "Limbic",       (38,  900, 100))
+        self.add_node_smart("Cingulate",      S, "Cortex",       (25, 1300, 100))
+        self.add_node_smart("Nuc_Accumbens",  S, "Limbic",       (22,  870, 250))
+
+        # ── Diencephalic relay and hypothalamic nuclei ────────────────────────
+        self.add_node_smart("Mammillary_Bodies", S, "Diencephalon",
+                            (0, 750, 210), is_bilateral=False)
+        self.add_node_smart("Thal_Ant",      S, "Diencephalon", (15, 790, 120))
+        self.add_node_smart("PVN",           S, "Diencephalon", (12, 730, 190))
+        self.add_node_smart("LHA",           S, "Diencephalon", (18, 720, 170))
+        self.add_node_smart("VMN",           S, "Diencephalon", (14, 715, 150))
+
+        # ── Papez circuit ─────────────────────────────────────────────────────
+        self._to_m("Hippocampus",    "Mammillary_Bodies",
+                   "Fornix",                           sign=+1, nt="Glutamate")
+        self._from_m("Mammillary_Bodies", "Thal_Ant",
+                     "Mammillothalamic Tract",         sign=+1, nt="Glutamate")
+        self._bi("Thal_Ant",   "Cingulate",
+                 "Thalamocortical Fibers",             sign=+1, nt="Glutamate")
+        self._bi("Cingulate",  "Hippocampus",
+                 "Cingulum",                           sign=+1, nt="Glutamate")
+        self._bi("Entorhinal_Ctx", "Hippocampus",
+                 "Perforant Path",                     sign=+1, nt="Glutamate")
+        self._bi("Hippocampus",    "Entorhinal_Ctx",
+                 "Hippocampal Efferents",              sign=+1, nt="Glutamate")
+
+        # ── Amygdala circuits ─────────────────────────────────────────────────
+        self._bi("Amygdala",    "LHA",
+                 "Limbic-Hypothalamic Fear/Hunger Drive", sign=+1, nt="Glutamate")
+        self._bi("Hippocampus", "VMN",
+                 "Fornix-Hypothalamic Satiety Pathway",   sign=+1, nt="Glutamate")
+
+        # ── SCN (bilateral, defined in visual pathway) → PVN ─────────────────
+        self._bi("SCN", "PVN",
+                 "Circadian-Hypothalamic Drive",       sign=0, nt="GABA")
+
+        # ── Ventral striatum ──────────────────────────────────────────────────
+        self._bi("Amygdala",    "Nuc_Accumbens",
+                 "Amygdalo-Striatal Projection",       sign=+1, nt="Glutamate")
+        self._bi("Hippocampus", "Nuc_Accumbens",
+                 "Hippocampo-Striatal Projection",     sign=+1, nt="Glutamate")
+
+    def build_higher_cortical_areas(self):
+        """
+        Prefrontal, parietal, and temporal association cortex with thalamic relays.
+
+        Dorsal stream  : V1 → Parietal_Assoc  (where/how pathway).
+        Ventral stream : V1 → Temporal_Assoc  (what pathway).
+        PFC integrates both streams and from Thal_MD; sends motor planning to M1.
+        OFC receives olfactory and MD-thalamic input for reward evaluation.
+
+        Depends on: build_visual_pathway_bilateral, build_auditory_pipeline,
+                    build_motor_pipeline, build_somatosensory_pipeline,
+                    build_limbic_system (Amygdala, Entorhinal_Ctx).
+        """
+        S = "Higher Cortical"
+
+        self.add_node_smart("PFC",            S, "Cortex",       (50, 1390, 300))
+        self.add_node_smart("Parietal_Assoc", S, "Cortex",       (42, 1310, -80))
+        self.add_node_smart("Temporal_Assoc", S, "Cortex",       (68, 1200,  60))
+        self.add_node_smart("OFC",            S, "Cortex",       (45, 1370, 330))
+        self.add_node_smart("Thal_MD",        S, "Diencephalon", (22,  775, 115))
+
+        # ── Dorsal and ventral visual streams ──────────────────────────────────
+        self._bi("V1", "Temporal_Assoc",
+                 "Ventral Visual Stream (What)",       sign=+1, nt="Glutamate")
+        self._bi("V1", "Parietal_Assoc",
+                 "Dorsal Visual Stream (Where)",       sign=+1, nt="Glutamate")
+
+        # ── Auditory and somatosensory association ─────────────────────────────
+        self._bi("Aud_Cortex", "Temporal_Assoc",
+                 "Auditory Association Pathways",      sign=+1, nt="Glutamate")
+        self._bi("S1",         "Temporal_Assoc",
+                 "Somatosensory Association Pathways", sign=+1, nt="Glutamate")
+
+        # ── Polymodal convergence onto PFC ─────────────────────────────────────
+        self._bi("Temporal_Assoc", "PFC",
+                 "Polymodal Sensory Integration",      sign=+1, nt="Glutamate")
+        self._bi("Parietal_Assoc", "PFC",
+                 "Spatial Attention Integration",      sign=+1, nt="Glutamate")
+
+        # ── Hippocampal gateway via entorhinal cortex ──────────────────────────
+        self._bi("Temporal_Assoc", "Entorhinal_Ctx",
+                 "Entorhinal Cortex Gateway",          sign=+1, nt="Glutamate")
+
+        # ── Thalamo-prefrontal drive and Layer-VI feedback ─────────────────────
+        self._bi("Thal_MD", "PFC",
+                 "Thalamocortical MD Drive",                  sign=+1, nt="Glutamate")
+        self._bi("PFC",     "Thal_MD",
+                 "Corticothalamic MD Feedback (Layer VI)",     sign=+1, nt="Glutamate")
+        self._bi("Thal_MD", "OFC",
+                 "MD Thalamocortical OFC Projection",         sign=+1, nt="Glutamate")
+
+        # ── PFC top-down projections ───────────────────────────────────────────
+        self._bi("PFC", "Amygdala",
+                 "Uncinate Fasciculus",                        sign=+1, nt="Glutamate")
+        self._bi("PFC", "M1",
+                 "Motor Planning Signals",                     sign=+1, nt="Glutamate")
+        self._bi("PFC", "OFC",
+                 "Medial-Orbital PFC Connection",              sign=+1, nt="Glutamate")
+
+        # ── Cingulate integration ──────────────────────────────────────────────
+        self._bi("Cingulate", "PFC",
+                 "Cingulo-Prefrontal Executive Drive",         sign=+1, nt="Glutamate")
+
+    def build_basal_ganglia(self):
+        """
+        Basal ganglia direct, indirect, and hyperdirect pathways.
+
+        Direct pathway (movement facilitation, net disinhibitory):
+          M1/PFC → Putamen/Caudate (+) → GPi (−) → Thal_VA (−) → M1 (+)
+        Indirect pathway (movement suppression):
+          Striatum (−) → GPe (−) → STN (−) → GPi (+) → Thal_VA (−)
+        Hyperdirect pathway (fastest brake on movement):
+          M1 (+) → STN (+) → GPi (−) → Thal_VA
+        SNc: dopamine gates striatal D1 (direct) and D2 (indirect) receptors.
+        SNr: second major BG output; gates saccades via SC.
+
+        Depends on: build_motor_pipeline (M1, SC),
+                    build_limbic_system (Nuc_Accumbens).
+        """
+        S = "Basal Ganglia"
+
+        self.add_node_smart("Caudate",  S, "Diencephalon", (30,  850, 140))
+        self.add_node_smart("Putamen",  S, "Diencephalon", (38,  840, 160))
+        self.add_node_smart("GPi",      S, "Diencephalon", (28,  815, 135))
+        self.add_node_smart("GPe",      S, "Diencephalon", (33,  820, 148))
+        self.add_node_smart("STN",      S, "Diencephalon", (20,  760, 105))
+        self.add_node_smart("SNc",      S, "Brainstem",    (18,  570, -55))
+        self.add_node_smart("SNr",      S, "Brainstem",    (22,  565, -65))
+        self.add_node_smart("Thal_VA",  S, "Diencephalon", (16,  785, 115))
+        self.add_node_smart("Thal_VL",  S, "Diencephalon", (20,  780, 108))
+
+        # ── Corticostriatal inputs ─────────────────────────────────────────────
+        self._bi("M1",  "Putamen",
+                 "Corticostriatal — Motor to Putamen",     sign=+1, nt="Glutamate")
+        self._bi("M1",  "Caudate",
+                 "Corticostriatal — Motor to Caudate",     sign=+1, nt="Glutamate")
+
+        # ── Direct pathway ─────────────────────────────────────────────────────
+        self._bi("Putamen", "GPi",
+                 "Direct Pathway — GABA Inhibition",       sign=-1, nt="GABA")
+        self._bi("Caudate",  "GPi",
+                 "Caudate Direct Pathway — GABA",          sign=-1, nt="GABA")
+        self._bi("GPi",     "Thal_VA",
+                 "Disinhibitory GPi-Thalamic Output",      sign=-1, nt="GABA")
+        self._bi("Thal_VA", "M1",
+                 "Thalamocortical Excitation — VA to M1",  sign=+1, nt="Glutamate")
+
+        # ── Indirect pathway ───────────────────────────────────────────────────
+        self._bi("Putamen", "GPe",
+                 "Indirect Pathway — Putamen to GPe",      sign=-1, nt="GABA")
+        self._bi("Caudate",  "GPe",
+                 "Indirect Pathway — Caudate to GPe",      sign=-1, nt="GABA")
+        self._bi("GPe",     "STN",
+                 "Pallido-Subthalamic Inhibition",         sign=-1, nt="GABA")
+        self._bi("STN",     "GPi",
+                 "Subthalamo-Pallidal Excitation",         sign=+1, nt="Glutamate")
+
+        # ── Hyperdirect pathway ────────────────────────────────────────────────
+        self._bi("M1",  "STN",
+                 "Hyperdirect Corticosubthalamic Pathway", sign=+1, nt="Glutamate")
+
+        # ── SNc dopaminergic nigrostriatal modulation ──────────────────────────
+        self._bi("SNc", "Putamen",
+                 "Dopaminergic Nigrostriatal — Putamen",   sign=0,  nt="Dopamine")
+        self._bi("SNc", "Caudate",
+                 "Dopaminergic Nigrostriatal — Caudate",   sign=0,  nt="Dopamine")
+        self._bi("Putamen", "SNc",
+                 "Striatonigral GABAergic Inhibition",     sign=-1, nt="GABA")
+        self._bi("STN",     "SNc",
+                 "Subthalamo-Nigral Excitation",           sign=+1, nt="Glutamate")
+
+        # ── SNr outputs (second major BG output nucleus) ───────────────────────
+        self._bi("Putamen", "SNr",
+                 "Striato-Nigral Direct — GABA",           sign=-1, nt="GABA")
+        self._bi("STN",     "SNr",
+                 "Subthalamo-Nigral Excitation to SNr",    sign=+1, nt="Glutamate")
+        self._bi("GPe",     "SNr",
+                 "Pallido-Nigral GABAergic Collateral",    sign=-1, nt="GABA")
+        self._bi("SNr",     "Thal_VA",
+                 "Nigrothalamic Output",                   sign=-1, nt="GABA")
+        self._bi("SNr",     "SC",
+                 "SNr Saccadic Gating",                    sign=-1, nt="GABA")
+
+        # ── Cerebellar-loop thalamic relay ─────────────────────────────────────
+        # Dentate → Thal_VL input added when cerebellar system is built.
+        self._bi("Thal_VL", "M1",
+                 "Cerebellothalamic Thalamocortical Projection", sign=+1, nt="Glutamate")
+
+        # ── Ventral striatum → GPi (limbic-motor interface) ────────────────────
+        self._bi("Nuc_Accumbens", "GPi",
+                 "Ventral Striatal Output",                sign=-1, nt="GABA")
+
+    def build_cerebellar_system(self):
+        """
+        Cerebellar feedback loops: cortico-ponto-cerebellar and olivocerebellar pathways.
+
+        Corticopontine fibers descend ipsilaterally from M1 and cross at the pons via
+        the MCP to reach the contralateral cerebellar cortex (Motor zone).
+        Purkinje cells of the lateral cerebellar cortex (neocerebellar loop) inhibit
+        the Dentate nucleus; Dentate axons cross in the SCP decussation and excite the
+        contralateral Thal_VL, closing the cerebello-thalamo-cortical motor loop.
+        The Inferior Olive sends climbing-fiber error signals that cross to reach both
+        motor and sensory cerebellar cortex.
+        Spinocerebellar Purkinje cells of the intermediate / vermis zone inhibit the
+        Interposed & Fastigial nuclei; these project via the SCP to the contralateral
+        Red Nucleus (rubrocerebellospinal output).
+        """
+        S = "Feedback & Control"
+
+        self.add_node_smart("Pontine_Nuclei",         S, "Brainstem", (20, 420,  -50))
+        self.add_node_smart("Cerebellar_Ctx_Motor",   S, "Brainstem", (40, 400, -200))
+        self.add_node_smart("Cerebellar_Ctx_Sensory", S, "Brainstem", (45, 380, -220))
+        self.add_node_smart("Dentate",                S, "Brainstem", (25, 410, -180))
+        self.add_node_smart("Interposed_Fastigial",   S, "Brainstem", (15, 410, -170))
+        self.add_node_smart("Inf_Olive",              S, "Brainstem", (10, 310,  -40))
+
+        # M1 → Pontine Nuclei (Corticopontine) — ipsilateral
+        self._bi("M1", "Pontine_Nuclei",
+                 "Corticopontine Tracts", sign=+1, nt="Glutamate")
+
+        # Pontine Nuclei → Cerebellar Cortex Motor (MCP) — crosses to contralateral hemisphere
+        self._cross("Pontine_Nuclei", "Cerebellar_Ctx_Motor",
+                    "Middle Cerebellar Peduncle (Pontocerebellar)", sign=+1, nt="Glutamate")
+
+        # Cerebellar Cortex Motor → Dentate — ipsilateral Purkinje inhibition (GABAergic)
+        self._bi("Cerebellar_Ctx_Motor", "Dentate",
+                 "Purkinje Inhibition", sign=-1, nt="GABA")
+
+        # Dentate → Thal_VL (SCP) — crosses back to contralateral thalamus
+        self._cross("Dentate", "Thal_VL",
+                    "Cerebellothalamic Tract (SCP)", sign=+1, nt="Glutamate")
+
+        # Inferior Olive → Cerebellar Cortex Motor & Sensory (Olivocerebellar) — crosses
+        self._cross("Inf_Olive", "Cerebellar_Ctx_Motor",
+                    "Olivocerebellar Tract — Motor", sign=+1, nt="Glutamate")
+        self._cross("Inf_Olive", "Cerebellar_Ctx_Sensory",
+                    "Olivocerebellar Tract — Sensory", sign=+1, nt="Glutamate")
+
+        # Cerebellar Cortex Sensory → Interposed & Fastigial — ipsilateral Purkinje inhibition (GABAergic)
+        self._bi("Cerebellar_Ctx_Sensory", "Interposed_Fastigial",
+                 "Spinocerebellar Purkinje Inhibition", sign=-1, nt="GABA")
+
+        # Interposed & Fastigial → Red Nucleus (SCP) — crosses to contralateral red nucleus
+        self._cross("Interposed_Fastigial", "Red_Nucleus",
+                    "Interposito-Rubral Tract (SCP)", sign=+1, nt="Glutamate")
+
+        # M1 → Inferior Olive (Cortico-olivary) — ipsilateral descending motor-error signal
+        self._bi("M1", "Inf_Olive",
+                 "Cortico-Olivary Fibers", sign=+1, nt="Glutamate")
+
+    def build_autonomic_endocrine_system(self):
+        """
+        Autonomic nervous system and HPA endocrine axis.
+
+        Sympathetic (Fight/Flight):
+          LHA → IML → Symp_Chain / Prevertebral_G / Adrenal_Medulla → Visceral_Organs.
+        HPA Axis (Stress):
+          PVN → Ant_Pituitary → Adrenal_Cortex / Thyroid;
+          negative cortisol feedback to PVN and Hippocampus.
+        Posterior Pituitary:
+          PVN → Post_Pituitary (ADH/Oxytocin systemic release).
+        Parasympathetic (Rest/Digest):
+          Visceral_Organs → NTS (vagal afferent); Dorsal_Vagus_Nuc → Visceral_Organs.
+        Taste/Visceral cortical pathway:
+          NTS ↔ Salivatory_Nuclei; NTS → Insula → PFC.
+        """
+        S = "Autonomic & Endocrine"
+
+        # ── Bilateral nodes ───────────────────────────────────────────────────
+        self.add_node_smart("IML",               S, "Spinal_Cord",  (12, 180,   50))
+        self.add_node_smart("Symp_Chain",        S, "Peripheral",   (25, 180,   80))
+        self.add_node_smart("Prevertebral_G",    S, "Peripheral",   (10, 150,  100))
+        self.add_node_smart("Adrenal_Medulla",   S, "Peripheral",   (30, 100,  120))
+        self.add_node_smart("Adrenal_Cortex",    S, "Peripheral",   (32, 102,  120))
+        self.add_node_smart("Thyroid",           S, "Peripheral",   (15, 250,  100))
+        self.add_node_smart("NTS",               S, "Brainstem",    (15, 340,  -50))
+        self.add_node_smart("Dorsal_Vagus_Nuc",  S, "Brainstem",    (10, 330,  -60))
+        self.add_node_smart("Nucleus_Ambiguus",  S, "Brainstem",    (12, 320,  -55))
+        self.add_node_smart("Salivatory_Nuclei", S, "Brainstem",    (18, 380,  -40))
+        self.add_node_smart("Insula",            S, "Cortex",       (65, 1250, 180))
+
+        # ── Midline cardiac target ────────────────────────────────────────────
+        self.add_node_smart("Heart", S, "Peripheral",
+                            (0, 100, 150), is_bilateral=False)
+
+        # ── Midline pituitary structures ──────────────────────────────────────
+        self.add_node_smart("Post_Pituitary", S, "Diencephalon",
+                            (0, 680, 200), is_bilateral=False)
+        self.add_node_smart("Ant_Pituitary",  S, "Diencephalon",
+                            (0, 670, 210), is_bilateral=False)
+
+        # ── Sympathetic (Fight/Flight) pathway ────────────────────────────────
+        # Hypothalamospinal: LHA → IML (ipsilateral)
+        self._bi("LHA", "IML",
+                 "Hypothalamospinal Tract", sign=+1, nt="Glutamate")
+        # Preganglionic cholinergic outputs from IML
+        self._bi("IML", "Symp_Chain",
+                 "Preganglionic Sympathetic Fibers", sign=+1, nt="ACh")
+        self._bi("IML", "Prevertebral_G",
+                 "Splanchnic Nerves", sign=+1, nt="ACh")
+        self._bi("IML", "Adrenal_Medulla",
+                 "Sympathoadrenal Preganglionic Pathway", sign=+1, nt="ACh")
+        # Postganglionic outputs converge on midline Visceral_Organs
+        self._to_m("Symp_Chain", "Visceral_Organs",
+                   "Postganglionic Noradrenergic Drive", sign=+1, nt="Norepinephrine")
+        self._to_m("Prevertebral_G", "Visceral_Organs",
+                   "Postganglionic Splanchnic Output", sign=+1, nt="Norepinephrine")
+        self._to_m("Adrenal_Medulla", "Visceral_Organs",
+                   "Systemic Epinephrine/Norepinephrine Release", sign=+1, nt="Epinephrine")
+
+        # ── HPA Axis (Stress) ─────────────────────────────────────────────────
+        # Parvocellular PVN → anterior pituitary via hypophyseal portal
+        self._to_m("PVN", "Ant_Pituitary",
+                   "Hypophyseal Portal System (CRH/TRH)", sign=+1, nt="CRH")
+        # Anterior pituitary → peripheral glands via blood
+        self._from_m("Ant_Pituitary", "Adrenal_Cortex",
+                     "ACTH via Systemic Circulation", sign=+1, nt="ACTH")
+        self._from_m("Ant_Pituitary", "Thyroid",
+                     "TSH via Systemic Circulation", sign=+1, nt="TSH")
+        # Negative feedback: cortisol → PVN and Hippocampus
+        self._bi("Adrenal_Cortex", "PVN",
+                 "Cortisol Negative Feedback Loop", sign=-1, nt="Cortisol")
+        self._bi("Adrenal_Cortex", "Hippocampus",
+                 "Glucocorticoid Receptor Activation (Stress Dampening)", sign=-1, nt="Cortisol")
+
+        # ── Posterior Pituitary (ADH / Oxytocin) ──────────────────────────────
+        # Magnocellular PVN axons project directly to the posterior pituitary
+        self._to_m("PVN", "Post_Pituitary",
+                   "Axonal Transport (ADH/Oxytocin)", sign=+1, nt="ADH")
+        self.add_path_edge("Post_Pituitary", "Visceral_Organs",
+                           "Vasopressin/Oxytocin Systemic Release", sign=+1, neurotransmitter="ADH")
+
+        # ── Parasympathetic (Rest/Digest) ─────────────────────────────────────
+        # Vagal afferent: visceral and cardiac organs fan out to bilateral NTS
+        self._from_m("Visceral_Organs", "NTS",
+                     "Vagal Afferent — Digestive Sensory Feedback", sign=+1, nt="Glutamate")
+        self.add_path_edge("Heart", "NTS_L",
+                           "Cardiac Vagal Afferent Feedback (L)", sign=+1, neurotransmitter="Glutamate")
+        self.add_path_edge("Heart", "NTS_R",
+                           "Cardiac Vagal Afferent Feedback (R)", sign=+1, neurotransmitter="Glutamate")
+
+        # Dorsal_Vagus_Nuc — drives digestive organs (gut, pancreas, liver)
+        self._bi("LHA", "Dorsal_Vagus_Nuc",
+                 "Autonomic Parasympathetic — Digestive Drive", sign=+1, nt="Glutamate")
+        self._bi("VMN", "Dorsal_Vagus_Nuc",
+                 "Autonomic Visceral Balance — Digestive", sign=+1, nt="Glutamate")
+        self._to_m("Dorsal_Vagus_Nuc", "Visceral_Organs",
+                   "Cranial Nerve X — Preganglionic to Gut", sign=+1, nt="ACh")
+
+        # Nucleus_Ambiguus — cardiac parasympathetic (decoupled from digestive control)
+        self._bi("LHA", "Nucleus_Ambiguus",
+                 "Cardiac Parasympathetic Drive", sign=+1, nt="Glutamate")
+        self._to_m("Nucleus_Ambiguus", "Heart",
+                   "Vagal Cardiac Efferent (CN X Cardiac Branches)", sign=+1, nt="ACh")
+
+        # ── Taste / visceral sensory cortical pathway ─────────────────────────
+        # NTS ↔ Salivatory_Nuclei (reflex arc for salivation / lacrimation)
+        self._bi("NTS", "Salivatory_Nuclei",
+                 "Taste/Visceral Reflex Loop", sign=+1, nt="Glutamate")
+        # Gustatory relay: NTS → VPM thalamus → Insula (anatomically correct thalamic relay)
+        self._to_m("NTS", "Thal_VPM", "NTS to VPM", sign=+1, nt="Glutamate")
+        self._bi("Thal_VPM", "Insula", "VPM to Gustatory Cortex", sign=+1, nt="Glutamate")
+        # Insula → PFC (salience network / conscious interoception)
+        self._bi("Insula", "PFC",
+                 "Salience Network Integration", sign=+1, nt="Glutamate")
+
+    def build_aras_neuromodulators(self):
+        """
+        ARAS and neuromodulator systems: noradrenergic (LC), serotonergic (Raphe),
+        cholinergic (Nuc_Basalis), histaminergic (Tuberomammillary), dopaminergic (VTA),
+        and brainstem core reticular formation (PAG, RF).
+        """
+        S = "ARAS"
+
+        # ── Bilateral nodes ───────────────────────────────────────────────────
+        self.add_node_smart("Locus_Coeruleus",  S, "Brainstem",    (15, 450, -40))
+        self.add_node_smart("Nuc_Basalis",      S, "Brainstem",    (20, 850, 180))
+        self.add_node_smart("Tuberomammillary", S, "Diencephalon", (12, 700, 160))
+
+        # ── Midline nodes ─────────────────────────────────────────────────────
+        self.add_node_smart("Raphe", S, "Brainstem", (0, 440, -50), is_bilateral=False)
+        self.add_node_smart("VTA",   S, "Brainstem", (0, 560, -40), is_bilateral=False)
+        self.add_node_smart("RF",    S, "Brainstem", (0, 480, -30), is_bilateral=False)
+        self.add_node_smart("PAG",   S, "Brainstem", (0, 530, -80), is_bilateral=False)
+
+        # ── Noradrenergic (Locus Coeruleus) ───────────────────────────────────
+        self._bi("Locus_Coeruleus", "PFC",
+                 "Noradrenergic Arousal Fibers",        sign=0,  nt="Norepinephrine")
+        self._bi("Locus_Coeruleus", "Aud_Cortex",
+                 "Noradrenergic Cortical Arousal",      sign=0,  nt="Norepinephrine")
+        self._bi("Amygdala", "Locus_Coeruleus",
+                 "Limbic LC Arousal Drive",             sign=+1, nt="Glutamate")
+        self._to_m("Locus_Coeruleus", "RF",
+                   "Noradrenergic Brainstem Arousal",   sign=0,  nt="Norepinephrine")
+
+        # ── Serotonergic (Raphe) ──────────────────────────────────────────────
+        self._from_m("Raphe", "PFC",
+                     "Serotonergic Ascending Fibers",   sign=0,  nt="Serotonin")
+        self._from_m("Raphe", "Putamen",
+                     "Serotonergic Striatal Modulation",sign=0,  nt="Serotonin")
+        self._from_m("Raphe", "Caudate",
+                     "Serotonergic Striatal Modulation",sign=0,  nt="Serotonin")
+        self._to_m("PFC", "Raphe",
+                   "Cortical Raphe Modulation",         sign=+1, nt="Glutamate")
+
+        # ── Cholinergic (Nucleus Basalis of Meynert) ──────────────────────────
+        self._bi("Nuc_Basalis", "PFC",
+                 "Cholinergic Cortical Arousal",        sign=0,  nt="ACh")
+        self._bi("Nuc_Basalis", "Aud_Cortex",
+                 "Cholinergic Sensory Gating",          sign=0,  nt="ACh")
+        self._bi("PFC", "Nuc_Basalis",
+                 "Cortical Feedback to Basal Forebrain",sign=+1, nt="Glutamate")
+
+        # ── Histaminergic (Tuberomammillary) ──────────────────────────────────
+        self._bi("Tuberomammillary", "PFC",
+                 "Histaminergic Arousal Drive",         sign=0,  nt="Histamine")
+        self._bi("SCN", "Tuberomammillary",
+                 "Circadian Sleep-Wake Drive",          sign=0,  nt="GABA")
+
+        # ── Dopaminergic (VTA) ────────────────────────────────────────────────
+        self._from_m("VTA", "Nuc_Accumbens",
+                     "Mesolimbic Dopaminergic Pathway", sign=0,  nt="Dopamine")
+        self._from_m("VTA", "PFC",
+                     "Mesocortical Dopaminergic Pathway",sign=0, nt="Dopamine")
+        self._to_m("Amygdala", "VTA",
+                   "Limbic Drive to VTA",               sign=+1, nt="Glutamate")
+
+        # ── Brainstem core: PAG → RF (both midline → plain edge) ──────────────
+        self.add_path_edge("PAG", "RF",
+                           "PAG-Reticular Defense & Arousal",
+                           sign=+1, neurotransmitter="Glutamate")
+
+    def build_sensory_and_pain_systems(self):
+        """
+        Olfactory and vestibular ascending pathways plus descending pain modulation.
+        """
+        # ── Olfactory nodes ────────────────────────────────────────────────────
+        S_olf = "Olfactory"
+        self.add_node_smart("Olfactory_Receptors", S_olf, "Peripheral",   (30, 1050, 350))
+        self.add_node_smart("Olfactory_Bulb",      S_olf, "Limbic",       (25, 1000, 320))
+        self.add_node_smart("Olfactory_Tract",     S_olf, "Limbic",       (20,  950, 300))
+        self.add_node_smart("Olfactory_Trigone",   S_olf, "Limbic",       (18,  930, 290))
+        self.add_node_smart("Olfactory_Tubercle",  S_olf, "Limbic",       (22,  920, 280))
+        self.add_node_smart("Piriform_Ctx",        S_olf, "Cortex",       (40, 1100, 250))
+
+        # ── Vestibular nodes ───────────────────────────────────────────────────
+        S_ves = "Vestibular"
+        self.add_node_smart("Vestibular_Nerve",  S_ves, "Peripheral",   (60,  420,  -20))
+        self.add_node_smart("Vestibular_Nuclei", S_ves, "Brainstem",    (20,  430,  -30))
+        self.add_node_smart("Thal_VPM",          S_ves, "Diencephalon", (22,  750,  -35))
+        self.add_node_smart("Vestibular_Ctx",    S_ves, "Cortex",       (55, 1250,   50))
+
+        # ── Pain modulation nodes ──────────────────────────────────────────────
+        self.add_node_smart("Post_Horn", "Somatosensory", "Spinal_Cord", (18, 120, -30))
+        self.add_node_smart("RVM", "Autonomic & Endocrine", "Brainstem",
+                            (0, 400, -70), is_bilateral=False)
+
+        # ── Olfactory Pathway ──────────────────────────────────────────────────
+        self._bi("Olfactory_Receptors", "Olfactory_Bulb",
+                 "Olfactory Nerve (CN I)",                      sign=+1, nt="Glutamate")
+        self._bi("Olfactory_Bulb",      "Olfactory_Tract",
+                 "Mitral Cell Axons",                           sign=+1, nt="Glutamate")
+        # Tract terminates at the Olfactory Trigone, which splits into three striae
+        self._bi("Olfactory_Tract",     "Olfactory_Trigone",
+                 "Olfactory Tract — to Trigone",                sign=+1, nt="Glutamate")
+        # Lateral stria → Primary Olfactory Cortex (Piriform / Amygdala)
+        self._bi("Olfactory_Trigone",   "Piriform_Ctx",
+                 "Lateral Olfactory Stria — Piriform Cortex",  sign=+1, nt="Glutamate")
+        self._bi("Olfactory_Trigone",   "Amygdala",
+                 "Lateral Olfactory Stria — Amygdaloid",        sign=+1, nt="Glutamate")
+        # Medial stria → Contralateral Olfactory Bulb (via anterior commissure)
+        self._cross("Olfactory_Trigone", "Olfactory_Bulb",
+                    "Medial Olfactory Stria (Commissural)",      sign=+1, nt="Glutamate")
+        # Intermediate stria → Olfactory Tubercle (anterior perforated substance)
+        self._bi("Olfactory_Trigone",   "Olfactory_Tubercle",
+                 "Intermediate Olfactory Stria",                sign=+1, nt="Glutamate")
+        # Olfactory Tubercle integrates with ventral striatum
+        self._bi("Olfactory_Tubercle",  "Nuc_Accumbens",
+                 "Olfactostriatal Projection",                  sign=+1, nt="Glutamate")
+        # Piriform cortex uniquely bypasses thalamus en route to PFC
+        self._bi("Piriform_Ctx",        "PFC",
+                 "Olfactofrontal Pathway (Thalamus-Bypassing)", sign=+1, nt="Glutamate")
+        self._bi("Piriform_Ctx",        "Thal_MD",
+                 "Piriform-MD Thalamic Relay",                  sign=+1, nt="Glutamate")
+
+        # ── Vestibular Pathway ─────────────────────────────────────────────────
+        self.add_node_smart("CN_III_VI_Nuclei",     S_ves, "Brainstem",   (10,  510,  -90), is_bilateral=False)
+        self.add_node_smart("Vestibulospinal_Tract", S_ves, "Spinal_Cord", (15,  200,  -25), is_bilateral=True)
+
+        self._bi("Vestibular_Nerve",  "Vestibular_Nuclei",
+                 "Afferent Vestibular Fibers",                sign=+1, nt="Glutamate")
+        self._bi("Vestibular_Nuclei", "Thal_VPM",
+                 "Vestibulothalamic Tract",                   sign=+1, nt="Glutamate")
+        self._bi("Thal_VPM",          "Vestibular_Ctx",
+                 "Thalamocortical Vestibular Projection",     sign=+1, nt="Glutamate")
+        self._bi("Vestibular_Ctx",    "Parietal_Assoc",
+                 "Vestibular Spatial Integration",            sign=+1, nt="Glutamate")
+        # VOR: bilateral Vestibular_Nuclei → midline CN_III_VI_Nuclei
+        self._from_m("Vestibular_Nuclei", "CN_III_VI_Nuclei",
+                     "Vestibulo-Ocular Reflex",               sign=+1, nt="Glutamate")
+        # Postural: bilateral Vestibular_Nuclei → bilateral Vestibulospinal_Tract
+        self._from_m("Vestibular_Nuclei", "Vestibulospinal_Tract",
+                     "Vestibulospinal Tract",                 sign=+1, nt="Glutamate")
+
+        # ── Descending Pain Modulation ─────────────────────────────────────────
+        # Limbic and cortical drive converge on midline PAG
+        self._to_m("Amygdala", "PAG",
+                   "Limbic PAG Drive",                        sign=+1, nt="Glutamate")
+        self._to_m("PFC",      "PAG",
+                   "Cortical Pain Modulation",                sign=+1, nt="Glutamate")
+        # Midbrain descending relay: PAG → RVM (both midline, plain edge)
+        self.add_path_edge("PAG", "RVM",
+                           "PAG-RVM Descending Pathway",
+                           sign=+1, neurotransmitter="Glutamate")
+        # PAG drives midbrain defense via bilateral SC
+        self._from_m("PAG",   "SC",
+                     "Midbrain Defense Response",             sign=+1, nt="Glutamate")
+        # Spinal gate: RVM suppresses nociceptive input at the dorsal horn
+        self._from_m("RVM",   "Post_Horn",
+                     "Descending Pain Modulation",            sign=-1, nt="Serotonin")
+        # Parallel direct serotonergic analgesia from Raphe
+        self._from_m("Raphe", "Post_Horn",
+                     "Descending Serotonergic Analgesia",     sign=-1, nt="Serotonin")
+
+
+    def build_trigeminal_pathway(self):
+        """
+        Trigeminal sensory pathway (CN V): afferents → three brainstem nuclei →
+        Trigeminal Lemniscus → VPM thalamus → primary somatosensory cortex (S1).
+
+        Mesencephalic nucleus — proprioception of jaw muscles and periodontal ligament.
+        Principal nucleus     — discriminative touch of the face.
+        Spinal nucleus        — pain and temperature of the face.
+
+        Second-order axons collect in the Trigeminal_Lemniscus, decussate, and
+        ascend contralaterally to Thal_VPM, from which third-order neurons project
+        to S1 (primary somatosensory cortex).
+        """
+        S = "Trigeminal"
+
+        self.add_node_smart("Trigeminal_Nerve",          S, "Peripheral",   (35, 490, -85))
+        self.add_node_smart("Trigeminal_Mes_Nuc",        S, "Brainstem",    (12, 520, -95))
+        self.add_node_smart("Trigeminal_Principal_Nuc",  S, "Brainstem",    (18, 460, -80))
+        self.add_node_smart("Trigeminal_Spinal_Nuc",     S, "Brainstem",    (20, 370, -70))
+        self.add_node_smart("Trigeminal_Lemniscus",      S, "Brainstem",    (14, 490, -75))
+        # Thal_VPM is also defined in build_sensory_and_pain_systems;
+        # re-declaring here makes build_trigeminal_pathway call-order independent.
+        self.add_node_smart("Thal_VPM", S, "Diencephalon", (22, 750, -35))
+
+        # CN V primary afferents enter each nucleus according to modality
+        self._bi("Trigeminal_Nerve", "Trigeminal_Mes_Nuc",
+                 "CN V — Proprioceptive Afferents",          sign=+1, nt="Glutamate")
+        self._bi("Trigeminal_Nerve", "Trigeminal_Principal_Nuc",
+                 "CN V — Epicritic Touch Afferents",         sign=+1, nt="Glutamate")
+        self._bi("Trigeminal_Nerve", "Trigeminal_Spinal_Nuc",
+                 "CN V — Nociceptive / Temperature Afferents", sign=+1, nt="Glutamate")
+
+        # Second-order neurons converge on the Trigeminal Lemniscus
+        self._bi("Trigeminal_Mes_Nuc",       "Trigeminal_Lemniscus",
+                 "Mesencephalic Trigeminothalamic Fibers",    sign=+1, nt="Glutamate")
+        self._bi("Trigeminal_Principal_Nuc", "Trigeminal_Lemniscus",
+                 "Principal Trigeminothalamic Tract",         sign=+1, nt="Glutamate")
+        self._bi("Trigeminal_Spinal_Nuc",    "Trigeminal_Lemniscus",
+                 "Spinal Trigeminothalamic Tract",            sign=+1, nt="Glutamate")
+
+        # Trigeminal lemniscus decussates to contralateral VPM
+        self._cross("Trigeminal_Lemniscus", "Thal_VPM",
+                    "Trigeminal Lemniscus — Contralateral VPM Ascent", sign=+1, nt="Glutamate")
+
+        # VPM → S1 thalamocortical projection (facial somatosensory)
+        self._bi("Thal_VPM", "S1",
+                 "VPM Thalamocortical — Facial Somatosensory",  sign=+1, nt="Glutamate")
+
+    def build_csf_and_gating_systems(self):
+        """
+        CSF ventricular plumbing (all midline) and corticothalamic gating loops via TRN.
+        """
+        # ── CSF / Ventricular system (all midline) ────────────────────────────
+        S_csf = "Ventricles"
+        self.add_node_smart("Choroid_Plexus", S_csf, "Ventricles", (0,  750,  -50), is_bilateral=False)
+        self.add_node_smart("Lat_Ventricles", S_csf, "Ventricles", (0,  760,  -40), is_bilateral=False)
+        self.add_node_smart("Foramen_Monro",  S_csf, "Ventricles", (0,  720,    0), is_bilateral=False)
+        self.add_node_smart("Third_Vent",     S_csf, "Ventricles", (0,  700,   20), is_bilateral=False)
+        self.add_node_smart("Sylvian_Aq",     S_csf, "Ventricles", (0,  550,  -40), is_bilateral=False)
+        self.add_node_smart("Fourth_Vent",    S_csf, "Ventricles", (0,  420,  -50), is_bilateral=False)
+        self.add_node_smart("Foramina_LM",    S_csf, "Ventricles", (0,  400,  -60), is_bilateral=False)
+        self.add_node_smart("Subarachnoid",   S_csf, "Ventricles", (0, 1000,    0), is_bilateral=False)
+        self.add_node_smart("Arachnoid_Gran", S_csf, "Ventricles", (0, 1450,    0), is_bilateral=False)
+        self.add_node_smart("Venous_Sinuses", S_csf, "Ventricles", (0, 1500,    0), is_bilateral=False)
+
+        self.add_path_edge("Choroid_Plexus", "Lat_Ventricles",  "CSF Production")
+        self.add_path_edge("Lat_Ventricles", "Foramen_Monro",   "Ventricular Drainage")
+        self.add_path_edge("Foramen_Monro",  "Third_Vent",      "Fluid Inflow")
+        self.add_path_edge("Third_Vent",     "Sylvian_Aq",      "Midbrain Channel")
+        self.add_path_edge("Sylvian_Aq",     "Fourth_Vent",     "Lower Brainstem Inflow")
+        self.add_path_edge("Fourth_Vent",    "Foramina_LM",     "Ventricular Exit")
+        self.add_path_edge("Foramina_LM",    "Subarachnoid",    "CNS Perfusion")
+        self.add_path_edge("Subarachnoid",   "Arachnoid_Gran",  "One-Way Valve Drainage")
+        self.add_path_edge("Arachnoid_Gran", "Venous_Sinuses",  "Venous Reabsorption")
+
+        # ── Corticothalamic Gating (TRN) ──────────────────────────────────────
+        self.add_node_smart("TRN", "Feedback & Control", "Diencephalon", (28, 770, -20), is_bilateral=True)
+
+        # Somatosensory gating loop
+        self._bi("S1",  "VPL", "Corticothalamic Feedback (Layer VI)", sign=+1, nt="Glutamate")
+        self._bi("S1",  "TRN", "Corticoreticular Collaterals",         sign=+1, nt="Glutamate")
+        self._bi("TRN", "VPL", "GABAergic Reciprocal Inhibition",     sign=-1, nt="GABA")
+
+        # Visual gating loop
+        self._bi("V1",  "LGB", "Corticothalamic Visual Feedback",     sign=+1, nt="Glutamate")
+        self._bi("V1",  "TRN", "Visual Corticoreticular Drive",       sign=+1, nt="Glutamate")
+        self._bi("TRN", "LGB", "GABAergic Visual Gating",             sign=-1, nt="GABA")
+
+        # Motor gating loop
+        self._bi("M1",  "Thal_VL", "Corticothalamic Motor Feedback",  sign=+1, nt="Glutamate")
+        self._bi("M1",  "TRN",     "Motor Corticoreticular Drive",    sign=+1, nt="Glutamate")
+        self._bi("TRN", "Thal_VL", "GABAergic Motor Gating",         sign=-1, nt="GABA")
+
+        # ── Final Patching ────────────────────────────────────────────────────
+        self._to_m("M1", "Venous_Sinuses", "Metabolic Drainage")
+
+        self.add_node_smart("Spinal_Canal", "Ventricles", "Spinal_Cord", (0, 200, -30), is_bilateral=False)
+        self.add_path_edge("Fourth_Vent", "Spinal_Canal", "Central Canal Spine Continuity")
+
+
+    def build_spinothalamic_pathway(self):
+        """
+        Spinothalamic tract: pain and temperature signals cross in the spinal cord
+        (Post_Horn → contralateral tract) and ascend to VPL thalamus.
+        """
+        S = "Somatosensory"
+        self.add_node_smart("Spinothalamic_Tract", S, "Brainstem",    (12, 300, -35), is_bilateral=True)
+        self.add_node_smart("Thal_VPL",            S, "Diencephalon", (25, 760, -50), is_bilateral=True)
+
+        self._to_m("Post_Horn",          "Spinothalamic_Tract",
+                   "Spinal Decussation",    sign=+1, nt="Glutamate")
+        self._bi("Spinothalamic_Tract",  "Thal_VPL",
+                 "Spinothalamic Ascent",    sign=+1, nt="Glutamate")
+
+
+    def build_connectivity_patches(self):
+        """
+        Close four pre-existing wiring gaps that leave isolated islands.
+
+        Root causes:
+          Island 2 — real midline CN_III_VI_Nuclei had no edges; the VOR wiring used
+                      _from_m with a bilateral source (wrong helper), creating ghost nodes.
+          Island 3 — ghost Vestibular_Nuclei / CN_III_VI_Nuclei_L/R nodes from same bug;
+                      Vestibulospinal_Tract_L/R needed a downstream effector target.
+          Islands 4&5 — Spinothalamic_Tract_L/R + Thal_VPL_L/R dangled because
+                        _to_m was used against a bilateral Spinothalamic_Tract target
+                        (creating a ghost midline node) and Thal_VPL lacked a cortical output.
+        """
+        S = "Motor & Pyramidal"
+
+        # ── Fix 1: Eye_Muscles — downstream effector for CN III/VI nuclei ──────
+        # _bi uses CN_III_VI_Nuclei_L/R (ghost nodes that live in island 3).
+        # After fix 3 merges island 3 into island 1, Eye_Muscles_L/R follow.
+        self.add_node_smart("Eye_Muscles", S, "Peripheral", (45, 580, 320))
+        self._bi("CN_III_VI_Nuclei", "Eye_Muscles",
+                 "Motor Output to Eye", sign=+1, nt="ACh")
+
+        # ── Fix 2: Vestibulospinal tract → postural effectors ────────────────
+        # Must use _to_m (bilateral → midline); _bi would create new ghost nodes.
+        # Pulls Vestibulospinal_Tract_L/R → Target_Muscles (island 1), which
+        # transitively drags the ghost Vestibular_Nuclei and CN_III_VI_Nuclei_L/R
+        # (island 3) into island 1 as well.
+        self._to_m("Vestibulospinal_Tract", "Target_Muscles",
+                   "Vestibulospinal Output", sign=+1, nt="Glutamate")
+
+        # ── Fix 3: Correct VOR path — real Vestibular_Nuclei_L/R → CN_III_VI_Nuclei ─
+        # _to_m(bilateral src, midline dst) is the anatomically correct helper here.
+        # Connects real midline CN_III_VI_Nuclei (island 2) to island 1.
+        self._to_m("Vestibular_Nuclei", "CN_III_VI_Nuclei",
+                   "Vestibulo-Ocular Reflex", sign=+1, nt="Glutamate")
+
+        # ── Fix 4: Spinothalamic completion — Thal_VPL → S1 ─────────────────
+        # Connects Thal_VPL_L/R (and the Spinothalamic_Tract_L/R they receive from)
+        # to S1_L/R in island 1; resolves islands 4 and 5.
+        self._bi("Thal_VPL", "S1",
+                 "Thalamocortical Pain Projection", sign=+1, nt="Glutamate")
+
+    def build_cranial_motor_system(self):
+        """
+        Cranial nerve motor pathways: corticobulbar control of facial and tongue muscles.
+
+        M1 projects bilaterally via the corticobulbar tract to CN VII (facial nucleus)
+        and CN XII (hypoglossal nucleus) in the brainstem; each nucleus drives its
+        peripheral muscle group via lower motor neuron efferents.
+        """
+        S = "Motor & Pyramidal"
+
+        self.add_node_smart("Facial_Nuc_VII",    S, "Brainstem",  (18, 440, -60))
+        self.add_node_smart("Hypoglossal_Nuc_XII", S, "Brainstem", (12, 340, -50))
+        self.add_node_smart("Facial_Muscles",    S, "Peripheral", (50, 700, 350))
+        self.add_node_smart("Tongue_Muscles",    S, "Peripheral", (20, 650, 350))
+
+        self._bi("M1",               "Facial_Nuc_VII",      "Corticobulbar Tract — CN VII",   sign=+1, nt="Glutamate")
+        self._bi("Facial_Nuc_VII",   "Facial_Muscles",      "Peripheral Motor Output — CN VII", sign=+1, nt="ACh")
+        self._bi("M1",               "Hypoglossal_Nuc_XII", "Corticobulbar Tract — CN XII",   sign=+1, nt="Glutamate")
+        self._bi("Hypoglossal_Nuc_XII", "Tongue_Muscles",   "Peripheral Motor Output — CN XII", sign=+1, nt="ACh")
+
+    # ── Symmetry enforcement ──────────────────────────────────────────────────
+
+    def enforce_symmetry(self):
+        """
+        Enforce anatomical symmetry across all nodes:
+          - _L/_R pairs: mirror x about zero, force y and z to match (_L is canonical).
+          - MIDLINE nodes: force x to 0.
+        """
+        nodes = dict(self.G.nodes(data=True))
+
+        # Midline nodes must sit on x=0
+        for name in self.MIDLINE:
+            if name in self.G.nodes:
+                self.G.nodes[name]["x"] = 0.0
+
+        # Bilateral pairs
+        for l_name, l_attrs in nodes.items():
+            if not l_name.endswith("_L"):
+                continue
+            r_name = l_name[:-2] + "_R"
+            if r_name not in nodes:
+                continue
+
+            x_l = l_attrs.get("x", 0.0)
+            lateral = abs(x_l) if abs(x_l) >= 1.0 else 50.0   # fallback when x was 0
+
+            self.G.nodes[l_name]["x"] = -lateral
+            self.G.nodes[r_name]["x"] = +lateral
+
+            # _L is canonical for y / z
+            self.G.nodes[r_name]["y"] = float(l_attrs.get("y", 0.0))
+            self.G.nodes[r_name]["z"] = float(l_attrs.get("z", 0.0))
+
+    def verify_symmetry(self):
+        """
+        Audit all _L/_R pairs for remaining asymmetry and print warnings.
+        Returns a list of node names belonging to asymmetric pairs.
+        """
+        nodes = dict(self.G.nodes(data=True))
+        asymmetric = []
+
+        for l_name, l_attrs in nodes.items():
+            if not l_name.endswith("_L"):
+                continue
+            r_name = l_name[:-2] + "_R"
+            if r_name not in nodes:
+                continue
+
+            r_attrs = nodes[r_name]
+            x_l, x_r = l_attrs.get("x", 0.0), r_attrs.get("x", 0.0)
+            y_l, y_r = l_attrs.get("y", 0.0), r_attrs.get("y", 0.0)
+            z_l, z_r = l_attrs.get("z", 0.0), r_attrs.get("z", 0.0)
+
+            issues = []
+            if abs(abs(x_l) - abs(x_r)) > 1e-6:
+                issues.append(f"  x: {l_name}={x_l:.2f}  {r_name}={x_r:.2f}")
+            if abs(y_l - y_r) > 1e-6:
+                issues.append(f"  y: {l_name}={y_l:.2f}  {r_name}={y_r:.2f}")
+            if abs(z_l - z_r) > 1e-6:
+                issues.append(f"  z: {l_name}={z_l:.2f}  {r_name}={z_r:.2f}")
+
+            if issues:
+                stem = l_name[:-2]
+                print(f"[WARN] Asymmetry in pair '{stem}':")
+                for msg in issues:
+                    print(msg)
+                asymmetric.extend([l_name, r_name])
+
+        if not asymmetric:
+            print("[OK] All bilateral pairs are symmetric.")
+        else:
+            print(f"\n[!] {len(asymmetric) // 2} asymmetric pair(s) — node names above.")
+
+        return asymmetric
+
+    def verify_edge_symmetry(self):
+        """
+        Detect edges that exist on one side (_L or _R) but lack their symmetric counterpart.
+
+        For each edge (u, v) the "opposite" endpoint is computed by flipping _L↔_R;
+        midline nodes map to themselves.  If both endpoints are midline the edge has no
+        bilateral counterpart and is skipped.  Otherwise, if the opposite edge is absent
+        a warning is printed.
+
+        Returns a list of (existing_edge, missing_counterpart) tuples.
+        """
+        def _opp(name):
+            if name.endswith("_L"):
+                return name[:-2] + "_R"
+            if name.endswith("_R"):
+                return name[:-2] + "_L"
+            return name  # midline — its own opposite
+
+        mismatches = []
+        for u, v in self.G.edges():
+            u_opp = _opp(u)
+            v_opp = _opp(v)
+
+            # Both endpoints are midline — no bilateral counterpart exists
+            if u_opp == u and v_opp == v:
+                continue
+
+            # The counterpart edge is the edge itself (e.g. midline→midline already handled)
+            if (u_opp, v_opp) == (u, v):
+                continue
+
+            if not self.G.has_edge(u_opp, v_opp):
+                print(
+                    f"[EDGE MISMATCH] Edge ({u}, {v}) exists but its symmetric "
+                    f"counterpart ({u_opp}, {v_opp}) is missing."
+                )
+                mismatches.append(((u, v), (u_opp, v_opp)))
+
+        if not mismatches:
+            print("[OK] All edges have symmetric counterparts.")
+        else:
+            print(f"\n[!] {len(mismatches)} lopsided edge(s) found.")
+
+        return mismatches
+
+    def assign_anatomical_positions(self):
+        """
+        Replace uniform x-pinning with region-aware lateral tiers.
+
+        Each bilateral node gets an xTarget derived from REGION_X_OFFSET[region]
+        plus a small random jitter (±5 units) so the cloud looks organic.
+        Midline and Ventricle nodes are forced to xTarget = 0.
+        The attribute 'xTarget' is read by the d3.forceX soft constraint in the
+        HTML export; 'x' is updated to match so the initial placement is correct.
+        'fy'/'fz' are intentionally left unset — y and z float with physics.
+        """
+        import random
+
+        # Normalise y so its ± range matches the widest x-tier (Cortex = 400).
+        # The raw anatomical y values span ~0–1500 (spinal base → cortex apex).
+        # We centre them at their midpoint and scale so the full extent = ±x_max.
+        y_vals = [a.get("y", 0.0) for _, a in self.G.nodes(data=True)]
+        y_center = (min(y_vals) + max(y_vals)) / 2.0
+        y_half   = max(max(y_vals) - y_center, 1.0)
+        x_max    = max(self.REGION_X_OFFSET.values())   # 400
+        y_scale  = x_max / y_half                       # ≈ 0.53
+
+        for name, attrs in self.G.nodes(data=True):
+            region = attrs.get("region", "Brainstem")
+            base = self.REGION_X_OFFSET.get(region, 20)
+            jitter = random.uniform(-5.0, 5.0)
+
+            base_name = name[:-2] if name.endswith(("_L", "_R")) else name
+            if base_name in self.MIDLINE or region == "Ventricles":
+                x_target = 0.0
+            elif name.endswith("_L"):
+                x_target = -(base + jitter)
+            elif name.endswith("_R"):
+                x_target = +(base + jitter)
+            else:
+                x_target = 0.0  # singleton non-midline (edge case)
+
+            self.G.nodes[name]["x"] = x_target
+            self.G.nodes[name]["xTarget"] = x_target
+
+            # Centred and scaled: maps raw 0–1500 → ≈ −400 to +400.
+            y_target = (attrs.get("y", 0.0) - y_center) * y_scale
+            self.G.nodes[name]["y"] = y_target
+            self.G.nodes[name]["yTarget"] = y_target
+
+
+if __name__ == "__main__":
+    # יצירת מופע של בונה הגרף
+    b = CnsGraphBuilder()
+
+    # 1. בניית כל המערכות (Pipelines)
+    print("Building neural pathways...")
+    b.build_visual_pathway_bilateral()
+    b.build_auditory_pipeline()
+    b.build_motor_pipeline()
+    b.build_somatosensory_pipeline()
+    b.build_limbic_system()
+    b.build_higher_cortical_areas()
+    b.build_basal_ganglia()
+    b.build_cerebellar_system()
+    b.build_autonomic_endocrine_system()
+    b.build_aras_neuromodulators()
+    b.build_sensory_and_pain_systems()
+    b.build_spinothalamic_pathway()
+    b.build_csf_and_gating_systems()
+    b.build_cranial_motor_system()
+    b.build_trigeminal_pathway()
+    b.build_connectivity_patches()
+
+    # 2. אימות תקינות הגרף
+    b.verify_connectedness()
+
+    # 3. הצגת סטטיסטיקה של הקודקודים
+    report = b.report_bilateral_stats()
+
+    # 4. אכיפת סימטריה ואימות לפני הייצוא
+    print("\nEnforcing symmetry...")
+    b.enforce_symmetry()
+
+    print("Assigning anatomical positions...")
+    b.assign_anatomical_positions()
+
+    print("\nVerifying symmetry...")
+    b.verify_symmetry()
+
+    print("\nVerifying edge symmetry...")
+    b.verify_edge_symmetry()
+
+    # 5. יצירת האטלס התלת-ממדי כקובץ HTML
+    output_filename = "cns_complete_atlas.html"
+    b.generate_interactive_html(output_filename)
+
+    print(f"\n[+] Success! The atlas has been generated: {output_filename}")
+    print("[+] You can now open this file in any web browser.")
