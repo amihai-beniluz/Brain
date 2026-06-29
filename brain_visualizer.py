@@ -544,36 +544,33 @@ class CnsGraphBuilder:
         """
         Produces a self-contained 3-D force-directed HTML atlas.
         Requires internet access to load 3d-force-graph from the unpkg CDN.
-        Node x/y/z attributes seed the physics warm-start positions.
         """
         nodes_data = [
             {
-                "id":          n,
-                # Use the stored display label ("Full Name (Abbrev) — L/R") when available.
-                "name":        a.get("label", n),
-                "group":       a.get("group",       "Unknown"),
-                "color":       a.get("color",       "#757575"),
-                "region":      a.get("region",      "Brainstem"),
+                "id": n,
+                "name": a.get("label", n),
+                "group": a.get("group", "Unknown"),
+                "color": a.get("color", "#757575"),
+                "region": a.get("region", "Brainstem"),
                 "description": a.get("description", ""),
-                "x":           a.get("x",           0),
-                "y":           a.get("y",           0),
-                "z":           a.get("z",           0),
-                # xTarget / yTarget drive the soft forceX / forceY constraints.
-                "xTarget":     a.get("xTarget", a.get("x", 0)),
-                "yTarget":     a.get("yTarget", a.get("y", 0)),
+                "x": a.get("x", 0),
+                "y": a.get("y", 0),
+                "z": a.get("z", 0),
+                "xTarget": a.get("xTarget", a.get("x", 0)),
+                "yTarget": a.get("yTarget", a.get("y", 0)),
             }
             for n, a in self.G.nodes(data=True)
         ]
         edge_colors = {1: "#E53935", -1: "#43A047", 0: "#666688"}
         links_data = [
             {
-                "source":      s,
-                "target":      d,
-                "label":       a.get("label",           ""),
-                "description": a.get("description",     ""),
-                "nt":          a.get("neurotransmitter", "Unknown"),
-                "sign":        a.get("sign", 0),
-                "color":       edge_colors.get(a.get("sign", 0), "#666688"),
+                "source": s,
+                "target": d,
+                "label": a.get("label", ""),
+                "description": a.get("description", ""),
+                "nt": a.get("neurotransmitter", "Unknown"),
+                "sign": a.get("sign", 0),
+                "color": edge_colors.get(a.get("sign", 0), "#666688"),
             }
             for s, d, a in self.G.edges(data=True)
         ]
@@ -629,14 +626,17 @@ class CnsGraphBuilder:
     <div class="li"><div class="sq" style="background:#43A047"></div>Inhibitory</div>
     <div class="li"><div class="sq" style="background:#666688"></div>Modulatory</div>
   </div>
-  <div id="hint">Left-drag: rotate &nbsp; Scroll: zoom &nbsp; Right-drag: pan &nbsp; 2-finger twist: Z-rotate</div>
+  <div id="hint">Left-drag: rotate &nbsp; Scroll: zoom &nbsp; Right-drag: pan</div>
   <div id="gc"></div>
+
   <script src="https://unpkg.com/d3@7/dist/d3.min.js"></script>
   <script src="https://unpkg.com/3d-force-graph@1/dist/3d-force-graph.min.js"></script>
   <script>
       const gd = {graph_json};
       const det = document.getElementById('detail');
-      const Graph = ForceGraph3D()(document.getElementById('gc'))
+
+      // התיקון הקריטי כאן: העברת ה-controlType כפרמטר אובייקט באתחול
+      const Graph = ForceGraph3D({{ controlType: 'orbit' }})(document.getElementById('gc'))
         .backgroundColor('#0d0d1a')
         .graphData(gd)
         .nodeId('id').nodeLabel(n=>n.name).nodeColor(n=>n.color)
@@ -668,83 +668,32 @@ class CnsGraphBuilder:
           if(l.description) h+=`<span class="nd">${{l.description}}</span>`;
           det.innerHTML=h;
         }});
-      // X: pull toward anatomical lateral tier (dominant constraint).
+
+      // כוחות הפיזיקה הראשיים
       Graph.d3Force('x', d3.forceX(d => d.xTarget).strength(0.3));
-      // Y: pull toward scaled anatomical neuraxis position.
       Graph.d3Force('y', d3.forceY(d => d.yTarget).strength(0.1));
-      // Z: strong centering (matches X strength) prevents long-tube stretching.
       Graph.d3Force('z', d3.forceZ(0).strength(0.3));
-      // Reduced charge avoids explosive repulsion so the anatomical tiers dominate.
       Graph.d3Force('charge').strength(-150);
       Graph.d3Force('link').distance(90).strength(0.25);
-    
-      // 2-finger twist → camera roll (Z-axis rotation).
-      (function () {{
-        const container = document.getElementById('gc');
-        const controls  = Graph.controls();
-        const camera    = Graph.camera();
-    
-        // Rodrigues' rotation — rotate vector v around unit axis ax by angle a.
-        function rotVec(v, ax, a) {{
-          const c = Math.cos(a), s = Math.sin(a);
-          const d = v.x*ax.x + v.y*ax.y + v.z*ax.z;
-          return {{
-            x: v.x*c + (ax.y*v.z - ax.z*v.y)*s + ax.x*d*(1-c),
-            y: v.y*c + (ax.z*v.x - ax.x*v.z)*s + ax.y*d*(1-c),
-            z: v.z*c + (ax.x*v.y - ax.y*v.x)*s + ax.z*d*(1-c),
-          }};
+
+      // הגדרת מגבלות המצלמה כדי למנוע התהפכות בציר ה-X
+      setTimeout(() => {{
+        const controls = Graph.controls();
+        if (controls) {{
+            controls.minPolarAngle = 0;       
+            controls.maxPolarAngle = Math.PI; 
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.1;
         }}
-    
-        function tAngle(t) {{
-          return Math.atan2(t[1].clientY - t[0].clientY, t[1].clientX - t[0].clientX);
-        }}
-    
-        let active = false, a0 = 0, up0 = null;
-    
-        container.addEventListener('touchstart', function (e) {{
-          if (e.touches.length !== 2) return;
-          e.stopImmediatePropagation();   // חסימה הרמטית של TrackballControls בשלב ה-Capture
-          controls.enabled = false;
-          active   = true;
-          a0       = tAngle(e.touches);
-          up0      = {{ x: camera.up.x, y: camera.up.y, z: camera.up.z }};
-        }}, {{ capture: true, passive: false }});
-    
-        container.addEventListener('touchmove', function (e) {{
-          if (!active || e.touches.length !== 2) return;
-          e.stopImmediatePropagation();
-          e.preventDefault();             // מניעת גלילת העמוד בזמן הניווט
-          const delta = tAngle(e.touches) - a0;
-          
-          // ציר הסיבוב (Roll) הוא הוקטור בין המצלמה למרכז הפוקוס (Target)
-          const p = camera.position, tg = controls.target;
-          const len = Math.hypot(p.x - tg.x, p.y - tg.y, p.z - tg.z) || 1;
-          const ax  = {{ x: (tg.x-p.x)/len, y: (tg.y-p.y)/len, z: (tg.z-p.z)/len }};
-          
-          const u = rotVec(up0, ax, delta);
-          camera.up.set(u.x, u.y, u.z);
-          if (controls.up) controls.up.set(u.x, u.y, u.z);
-          
-          // כפיית עדכון מיידי של מטריצת הסיבוב של המצלמה מול יעד ה-Target
-          camera.lookAt(tg);
-        }}, {{ capture: true, passive: false }});
-    
-        container.addEventListener('touchend', function (e) {{
-          if (!active || e.touches.length >= 2) return;
-          e.stopImmediatePropagation();
-          active = false;
-          controls.enabled = true; // החזרת השליטה לבקרים המובנים בצורה חלקה
-        }}, {{ capture: true, passive: false }});
-      }})();
-    </script>
+      }}, 200);
+  </script>
 </body>
 </html>"""
 
         with open(filename, "w", encoding="utf-8") as f:
             f.write(html)
         print(f"[+] 3D Atlas '{filename}' written ({nn} nodes, {ne} edges).")
-
-
+        
     # ── Build methods — Part 2: Visual & Auditory pathways ───────────────────
 
     def build_visual_pathway_bilateral(self):
