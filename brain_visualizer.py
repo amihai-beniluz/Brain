@@ -63,6 +63,8 @@ class CnsGraphBuilder:
         # Auditory & Language
         "Cochlear_Nerve":           ("Cochlear Nerve", "CN VIII",
             "Primary afferent nerve of hearing carrying tonotopically organized signals from cochlear inner hair cells to the brainstem."),
+        "Spiral_Ganglion":          ("Spiral Ganglion", "",
+            "Cochlear sensory ganglion coiled within the modiolus; its bipolar first-order neurons relay hair-cell signals via the cochlear nerve to the cochlear nuclei."),
         "Dorsal_Cochlear_Nucleus":  ("Dorsal Cochlear Nucleus", "DCN",
             "First central auditory relay; integrates spectral cues and sends predominantly crossed projections via the dorsal acoustic stria."),
         "Ventral_Cochlear_Nucleus": ("Ventral Cochlear Nucleus", "VCN",
@@ -71,6 +73,8 @@ class CnsGraphBuilder:
             "Brainstem auditory crossing point containing the MNTB; critical for computing interaural level differences for sound localization."),
         "SOC":                      ("Superior Olivary Complex", "SOC",
             "First site of binaural convergence; computes interaural time and level differences (ITD/ILD) for sound localization."),
+        "Nucleus_of_Lateral_Lemniscus": ("Nucleus of the Lateral Lemniscus", "NLL",
+            "Pontine auditory relay embedded within the lateral lemniscus between the superior olive and inferior colliculus; processes temporal cues for sound localization."),
         "IC":                       ("Inferior Colliculus", "IC",
             "Major midbrain auditory integration hub that synthesizes ascending and descending auditory information and coordinates reflexes."),
         "MGB":                      ("Medial Geniculate Body", "MGB",
@@ -177,7 +181,7 @@ class CnsGraphBuilder:
             "Medullary climbing-fiber source conveying motor error signals to Purkinje cells; essential for cerebellar motor learning and timing calibration."),
         # Autonomic & Endocrine
         "IML":                      ("Intermediolateral Cell Column", "IML",
-            "Lateral horn (T1–L2/3) of the spinal cord containing preganglionic sympathetic neurons that drive the entire sympathetic nervous system."),
+            "Lateral horn (C8–L2) of the spinal cord containing preganglionic sympathetic neurons that drive the entire sympathetic nervous system."),
         "Symp_Chain":               ("Sympathetic Chain Ganglia", "",
             "Paravertebral ganglionic chain housing postganglionic noradrenergic neurons innervating skin, blood vessels, and sweat glands."),
         "Prevertebral_G":           ("Prevertebral Ganglia", "",
@@ -196,6 +200,16 @@ class CnsGraphBuilder:
             "Brainstem nucleus containing preganglionic cardiac parasympathetic neurons (CN X) and motor neurons for swallowing and phonation."),
         "Salivatory_Nuclei":        ("Salivatory Nuclei", "",
             "Superior and inferior salivatory nuclei providing parasympathetic innervation to salivary and lacrimal glands via CN VII and IX."),
+        "Sacral_Parasympathetic_Nucleus": ("Sacral Parasympathetic Nucleus", "S2–S4",
+            "Preganglionic parasympathetic neurons in the lateral gray of sacral segments S2–S4; drives the pelvic viscera (bladder, distal colon, genitalia) via the pelvic splanchnic nerves."),
+        "Pelvic_Splanchnic_Nerves": ("Pelvic Splanchnic Nerves", "",
+            "Preganglionic parasympathetic fibers (S2–S4) supplying the hindgut, bladder, and reproductive organs; mediate defecation, micturition, and sexual arousal."),
+        "CN_VII":                   ("Facial Nerve — Gustatory Afferents", "CN VII",
+            "Special sensory (chorda tympani) taste fibers with geniculate-ganglion cell bodies conveying taste from the anterior two-thirds of the tongue to the NTS."),
+        "CN_IX":                    ("Glossopharyngeal Nerve — Gustatory Afferents", "CN IX",
+            "Special sensory taste fibers with inferior (petrosal) ganglion cell bodies conveying taste from the posterior third of the tongue to the NTS."),
+        "CN_X":                     ("Vagus Nerve — Gustatory Afferents", "CN X",
+            "Special sensory taste fibers with inferior (nodose) ganglion cell bodies conveying taste from the epiglottis and pharynx to the NTS."),
         "Insula":                   ("Insular Cortex", "",
             "Cortex buried within the lateral sulcus integrating interoceptive, gustatory, autonomic, and salience-network signals."),
         "Heart":                    ("Heart", "",
@@ -236,6 +250,8 @@ class CnsGraphBuilder:
             "Primary olfactory paleocortex receiving direct olfactory bulb input without thalamic relay; projects to PFC and amygdala for odor evaluation."),
         "Vestibular_Nerve":         ("Vestibular Nerve", "CN VIII",
             "Afferent division of CN VIII carrying linear acceleration and rotational head-movement signals from utricle, saccule, and semicircular canals."),
+        "Vestibular_Ganglion":      ("Vestibular (Scarpa's) Ganglion", "",
+            "Sensory ganglion of CN VIII housing bipolar first-order neurons; relays head-motion and gravity signals from the labyrinth to the brainstem vestibular nuclei."),
         "Vestibular_Nuclei":        ("Vestibular Nuclei", "",
             "Four brainstem nuclei (superior, inferior, medial, lateral) integrating vestibular, visual, and proprioceptive signals for balance and VOR."),
         "Thal_VPM":                 ("Ventral Posteromedial Nucleus", "VPM",
@@ -249,6 +265,8 @@ class CnsGraphBuilder:
         # Trigeminal pathway
         "Trigeminal_Nerve":         ("Trigeminal Nerve", "CN V",
             "Largest cranial nerve with three divisions (V1 ophthalmic, V2 maxillary, V3 mandibular) carrying somatosensory signals from the face and head."),
+        "Trigeminal_Ganglion":      ("Trigeminal (Gasserian) Ganglion", "",
+            "Sensory ganglion in Meckel's cave housing pseudounipolar first-order cell bodies for facial touch, pain, and temperature; relays afferents to the principal and spinal trigeminal nuclei. Jaw-proprioceptive fibers bypass it, as their cell bodies lie in the mesencephalic nucleus."),
         "Trigeminal_Mes_Nuc":       ("Trigeminal Mesencephalic Nucleus", "",
             "Unique intra-brainstem sensory nucleus housing proprioceptive primary afferents from jaw muscles — the only sensory ganglion within the CNS."),
         "Trigeminal_Principal_Nuc": ("Trigeminal Principal Sensory Nucleus", "",
@@ -332,6 +350,166 @@ class CnsGraphBuilder:
         "Spinal_Cord":   60,
         "Peripheral":   320,
         "Ventricles":     0,
+    }
+
+    # ── Fixed anatomical coordinates ──────────────────────────────────────────
+    # Tuple: (lateral, anterior_posterior, superior_inferior) in MNI-inspired
+    # visualization units (scale 2.5 is applied in assign_anatomical_positions).
+    #   lateral  : absolute distance from midline (x); _L gets −lat, _R gets +lat.
+    #   ant_post : positive = frontal/anterior, negative = occipital/posterior.
+    #   sup_inf  : positive = superior/dorsal, negative = inferior/caudal.
+    # All midline nodes (see MIDLINE set) are automatically clamped to x = 0.
+    anatomical_coords = {
+        # === Visual pathway ===
+        "Retina":               (45,  78, -30),
+        "LGB":                  (20, -25,  -5),
+        "V1":                   (10, -95,  18),
+        "SC":                   (10, -28, -15),
+        "Pretectal":            ( 5, -24, -14),
+        "EW":                   ( 5, -22, -18),
+        "Ciliary_G":            (28,  65, -22),
+        "SCN":                  ( 5,   5,  -8),
+        "Optic_Chiasma":        ( 0,   8, -18),
+        "Posterior_Commissure": ( 0,  -8, -14),
+        # === Auditory & Language ===
+        "Cochlear_Nerve":            (42, -18, -35),
+        "Spiral_Ganglion":           (30, -20, -35),
+        "Dorsal_Cochlear_Nucleus":   (15, -35, -35),
+        "Ventral_Cochlear_Nucleus":  (15, -32, -33),
+        "Trapezoid_N":               (10, -28, -32),
+        "SOC":                       (12, -25, -32),
+        "Nucleus_of_Lateral_Lemniscus": (11, -28, -25),
+        "IC":                        (10, -30, -18),
+        "MGB":                       (18, -28,  -7),
+        "Aud_Cortex":                (52, -28,  14),
+        "Wernicke":                  (52, -50,   8),
+        "Broca":                     (48,  38,  18),
+        # === Motor pathway ===
+        "M1":                    (35,   0,  58),
+        "Internal_Capsule":      (20,  -8,   5),
+        "Cerebral_Peduncle":     (14, -20, -22),
+        "Red_Nucleus":           ( 8, -18, -20),
+        "Medullary_Pyramid":     ( 8, -30, -48),
+        "Pyramidal_Decussation": ( 0, -32, -52),
+        "Ant_Horn":              ( 8, -22, -95),
+        "Target_Muscles":        ( 0, -12, -120),
+        # === Somatosensory ===
+        "DRG":                           (28, -22, -100),
+        "Dorsal_Column":                 ( 6, -25,  -90),
+        "DC_Nuclei":                     (10, -38,  -48),
+        "Medial_Lemniscal_Decussation":  ( 0, -36,  -49),
+        "VPL":                           (18, -20,    4),
+        "S1":                            (32, -15,   58),
+        # === Limbic system ===
+        "Hippocampus":       (28, -25, -10),
+        "Amygdala":          (28,  -5, -15),
+        "Entorhinal_Ctx":    (28, -32, -18),
+        "Cingulate":         ( 5,  10,  38),
+        "Nuc_Accumbens":     (12,  10, -14),
+        "Mammillary_Bodies": ( 0, -10, -16),
+        "Thal_Ant":          ( 8, -10,   8),
+        "PVN":               ( 5,  -2,  -6),
+        "LHA":               ( 8,  -4, -10),
+        "VMN":               ( 6,  -6, -10),
+        # === Higher cortical ===
+        "PFC":            (25,  55,  40),
+        "Parietal_Assoc": (28, -50,  55),
+        "Temporal_Assoc": (50, -25,   2),
+        "OFC":            (25,  62, -10),
+        "Thal_MD":        (10, -12,   8),
+        # === Basal ganglia ===
+        "Caudate":  (14,  12,   8),
+        "Putamen":  (26,   2,   2),
+        "GPi":      (18,  -2,  -4),
+        "GPe":      (22,   0,  -2),
+        "STN":      (12, -12,  -8),
+        "SNc":      (10, -18, -26),
+        "SNr":      (10, -20, -28),
+        "Thal_VA":  (10,  -6,   8),
+        "Thal_VL":  (14, -15,   6),
+        # === Cerebellar system ===
+        "Pontine_Nuclei":         (10, -25, -30),
+        "Cerebellar_Ctx_Motor":   (35, -58, -28),
+        "Cerebellar_Ctx_Sensory": (28, -55, -35),
+        "Dentate":                (20, -52, -30),
+        "Interposed_Fastigial":   (10, -48, -35),
+        "Inf_Olive":              ( 8, -38, -48),
+        # === Autonomic & Endocrine ===
+        "IML":               ( 8, -25,  -75),
+        "Symp_Chain":        (15, -20,  -85),
+        "Prevertebral_G":    ( 5, -10,  -75),
+        "Adrenal_Medulla":   (18,   0,  -65),
+        "Adrenal_Cortex":    (20,   2,  -63),
+        "Thyroid":           (10,  35,  -45),
+        "NTS":               ( 8, -42,  -42),
+        "Dorsal_Vagus_Nuc":  ( 5, -42,  -44),
+        "Nucleus_Ambiguus":  ( 6, -38,  -45),
+        "Salivatory_Nuclei": ( 8, -28,  -33),
+        "Sacral_Parasympathetic_Nucleus": ( 8, -25,  -95),
+        "Pelvic_Splanchnic_Nerves":       (15, -15, -100),
+        "CN_VII":            (20, -30,  -40),
+        "CN_IX":             (22, -34,  -42),
+        "CN_X":              (18, -38,  -44),
+        "Insula":            (42,   5,    8),
+        "Heart":             ( 0,  15,  -70),
+        "Post_Pituitary":    ( 0,  -2,  -22),
+        "Ant_Pituitary":     ( 0,   2,  -24),
+        "Visceral_Organs":   ( 0,   0,  -85),
+        # === ARAS / Neuromodulators ===
+        "Locus_Coeruleus":   ( 8, -38, -33),
+        "Nuc_Basalis":       (14,   5, -14),
+        "Tuberomammillary":  ( 8,  -8, -14),
+        "Raphe":             ( 0, -32, -30),
+        "VTA":               ( 0, -18, -22),
+        "RF":                ( 0, -28, -26),
+        "PAG":               ( 0, -26, -18),
+        # === Olfactory ===
+        "Olfactory_Receptors": (12,  72, -30),
+        "Olfactory_Bulb":      ( 8,  62, -28),
+        "Olfactory_Tract":     ( 8,  50, -22),
+        "Olfactory_Trigone":   ( 8,  42, -20),
+        "Olfactory_Tubercle":  (10,  40, -18),
+        "Piriform_Ctx":        (22,   5, -18),
+        # === Vestibular ===
+        "Vestibular_Nerve":  (38, -25, -33),
+        "Vestibular_Ganglion": (28, -28, -34),
+        "Vestibular_Nuclei": (12, -35, -35),
+        "Thal_VPM":          (15, -18,   4),
+        "Vestibular_Ctx":    (42, -22,  12),
+        # === Pain / Spinothalamic ===
+        "Post_Horn":           ( 8, -23,  -90),
+        "RVM":                 ( 0, -38,  -45),
+        "Spinothalamic_Tract": ( 8, -25,  -65),
+        "Thal_VPL":            (18, -22,    2),
+        # === Trigeminal pathway ===
+        "Trigeminal_Nerve":          (22, -20, -30),
+        "Trigeminal_Ganglion":       (18, -20, -32),
+        "Trigeminal_Mes_Nuc":        ( 8, -22, -20),
+        "Trigeminal_Principal_Nuc":  (10, -25, -30),
+        "Trigeminal_Spinal_Nuc":     (10, -40, -42),
+        "Trigeminal_Lemniscus":      ( 8, -28, -26),
+        # === CSF / Ventricular system ===
+        "Choroid_Plexus": ( 0, -15,   0),
+        "Lat_Ventricles": ( 0,   0,  15),
+        "Foramen_Monro":  ( 0,  -8,   4),
+        "Third_Vent":     ( 0, -10,  -3),
+        "Sylvian_Aq":     ( 0, -22, -18),
+        "Fourth_Vent":    ( 0, -35, -30),
+        "Foramina_LM":    ( 0, -38, -32),
+        "Subarachnoid":   ( 0,   0,  32),
+        "Arachnoid_Gran": ( 0,   0,  55),
+        "Venous_Sinuses": ( 0,   0,  60),
+        "Spinal_Canal":   ( 0, -22, -80),
+        # === Gating (TRN) ===
+        "TRN": (20, -18,  0),
+        # === Cranial nerve nuclei / effectors / tracts ===
+        "Eye_Muscles":           (28,  45, -23),
+        "Vestibulospinal_Tract": ( 6, -22, -80),
+        "Facial_Nuc_VII":        (10, -30, -33),
+        "Hypoglossal_Nuc_XII":   ( 6, -42, -46),
+        "Facial_Muscles":        (32,  22, -32),
+        "Tongue_Muscles":        ( 8,  32, -42),
+        "CN_III_VI_Nuclei":      ( 0, -14, -22),
     }
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -553,11 +731,14 @@ class CnsGraphBuilder:
                 "color": a.get("color", "#757575"),
                 "region": a.get("region", "Brainstem"),
                 "description": a.get("description", ""),
-                "x": a.get("x", 0),
-                "y": a.get("y", 0),
-                "z": a.get("z", 0),
-                "xTarget": a.get("xTarget", a.get("x", 0)),
-                "yTarget": a.get("yTarget", a.get("y", 0)),
+                "x":  a.get("x",  0),
+                "y":  a.get("y",  0),
+                "z":  a.get("z",  0),
+                # fx/fy/fz pin the node in the force simulation so anatomical
+                # positions are preserved and physics cannot displace them.
+                "fx": a.get("fx", a.get("x", 0)),
+                "fy": a.get("fy", a.get("y", 0)),
+                "fz": a.get("fz", a.get("z", 0)),
             }
             for n, a in self.G.nodes(data=True)
         ]
@@ -577,6 +758,13 @@ class CnsGraphBuilder:
 
         graph_json = json.dumps({"nodes": nodes_data, "links": links_data})
         nn, ne = len(nodes_data), len(links_data)
+
+        # Pre-build a compact search index with only the fields needed for filtering.
+        # We do this in Python so the JS never has to worry about library mutations to gd.
+        search_index = json.dumps([
+            {"id": n, "name": a.get("label", n)}
+            for n, a in self.G.nodes(data=True)
+        ])
 
         html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -604,9 +792,28 @@ class CnsGraphBuilder:
     .sq{{width:10px;height:4px;border-radius:1px;margin-right:8px;flex-shrink:0}}
     hr.sep{{border:none;border-top:1px solid #2a2a4a;margin:7px 0}}
     #hint{{position:fixed;bottom:12px;left:12px;font-size:10px;color:#444}}
+    #search-bar{{position:fixed;top:12px;left:50%;transform:translateX(-50%);
+                 z-index:200;display:flex;flex-direction:column;align-items:stretch;width:320px}}
+    #search-input{{width:100%;padding:8px 14px;border-radius:8px;border:1px solid #2a2a4a;
+                   background:rgba(8,8,24,.94);color:#e0e0e0;font-size:13px;outline:none;
+                   font-family:Tahoma,sans-serif}}
+    #search-input:focus{{border-color:#4a4a8a;background:rgba(8,8,24,.98)}}
+    #search-input::placeholder{{color:#444}}
+    #search-dropdown{{width:100%;background:rgba(8,8,24,.97);border:1px solid #2a2a4a;
+                      border-top:none;border-radius:0 0 8px 8px;max-height:220px;
+                      overflow-y:auto;display:none}}
+    .si{{padding:7px 14px;cursor:pointer;font-size:12px;color:#ccc;
+         border-bottom:1px solid #111128}}
+    .si:last-child{{border-bottom:none}}
+    .si:hover,.si.active{{background:#1a1a3a;color:#fff}}
+    .si-id{{color:#555;font-size:10px;margin-left:5px}}
   </style>
 </head>
 <body>
+  <div id="search-bar">
+    <input id="search-input" type="text" placeholder="&#128269; Search nodes..." autocomplete="off" spellcheck="false">
+    <div id="search-dropdown"></div>
+  </div>
   <div id="panel">
     <h2>CNS 3D Anatomical Atlas</h2>
     <div id="detail">Hover a node or edge for details.</div>
@@ -635,14 +842,20 @@ class CnsGraphBuilder:
       const gd = {graph_json};
       const det = document.getElementById('detail');
 
-      // התיקון הקריטי כאן: העברת ה-controlType כפרמטר אובייקט באתחול
-      const Graph = ForceGraph3D({{ controlType: 'orbit' }})(document.getElementById('gc'))
+      // Search index: a plain snapshot of id+name, built before the graph library
+      // can mutate gd.nodes (d3-force replaces source/target strings with object
+      // refs and may add phantom entries that lack our custom properties).
+      const searchableNodes = {search_index};
+
+      // window.Graph makes the instance reachable from any scope (search handlers,
+      // browser console, etc.) — const/let are script-scoped only.
+      window.Graph = ForceGraph3D({{ controlType: 'orbit' }})(document.getElementById('gc'))
         .backgroundColor('#0d0d1a')
         .graphData(gd)
         .nodeId('id').nodeLabel(n=>n.name).nodeColor(n=>n.color)
-        .nodeVal(3).nodeOpacity(0.92)
+        .nodeVal(1.5).nodeOpacity(0.92)
         .linkSource('source').linkTarget('target').linkLabel(l=>l.label)
-        .linkColor(l=>l.color).linkOpacity(0.55).linkWidth(1.4)
+        .linkColor(l=>l.color).linkOpacity(0.55).linkWidth(0.8)
         .linkDirectionalArrowLength(5).linkDirectionalArrowRelPos(1)
         .linkDirectionalParticles(l=>l.sign!==0?2:0)
         .linkDirectionalParticleSpeed(0.005).linkDirectionalParticleWidth(2)
@@ -669,23 +882,119 @@ class CnsGraphBuilder:
           det.innerHTML=h;
         }});
 
-      // כוחות הפיזיקה הראשיים
-      Graph.d3Force('x', d3.forceX(d => d.xTarget).strength(0.3));
-      Graph.d3Force('y', d3.forceY(d => d.yTarget).strength(0.1));
-      Graph.d3Force('z', d3.forceZ(0).strength(0.3));
-      Graph.d3Force('charge').strength(-150);
-      Graph.d3Force('link').distance(90).strength(0.25);
+      // All nodes carry fx/fy/fz so the simulation cannot displace them.
+      // IMPORTANT: the 'link' force must NOT be removed — 3d-force-graph relies
+      // on d3.forceLink to resolve each link's source/target string id into the
+      // actual node object. Without it, link.source stays a string, link.source.x
+      // is undefined, and no edges render. We keep the link force but set its
+      // strength to 0 so it performs id→object resolution without pulling the
+      // (already pinned) nodes. Charge/positional forces are removed as they are
+      // redundant once every node is pinned.
+      Graph.d3Force('charge', null);
+      Graph.d3Force('x',      null);
+      Graph.d3Force('y',      null);
+      Graph.d3Force('z',      null);
+      const linkForce = Graph.d3Force('link');
+      if (linkForce) linkForce.strength(0);
 
       // הגדרת מגבלות המצלמה כדי למנוע התהפכות בציר ה-X
       setTimeout(() => {{
         const controls = Graph.controls();
         if (controls) {{
-            controls.minPolarAngle = 0;       
-            controls.maxPolarAngle = Math.PI; 
+            controls.minPolarAngle = 0;
+            controls.maxPolarAngle = Math.PI;
             controls.enableDamping = true;
             controls.dampingFactor = 0.1;
         }}
       }}, 200);
+
+      // ── Search bar ────────────────────────────────────────────────────────────
+      // DEBUG 1 — fires at page load; check browser console immediately on open
+      console.log('Search Index:', searchableNodes);
+
+      const searchInput    = document.getElementById('search-input');
+      const searchDropdown = document.getElementById('search-dropdown');
+
+      // Bail out loudly if the DOM elements are missing (would cause silent failure)
+      if (!searchInput || !searchDropdown) {{
+        console.error('[Search] DOM elements not found — searchInput:', searchInput, 'searchDropdown:', searchDropdown);
+      }}
+
+      let activeIdx = -1;
+      let filteredNodes = [];
+
+      function focusNode(node) {{
+        searchInput.value = node.name;
+        searchDropdown.style.display = 'none';
+        activeIdx = -1;
+        const live = Graph.graphData().nodes.find(n => n.id === node.id);
+        if (!live) return;
+        const dist = 120;
+        const mag = Math.hypot(live.x || 1, live.y || 1, live.z || 1);
+        const ratio = 1 + dist / mag;
+        Graph.cameraPosition(
+          {{ x: live.x * ratio, y: live.y * ratio, z: live.z * ratio }},
+          live,
+          1000
+        );
+        let h = `<b style="color:#fff">${{live.name}}</b><br>`;
+        h += `Region: <span style="color:${{live.color}}">${{live.region}}</span><br>`;
+        h += `System: ${{live.group}}`;
+        if (live.description) h += `<span class="nd">${{live.description}}</span>`;
+        det.innerHTML = h;
+      }}
+
+      function renderDropdown() {{
+        searchDropdown.innerHTML = '';
+        filteredNodes.forEach((n, i) => {{
+          const div = document.createElement('div');
+          div.className = 'si';
+          div.innerHTML = n.name + (n.name !== n.id
+            ? `<span class="si-id">${{n.id}}</span>` : '');
+          div.addEventListener('mousedown', e => {{ e.preventDefault(); focusNode(n); }});
+          searchDropdown.appendChild(div);
+        }});
+      }}
+
+      searchInput.addEventListener('input', (e) => {{
+        // DEBUG 2 — fires on every keystroke
+        console.log('Input detected:', e.target.value);
+        const q = e.target.value.trim().toLowerCase();
+        activeIdx = -1;
+        if (!q) {{ searchDropdown.style.display = 'none'; return; }}
+        console.log('[Search] q=', q, '| pool:', searchableNodes.length, '| sample:', searchableNodes[0]);
+        filteredNodes = searchableNodes.filter(n =>
+          (n.id  || '').toLowerCase().includes(q) ||
+          (n.name || '').toLowerCase().includes(q)
+        ).slice(0, 14);
+        console.log('[Search] hits:', filteredNodes.length);
+        if (!filteredNodes.length) {{ searchDropdown.style.display = 'none'; return; }}
+        renderDropdown();
+        searchDropdown.style.display = 'block';
+      }});
+
+      searchInput.addEventListener('keydown', e => {{
+        const items = searchDropdown.querySelectorAll('.si');
+        if (e.key === 'ArrowDown') {{
+          e.preventDefault();
+          activeIdx = Math.min(activeIdx + 1, items.length - 1);
+          items.forEach((el, i) => el.classList.toggle('active', i === activeIdx));
+        }} else if (e.key === 'ArrowUp') {{
+          e.preventDefault();
+          activeIdx = Math.max(activeIdx - 1, 0);
+          items.forEach((el, i) => el.classList.toggle('active', i === activeIdx));
+        }} else if (e.key === 'Enter') {{
+          const target = activeIdx >= 0 ? filteredNodes[activeIdx] : filteredNodes[0];
+          if (target) focusNode(target);
+        }} else if (e.key === 'Escape') {{
+          searchDropdown.style.display = 'none';
+          searchInput.blur();
+        }}
+      }});
+
+      searchInput.addEventListener('blur', () => {{
+        setTimeout(() => {{ searchDropdown.style.display = 'none'; }}, 150);
+      }});
   </script>
 </body>
 </html>"""
@@ -772,20 +1081,25 @@ class CnsGraphBuilder:
         """
         S = "Auditory & Language"
         self.add_node_smart("Cochlear_Nerve",          S, "Peripheral",   (72, 390, -35))
+        self.add_node_smart("Spiral_Ganglion",         S, "Peripheral",   (60, 392, -50))
         self.add_node_smart("Dorsal_Cochlear_Nucleus", S, "Brainstem",    (55, 405, -70))
         self.add_node_smart("Ventral_Cochlear_Nucleus",S, "Brainstem",    (50, 395, -60))
         self.add_node_smart("Trapezoid_N",             S, "Brainstem",    (32, 390, -55))
         self.add_node_smart("SOC",             S, "Brainstem",    (32, 380, -45))
+        self.add_node_smart("Nucleus_of_Lateral_Lemniscus", S, "Brainstem", (22, 445, -70))
         self.add_node_smart("IC",              S, "Brainstem",    (12, 510, -90))
         self.add_node_smart("MGB",             S, "Diencephalon", (28, 710, -80))
         self.add_node_smart("Aud_Cortex",      S, "Cortex",       (80, 1150, -30))
         self.add_node_smart("Wernicke",        S, "Cortex",       (80, 1180, -80))
         self.add_node_smart("Broca",           S, "Cortex",       (70, 1380, 220))
 
-        # CN VIII bifurcates immediately into DCN and VCN — strictly ipsilateral
-        self._bi("Cochlear_Nerve", "Dorsal_Cochlear_Nucleus",
+        # First-order neurons: cochlear nerve relays through the spiral ganglion,
+        # which then bifurcates into DCN and VCN — strictly ipsilateral
+        self._bi("Cochlear_Nerve", "Spiral_Ganglion",
+                 "Cochlear Nerve — to Spiral Ganglion", sign=+1, nt="Glutamate")
+        self._bi("Spiral_Ganglion", "Dorsal_Cochlear_Nucleus",
                  "Afferent Acoustic Fibers — to DCN", sign=+1, nt="Glutamate")
-        self._bi("Cochlear_Nerve", "Ventral_Cochlear_Nucleus",
+        self._bi("Spiral_Ganglion", "Ventral_Cochlear_Nucleus",
                  "Afferent Acoustic Fibers — to VCN", sign=+1, nt="Glutamate")
 
         # DCN → Trapezoid Body — predominantly crossed (dorsal acoustic stria)
@@ -805,12 +1119,17 @@ class CnsGraphBuilder:
         self._bi("Trapezoid_N", "SOC",
                  "Binaural Integration Drive", sign=+1, nt="Glutamate")
 
-        # SOC → IC via Lateral Lemniscus — ipsilateral main ascent;
-        # commissure of IC provides an additional crossed link.
-        self._bi("SOC", "IC",
-                 "Lateral Lemniscus (ipsilateral)", sign=+1, nt="Glutamate")
-        self._cross("SOC", "IC",
-                    "Commissure of Inferior Colliculus", sign=+1, nt="Glutamate")
+        # SOC → NLL → IC via the lateral lemniscus. The Nucleus of the Lateral
+        # Lemniscus (NLL) is an obligatory pontine relay embedded in the tract:
+        # ipsilateral main ascent, with crossing lemniscal fibers to the
+        # contralateral IC.
+        self._bi("SOC", "Nucleus_of_Lateral_Lemniscus",
+                 "Lateral Lemniscus — SOC to NLL", sign=+1, nt="Glutamate")
+        self._bi("Nucleus_of_Lateral_Lemniscus", "IC",
+                 "Lateral Lemniscus — NLL to IC (ipsilateral)", sign=+1, nt="Glutamate")
+        self._cross("Nucleus_of_Lateral_Lemniscus", "IC",
+                    "Commissure of Inferior Colliculus (crossed lemniscal fibers)",
+                    sign=+1, nt="Glutamate")
 
         # IC → MGB → Aud_Cortex — all ipsilateral from here
         self._bi("IC",        "MGB",       "Brachium of Inferior Colliculus",
@@ -864,9 +1183,24 @@ class CnsGraphBuilder:
         self._to_m("Medullary_Pyramid", "Pyramidal_Decussation",
                    "Corticospinal Tract — Pre-Decussation Convergence", sign=+1, nt="Glutamate")
 
-        # The actual decussation: L Pyramid → R Ant_Horn, R Pyramid → L Ant_Horn
+        # Corticospinal split at the caudal medulla:
+        #   ~80% decussate → contralateral Lateral Corticospinal Tract (L Pyramid → R Ant_Horn).
+        #   ~20% descend uncrossed → ipsilateral Anterior Corticospinal Tract (crosses later
+        #        at the segmental level; modelled here as the direct L→L / R→R descent).
         self._cross("Medullary_Pyramid", "Ant_Horn",
-                    "Pyramidal Decussation — Lateral CST (crossed)", sign=+1, nt="Glutamate")
+                    "Pyramidal Decussation — Lateral CST (crossed, ~80%)",
+                    sign=+1, nt="Glutamate")
+        self._bi("Medullary_Pyramid", "Ant_Horn",
+                 "Anterior Corticospinal Tract — Uncrossed (~20%)",
+                 sign=+1, nt="Glutamate")
+
+        # Encode the 80/20 fiber split as machine-readable edge weights.
+        for _u, _v in (("Medullary_Pyramid_L", "Ant_Horn_R"),
+                       ("Medullary_Pyramid_R", "Ant_Horn_L")):
+            self.G.edges[_u, _v]["weight"] = 0.8          # lateral (crossed) tract
+        for _u, _v in (("Medullary_Pyramid_L", "Ant_Horn_L"),
+                       ("Medullary_Pyramid_R", "Ant_Horn_R")):
+            self.G.edges[_u, _v]["weight"] = 0.2          # anterior (uncrossed) tract
 
         # Alpha motor neuron → effector pool
         self._to_m("Ant_Horn", "Target_Muscles",
@@ -1208,6 +1542,15 @@ class CnsGraphBuilder:
         self.add_node_smart("Salivatory_Nuclei", S, "Brainstem",    (18, 380,  -40))
         self.add_node_smart("Insula",            S, "Cortex",       (65, 1250, 180))
 
+        # ── Sacral parasympathetic outflow (S2–S4) ────────────────────────────
+        self.add_node_smart("Sacral_Parasympathetic_Nucleus", S, "Spinal_Cord", (12, 120,  40))
+        self.add_node_smart("Pelvic_Splanchnic_Nerves",       S, "Peripheral",  (25, 110,  70))
+
+        # ── Gustatory afferent nerves (special sensory taste) ─────────────────
+        self.add_node_smart("CN_VII", S, "Peripheral", (40, 360, -30))
+        self.add_node_smart("CN_IX",  S, "Peripheral", (44, 350, -35))
+        self.add_node_smart("CN_X",   S, "Peripheral", (42, 340, -40))
+
         # ── Midline cardiac target ────────────────────────────────────────────
         self.add_node_smart("Heart", S, "Peripheral",
                             (0, 100, 150), is_bilateral=False)
@@ -1281,6 +1624,26 @@ class CnsGraphBuilder:
                  "Cardiac Parasympathetic Drive", sign=+1, nt="Glutamate")
         self._to_m("Nucleus_Ambiguus", "Heart",
                    "Vagal Cardiac Efferent (CN X Cardiac Branches)", sign=+1, nt="ACh")
+
+        # ── Sacral parasympathetic outflow (S2–S4) ────────────────────────────
+        # Descending hypothalamic drive → sacral preganglionic nucleus → pelvic
+        # splanchnic nerves → pelvic viscera (bladder, distal colon, genitalia).
+        self._bi("LHA", "Sacral_Parasympathetic_Nucleus",
+                 "Descending Autonomic Drive — Sacral", sign=+1, nt="Glutamate")
+        self._bi("Sacral_Parasympathetic_Nucleus", "Pelvic_Splanchnic_Nerves",
+                 "Preganglionic Parasympathetic Fibers (S2–S4)", sign=+1, nt="ACh")
+        self._to_m("Pelvic_Splanchnic_Nerves", "Visceral_Organs",
+                   "Pelvic Splanchnic — Parasympathetic to Pelvic Viscera", sign=+1, nt="ACh")
+
+        # ── Gustatory afferents: CN VII / IX / X converge on the NTS ───────────
+        # Three special-sensory taste nerves (anterior tongue, posterior tongue,
+        # epiglottis/pharynx) synapse in the rostral (gustatory) NTS.
+        self._bi("CN_VII", "NTS",
+                 "Chorda Tympani — Anterior Tongue Taste (CN VII)", sign=+1, nt="Glutamate")
+        self._bi("CN_IX", "NTS",
+                 "Glossopharyngeal — Posterior Tongue Taste (CN IX)", sign=+1, nt="Glutamate")
+        self._bi("CN_X", "NTS",
+                 "Vagal — Epiglottic/Pharyngeal Taste (CN X)", sign=+1, nt="Glutamate")
 
         # ── Taste / visceral sensory cortical pathway ─────────────────────────
         # NTS ↔ Salivatory_Nuclei (reflex arc for salivation / lacrimation)
@@ -1374,8 +1737,9 @@ class CnsGraphBuilder:
 
         # ── Vestibular nodes ───────────────────────────────────────────────────
         S_ves = "Vestibular"
-        self.add_node_smart("Vestibular_Nerve",  S_ves, "Peripheral",   (60,  420,  -20))
-        self.add_node_smart("Vestibular_Nuclei", S_ves, "Brainstem",    (20,  430,  -30))
+        self.add_node_smart("Vestibular_Nerve",    S_ves, "Peripheral",   (60,  420,  -20))
+        self.add_node_smart("Vestibular_Ganglion", S_ves, "Peripheral",   (45,  425,  -25))
+        self.add_node_smart("Vestibular_Nuclei",   S_ves, "Brainstem",    (20,  430,  -30))
         self.add_node_smart("Thal_VPM",          S_ves, "Diencephalon", (22,  750,  -35))
         self.add_node_smart("Vestibular_Ctx",    S_ves, "Cortex",       (55, 1250,   50))
 
@@ -1403,6 +1767,9 @@ class CnsGraphBuilder:
         # Intermediate stria → Olfactory Tubercle (anterior perforated substance)
         self._bi("Olfactory_Trigone",   "Olfactory_Tubercle",
                  "Intermediate Olfactory Stria",                sign=+1, nt="Glutamate")
+        # Direct olfactory projection to entorhinal cortex (memory / limbic entry point)
+        self._bi("Olfactory_Trigone",   "Entorhinal_Ctx",
+                 "Olfactory Stria — Entorhinal Projection",     sign=+1, nt="Glutamate")
         # Olfactory Tubercle integrates with ventral striatum
         self._bi("Olfactory_Tubercle",  "Nuc_Accumbens",
                  "Olfactostriatal Projection",                  sign=+1, nt="Glutamate")
@@ -1416,10 +1783,18 @@ class CnsGraphBuilder:
         self.add_node_smart("CN_III_VI_Nuclei",     S_ves, "Brainstem",   (10,  510,  -90), is_bilateral=False)
         self.add_node_smart("Vestibulospinal_Tract", S_ves, "Spinal_Cord", (15,  200,  -25), is_bilateral=True)
 
-        self._bi("Vestibular_Nerve",  "Vestibular_Nuclei",
+        # First-order neurons relay through the vestibular (Scarpa's) ganglion
+        self._bi("Vestibular_Nerve",    "Vestibular_Ganglion",
+                 "Vestibular Nerve — to Scarpa's Ganglion",   sign=+1, nt="Glutamate")
+        self._bi("Vestibular_Ganglion", "Vestibular_Nuclei",
                  "Afferent Vestibular Fibers",                sign=+1, nt="Glutamate")
         self._bi("Vestibular_Nuclei", "Thal_VPM",
                  "Vestibulothalamic Tract",                   sign=+1, nt="Glutamate")
+        # Vestibulocerebellar projection → fastigial nucleus (via juxtarestiform body)
+        # for balance and postural control. Interposed_Fastigial (built earlier in
+        # build_cerebellar_system) represents the fastigial nucleus in this model.
+        self._bi("Vestibular_Nuclei", "Interposed_Fastigial",
+                 "Vestibulocerebellar Fibers (Juxtarestiform Body)", sign=+1, nt="Glutamate")
         self._bi("Thal_VPM",          "Vestibular_Ctx",
                  "Thalamocortical Vestibular Projection",     sign=+1, nt="Glutamate")
         self._bi("Vestibular_Ctx",    "Parietal_Assoc",
@@ -1468,6 +1843,7 @@ class CnsGraphBuilder:
         S = "Trigeminal"
 
         self.add_node_smart("Trigeminal_Nerve",          S, "Peripheral",   (35, 490, -85))
+        self.add_node_smart("Trigeminal_Ganglion",       S, "Peripheral",   (26, 495, -90))
         self.add_node_smart("Trigeminal_Mes_Nuc",        S, "Brainstem",    (12, 520, -95))
         self.add_node_smart("Trigeminal_Principal_Nuc",  S, "Brainstem",    (18, 460, -80))
         self.add_node_smart("Trigeminal_Spinal_Nuc",     S, "Brainstem",    (20, 370, -70))
@@ -1476,12 +1852,17 @@ class CnsGraphBuilder:
         # re-declaring here makes build_trigeminal_pathway call-order independent.
         self.add_node_smart("Thal_VPM", S, "Diencephalon", (22, 750, -35))
 
-        # CN V primary afferents enter each nucleus according to modality
+        # CN V primary afferents enter each nucleus according to modality.
+        # Epicritic touch and pain/temperature first-order cell bodies sit in the
+        # trigeminal (Gasserian) ganglion; jaw-proprioceptive afferents bypass it,
+        # since their cell bodies uniquely reside in the mesencephalic nucleus (CNS).
         self._bi("Trigeminal_Nerve", "Trigeminal_Mes_Nuc",
-                 "CN V — Proprioceptive Afferents",          sign=+1, nt="Glutamate")
-        self._bi("Trigeminal_Nerve", "Trigeminal_Principal_Nuc",
+                 "CN V — Proprioceptive Afferents (ganglion-bypassing)", sign=+1, nt="Glutamate")
+        self._bi("Trigeminal_Nerve", "Trigeminal_Ganglion",
+                 "CN V — Afferents to Gasserian Ganglion",   sign=+1, nt="Glutamate")
+        self._bi("Trigeminal_Ganglion", "Trigeminal_Principal_Nuc",
                  "CN V — Epicritic Touch Afferents",         sign=+1, nt="Glutamate")
-        self._bi("Trigeminal_Nerve", "Trigeminal_Spinal_Nuc",
+        self._bi("Trigeminal_Ganglion", "Trigeminal_Spinal_Nuc",
                  "CN V — Nociceptive / Temperature Afferents", sign=+1, nt="Glutamate")
 
         # Second-order neurons converge on the Trigeminal Lemniscus
@@ -1561,8 +1942,8 @@ class CnsGraphBuilder:
         self.add_node_smart("Spinothalamic_Tract", S, "Brainstem",    (12, 300, -35), is_bilateral=True)
         self.add_node_smart("Thal_VPL",            S, "Diencephalon", (25, 760, -50), is_bilateral=True)
 
-        self._to_m("Post_Horn",          "Spinothalamic_Tract",
-                   "Spinal Decussation",    sign=+1, nt="Glutamate")
+        self._cross("Post_Horn", "Spinothalamic_Tract",
+                    "Spinal Decussation (Anterior White Commissure)", sign=+1, nt="Glutamate")
         self._bi("Spinothalamic_Tract",  "Thal_VPL",
                  "Spinothalamic Ascent",    sign=+1, nt="Glutamate")
 
@@ -1642,7 +2023,8 @@ class CnsGraphBuilder:
         # Midline nodes must sit on x=0
         for name in self.MIDLINE:
             if name in self.G.nodes:
-                self.G.nodes[name]["x"] = 0.0
+                self.G.nodes[name]["x"]  = 0.0
+                self.G.nodes[name]["fx"] = 0.0
 
         # Bilateral pairs
         for l_name, l_attrs in nodes.items():
@@ -1655,12 +2037,15 @@ class CnsGraphBuilder:
             x_l = l_attrs.get("x", 0.0)
             lateral = abs(x_l) if abs(x_l) >= 1.0 else 50.0   # fallback when x was 0
 
-            self.G.nodes[l_name]["x"] = -lateral
-            self.G.nodes[r_name]["x"] = +lateral
+            y_val = float(l_attrs.get("y", 0.0))
+            z_val = float(l_attrs.get("z", 0.0))
 
-            # _L is canonical for y / z
-            self.G.nodes[r_name]["y"] = float(l_attrs.get("y", 0.0))
-            self.G.nodes[r_name]["z"] = float(l_attrs.get("z", 0.0))
+            self.G.nodes[l_name].update({"x": -lateral, "fx": -lateral})
+            self.G.nodes[r_name].update({
+                "x": +lateral, "fx": +lateral,
+                "y": y_val,    "fy": y_val,
+                "z": z_val,    "fz": z_val,
+            })
 
     def verify_symmetry(self):
         """
@@ -1751,48 +2136,61 @@ class CnsGraphBuilder:
 
     def assign_anatomical_positions(self):
         """
-        Replace uniform x-pinning with region-aware lateral tiers.
+        Assign fixed 3D anatomical positions from ``anatomical_coords``.
 
-        Each bilateral node gets an xTarget derived from REGION_X_OFFSET[region]
-        plus a small random jitter (±5 units) so the cloud looks organic.
-        Midline and Ventricle nodes are forced to xTarget = 0.
-        The attribute 'xTarget' is read by the d3.forceX soft constraint in the
-        HTML export; 'x' is updated to match so the initial placement is correct.
-        'fy'/'fz' are intentionally left unset — y and z float with physics.
+        Coordinate convention (MNI-inspired, scaled for the 3-D viewer):
+          lat  — absolute lateral distance from midline;
+                 _L nodes receive −lat, _R nodes +lat, midline nodes 0.
+          ap   — anterior (+) / posterior (−).
+          si   — superior (+) / inferior (−).
+
+        A uniform scale factor (COORD_SCALE) converts the human-readable
+        MNI-unit entries in ``anatomical_coords`` to graph display units.
+
+        ``fx``/``fy``/``fz`` are set equal to ``x``/``y``/``z`` so that the
+        3d-force-graph library treats every node as pinned and the force
+        simulation does not displace them from their anatomical positions.
         """
-        import random
-
-        # Normalise y so its ± range matches the widest x-tier (Cortex = 400).
-        # The raw anatomical y values span ~0–1500 (spinal base → cortex apex).
-        # We centre them at their midpoint and scale so the full extent = ±x_max.
-        y_vals = [a.get("y", 0.0) for _, a in self.G.nodes(data=True)]
-        y_center = (min(y_vals) + max(y_vals)) / 2.0
-        y_half   = max(max(y_vals) - y_center, 1.0)
-        x_max    = max(self.REGION_X_OFFSET.values())   # 400
-        y_scale  = x_max / y_half                       # ≈ 0.53
+        COORD_SCALE = 5.0   # mm-ish → graph display units (5× spread for longer edges)
 
         for name, attrs in self.G.nodes(data=True):
-            region = attrs.get("region", "Brainstem")
-            base = self.REGION_X_OFFSET.get(region, 20)
-            jitter = random.uniform(-5.0, 5.0)
+            base = name[:-2] if name.endswith(("_L", "_R")) else name
+            coords = self.anatomical_coords.get(base)
 
-            base_name = name[:-2] if name.endswith(("_L", "_R")) else name
-            if base_name in self.MIDLINE or region == "Ventricles":
-                x_target = 0.0
-            elif name.endswith("_L"):
-                x_target = -(base + jitter)
-            elif name.endswith("_R"):
-                x_target = +(base + jitter)
+            if coords is None:
+                # Graceful fallback for nodes not yet in anatomical_coords:
+                # keep existing position but still pin it.
+                x = float(attrs.get("x", 0.0))
+                y = float(attrs.get("y", 0.0))
+                z = float(attrs.get("z", 0.0))
             else:
-                x_target = 0.0  # singleton non-midline (edge case)
+                lat, ap, si = coords
+                lat_s = abs(lat) * COORD_SCALE
+                # Rotate −90° about the x-axis so the anatomy stands upright in
+                # the viewer: three.js uses y = screen-up, z = toward-viewer, so
+                # we map the superior-inferior axis to y (superior up) and the
+                # anterior-posterior axis to z. This is the rotation
+                #   (y, z) = (si, −ap)
+                # that keeps the graph a proper (non-mirrored) rotation.
+                y     =  si * COORD_SCALE
+                z     = -ap * COORD_SCALE
 
-            self.G.nodes[name]["x"] = x_target
-            self.G.nodes[name]["xTarget"] = x_target
+                # Midline structures (or CSF nodes flagged as Ventricles) stay
+                # at x = 0 regardless of their anatomical_coords lateral entry.
+                region = attrs.get("region", "")
+                if base in self.MIDLINE or region == "Ventricles":
+                    x = 0.0
+                elif name.endswith("_L"):
+                    x = -lat_s
+                elif name.endswith("_R"):
+                    x = +lat_s
+                else:
+                    x = 0.0  # singleton non-midline (edge case)
 
-            # Centred and scaled: maps raw 0–1500 → ≈ −400 to +400.
-            y_target = (attrs.get("y", 0.0) - y_center) * y_scale
-            self.G.nodes[name]["y"] = y_target
-            self.G.nodes[name]["yTarget"] = y_target
+            self.G.nodes[name].update({
+                "x": x, "y": y, "z": z,
+                "fx": x, "fy": y, "fz": z,
+            })
 
 
 if __name__ == "__main__":
