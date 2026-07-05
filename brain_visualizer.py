@@ -833,7 +833,7 @@ class CnsGraphBuilder:
     <div class="li"><div class="sq" style="background:#43A047"></div>Inhibitory</div>
     <div class="li"><div class="sq" style="background:#666688"></div>Modulatory</div>
   </div>
-  <div id="hint">Left-drag: rotate &nbsp; Scroll: zoom &nbsp; Right-drag: pan</div>
+  <div id="hint">Left-drag: rotate &nbsp; Scroll: zoom &nbsp; Right-drag: pan &nbsp;&bull;&nbsp; Click node: focus &nbsp; Click empty: reset</div>
   <div id="gc"></div>
 
   <script src="https://unpkg.com/d3@7/dist/d3.min.js"></script>
@@ -847,17 +847,47 @@ class CnsGraphBuilder:
       // refs and may add phantom entries that lack our custom properties).
       const searchableNodes = {search_index};
 
+      // ── Focus + Context state ─────────────────────────────────────────────────
+      // Rather than poke undocumented internal THREE handles (which share cached
+      // materials across same-coloured elements and caused opacity to bleed onto
+      // unrelated nodes/links), we drive the highlight entirely through the library's
+      // own colour accessors. three-forcegraph derives each element's material
+      // opacity as (globalOpacity × alpha-of-returned-colour) and rebuilds materials
+      // per element — so returning an rgba() colour gives correct, isolated per-node
+      // and per-link opacity. These bindings must exist before the graph is created,
+      // because the accessors below run during the very first render.
+      let highlightActive = false;
+      const highlightNodes = new Set();   // node ids kept fully visible
+      const highlightLinks = new Set();   // link objects kept fully visible
+
+      // Convert a #RRGGBB hex to rgba() with the given alpha; pass anything else through.
+      function withAlpha(hex, a) {{
+        if (typeof hex !== 'string' || hex[0] !== '#' || hex.length < 7) return hex;
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        return `rgba(${{r}},${{g}},${{b}},${{a}})`;
+      }}
+      // Per-element colour: full colour when no focus is active or the element is in
+      // the focus set; a faint 0.1-alpha version otherwise (Focus + Context dimming).
+      const nodeColorAcc = n => (!highlightActive || highlightNodes.has(n.id))
+        ? n.color : withAlpha(n.color, 0.1);
+      const linkColorAcc = l => (!highlightActive || highlightLinks.has(l))
+        ? l.color : withAlpha(l.color, 0.1);
+      // Suppress flow particles on links outside the focus set to reduce visual noise.
+      const linkParticlesAcc = l => (l.sign !== 0 && (!highlightActive || highlightLinks.has(l))) ? 2 : 0;
+
       // window.Graph makes the instance reachable from any scope (search handlers,
       // browser console, etc.) — const/let are script-scoped only.
       window.Graph = ForceGraph3D({{ controlType: 'orbit' }})(document.getElementById('gc'))
         .backgroundColor('#0d0d1a')
         .graphData(gd)
-        .nodeId('id').nodeLabel(n=>n.name).nodeColor(n=>n.color)
+        .nodeId('id').nodeLabel(n=>n.name).nodeColor(nodeColorAcc)
         .nodeVal(1.5).nodeOpacity(0.92)
         .linkSource('source').linkTarget('target').linkLabel(l=>l.label)
-        .linkColor(l=>l.color).linkOpacity(0.55).linkWidth(0.8)
+        .linkColor(linkColorAcc).linkOpacity(0.55).linkWidth(0.8)
         .linkDirectionalArrowLength(5).linkDirectionalArrowRelPos(1)
-        .linkDirectionalParticles(l=>l.sign!==0?2:0)
+        .linkDirectionalParticles(linkParticlesAcc)
         .linkDirectionalParticleSpeed(0.005).linkDirectionalParticleWidth(2)
         .onNodeHover(n=>{{
           document.body.style.cursor=n?'pointer':'default';
@@ -880,7 +910,11 @@ class CnsGraphBuilder:
           let h=`<b style="color:#fff">${{l.label||'Connection'}}</b><br>${{s}}&rarr;${{t}}<br>NT:${{l.nt}} &nbsp;${{eff}}`;
           if(l.description) h+=`<span class="nd">${{l.description}}</span>`;
           det.innerHTML=h;
-        }});
+        }})
+        // Focus + Context: a node click highlights it and replaces any prior focus;
+        // a background (empty-scene) click clears the focus entirely.
+        .onNodeClick(n=>{{ showNodeDetail(n); highlightNode(n.id); }})
+        .onBackgroundClick(()=>clearHighlight());
 
       // All nodes carry fx/fy/fz so the simulation cannot displace them.
       // IMPORTANT: the 'link' force must NOT be removed — 3d-force-graph relies
@@ -896,6 +930,58 @@ class CnsGraphBuilder:
       Graph.d3Force('z',      null);
       const linkForce = Graph.d3Force('link');
       if (linkForce) linkForce.strength(0);
+
+      // ── Focus + Context highlighting ──────────────────────────────────────────
+      // The colour accessors above read highlightActive / highlightNodes / highlightLinks.
+      // After mutating those sets we call refreshHighlight(), which re-assigns each
+      // accessor to force three-forcegraph to recompute colours + material opacity for
+      // every element (the canonical refresh idiom). This is purely a colour repaint —
+      // node positions and the camera are untouched, so the focus persists through any
+      // rotate / zoom / pan until it is explicitly cleared.
+      function linkEndId(e) {{ return (e && e.id !== undefined) ? e.id : e; }}
+
+      function refreshHighlight() {{
+        Graph.nodeColor(Graph.nodeColor())
+             .linkColor(Graph.linkColor())
+             .linkDirectionalParticles(Graph.linkDirectionalParticles());
+      }}
+
+      // Highlight one node by id: the node itself, its immediate neighbours, and the
+      // links directly connecting them stay fully visible; all else dims to 0.1.
+      // Re-callable — the sets are rebuilt from scratch, so a new selection cleanly
+      // replaces any previous focus.
+      function highlightNode(nodeId) {{
+        highlightNodes.clear();
+        highlightLinks.clear();
+        highlightNodes.add(nodeId);
+        Graph.graphData().links.forEach(l => {{
+          const s = linkEndId(l.source), t = linkEndId(l.target);
+          if (s === nodeId || t === nodeId) {{
+            highlightNodes.add(s);
+            highlightNodes.add(t);
+            highlightLinks.add(l);
+          }}
+        }});
+        highlightActive = true;
+        refreshHighlight();
+      }}
+
+      // Clear focus: empty the sets and repaint everything back to full visibility.
+      function clearHighlight() {{
+        if (!highlightActive) return;
+        highlightActive = false;
+        highlightNodes.clear();
+        highlightLinks.clear();
+        refreshHighlight();
+      }}
+
+      function showNodeDetail(n) {{
+        let h = `<b style="color:#fff">${{n.name}}</b><br>`;
+        h += `Region: <span style="color:${{n.color}}">${{n.region}}</span><br>`;
+        h += `System: ${{n.group}}`;
+        if (n.description) h += `<span class="nd">${{n.description}}</span>`;
+        det.innerHTML = h;
+      }}
 
       // הגדרת מגבלות המצלמה כדי למנוע התהפכות בציר ה-X
       setTimeout(() => {{
@@ -937,11 +1023,10 @@ class CnsGraphBuilder:
           live,
           1000
         );
-        let h = `<b style="color:#fff">${{live.name}}</b><br>`;
-        h += `Region: <span style="color:${{live.color}}">${{live.region}}</span><br>`;
-        h += `System: ${{live.group}}`;
-        if (live.description) h += `<span class="nd">${{live.description}}</span>`;
-        det.innerHTML = h;
+        showNodeDetail(live);
+        // Search selection drives the same persistent Focus + Context highlight as a
+        // manual node click; this also replaces any highlight from a prior selection.
+        highlightNode(live.id);
       }}
 
       function renderDropdown() {{
@@ -1761,9 +1846,12 @@ class CnsGraphBuilder:
                  "Lateral Olfactory Stria — Piriform Cortex",  sign=+1, nt="Glutamate")
         self._bi("Olfactory_Trigone",   "Amygdala",
                  "Lateral Olfactory Stria — Amygdaloid",        sign=+1, nt="Glutamate")
-        # Medial stria → Contralateral Olfactory Bulb (via anterior commissure)
-        self._cross("Olfactory_Trigone", "Olfactory_Bulb",
-                    "Medial Olfactory Stria (Commissural)",      sign=+1, nt="Glutamate")
+        # Anterior commissure (anterior limb): the medial olfactory stria carries
+        # commissural fibres between the *olfactory cortices* of the two hemispheres,
+        # NOT bulb-to-trigone. The anatomically correct wiring links the contralateral
+        # olfactory trigones (anterior olfactory nucleus territory) across the midline.
+        self._cross("Olfactory_Trigone", "Olfactory_Trigone",
+                    "Medial Olfactory Stria (Anterior Commissure)", sign=+1, nt="Glutamate")
         # Intermediate stria → Olfactory Tubercle (anterior perforated substance)
         self._bi("Olfactory_Trigone",   "Olfactory_Tubercle",
                  "Intermediate Olfactory Stria",                sign=+1, nt="Glutamate")
@@ -2134,6 +2222,63 @@ class CnsGraphBuilder:
 
         return mismatches
 
+    def _sides(self, base):
+        """Return the node names for ``base`` that actually exist in the graph:
+        its _L / _R variants and/or a bare midline node."""
+        return [base + suf for suf in ("_L", "_R", "") if (base + suf) in self.G]
+
+    # Structures that must NEVER be directly wired together. Each entry is
+    # (base_a, base_b, scope):
+    #   scope="cross" — only cross-hemisphere edges are forbidden (A_L↔B_R, A_R↔B_L);
+    #   scope="any"   — any direct edge between the two structures is forbidden,
+    #                   regardless of side (ipsi- or contralateral).
+    # Base names are given without the _L/_R suffix; midline structures match as-is.
+    FORBIDDEN_EDGES = [
+        # Commissural olfactory fibres connect the olfactory *cortices*, never the
+        # bulb to the contralateral trigone. Guards against reintroducing the old
+        # anatomically-incorrect Medial Olfactory Stria cross edge.
+        ("Olfactory_Trigone", "Olfactory_Bulb", "cross"),
+    ]
+
+    def verify_no_forbidden_edges(self, forbidden_pairs=None):
+        """
+        Anatomical integrity guard: assert that no direct edge connects any pair of
+        structures that should never be wired together.
+
+        ``forbidden_pairs`` defaults to ``self.FORBIDDEN_EDGES``. Direction is ignored
+        (both (u, v) and (v, u) are checked). Returns the list of offending edges as
+        (u, v) tuples and prints a report.
+        """
+        if forbidden_pairs is None:
+            forbidden_pairs = self.FORBIDDEN_EDGES
+
+        violations = []
+        for base_a, base_b, scope in forbidden_pairs:
+            for a in self._sides(base_a):
+                for b in self._sides(base_b):
+                    if scope == "cross":
+                        # Only opposite-hemisphere pairs count as forbidden here.
+                        opposite = (
+                            (a.endswith("_L") and b.endswith("_R")) or
+                            (a.endswith("_R") and b.endswith("_L"))
+                        )
+                        if not opposite:
+                            continue
+                    for u, v in ((a, b), (b, a)):
+                        if self.G.has_edge(u, v):
+                            print(
+                                f"[FORBIDDEN EDGE] ({u}, {v}) exists but is "
+                                f"anatomically forbidden [{base_a}↔{base_b}, {scope}]."
+                            )
+                            violations.append((u, v))
+
+        if not violations:
+            print(f"[OK] No forbidden edges present ({len(forbidden_pairs)} rule(s) checked).")
+        else:
+            print(f"\n[!] {len(violations)} forbidden edge(s) found.")
+
+        return violations
+
     def assign_anatomical_positions(self):
         """
         Assign fixed 3D anatomical positions from ``anatomical_coords``.
@@ -2234,6 +2379,9 @@ if __name__ == "__main__":
 
     print("\nVerifying edge symmetry...")
     b.verify_edge_symmetry()
+
+    print("\nVerifying no forbidden edges...")
+    b.verify_no_forbidden_edges()
 
     # 5. יצירת האטלס התלת-ממדי כקובץ HTML
     output_filename = "cns_complete_atlas.html"
