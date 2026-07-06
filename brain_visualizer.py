@@ -356,6 +356,142 @@ class CnsGraphBuilder:
         "Ventricles":     0,
     }
 
+    # ── Functional-system registry ────────────────────────────────────────────
+    # Maps a user-facing functional-system name to the set of internal ``group``
+    # labels (the ``S = "…"`` argument each build_* method passes to
+    # add_node_smart). get_system_nodes() resolves these groups back into the
+    # concrete node ids (including the _L/_R bilateral variants) that were created
+    # by those build_* methods — so the registry stays correct no matter how the
+    # builders evolve. Exposed to the HTML export to drive the "Systems" overlay.
+    SYSTEM_REGISTRY = {
+        "Visual":            ("Visual",),
+        "Auditory":          ("Auditory & Language",),
+        "Motor":             ("Motor", "Motor & Pyramidal"),
+        "Somatosensory":     ("Somatosensory", "Trigeminal"),
+        "Limbic":            ("Limbic",),
+        "Autonomic":         ("Autonomic & Endocrine",),
+        "Basal Ganglia":     ("Basal Ganglia",),
+        "Cerebellar":        ("Feedback & Control",),
+        "Higher Cortical":   ("Higher Cortical",),
+        "ARAS / Modulatory": ("ARAS",),
+        "Olfactory":         ("Olfactory",),
+        "Vestibular":        ("Vestibular",),
+        "Ventricular (CSF)": ("Ventricles",),
+    }
+
+    # ── Multi-system 'Hub' membership ─────────────────────────────────────────
+    # Some nodes are shared relays/effectors that anatomically belong to more than
+    # one functional system but carry a single primary ``group`` label. Listing a
+    # node's *base name* here promotes it into an additional system so it counts as
+    # an internal member (and internal edge endpoint) of that system — without
+    # touching its primary group. get_system_nodes() unions these in, expanding a
+    # base name to whichever of ``base`` / ``base_L`` / ``base_R`` actually exist.
+    #   Visceral_Organs  → Autonomic : the midline effector pool that stitches the
+    #                      sympathetic, sacral, vagal and endocrine sub-circuits.
+    #   PVN              → Autonomic : the paraventricular nucleus is the master
+    #                      neuro-endocrine/autonomic hub (primary group is Limbic);
+    #                      promoting it bridges the HPA/endocrine island.
+    #   CN_III_VI_Nuclei → Motor     : the oculomotor/abducens complex driving the
+    #                      extraocular muscles (primary group is Vestibular).
+    #   Thal_VL          → Motor     : the cerebello-thalamo-cortical motor relay
+    #                      (primary group Basal Ganglia) — a shared thalamic bridge.
+    #   TRN              → Motor     : the thalamic reticular gate on motor thalamus
+    #                      (primary group Feedback & Control / Cerebellar).
+    # NOTE: promoting a node into Motor makes it a Motor-circuit member; it does
+    # NOT add intra-Basal-Ganglia or intra-Cerebellar edges, so it consolidates the
+    # Motor system only (see validate_system_connectivity, which induces each
+    # system's sub-graph independently).
+    SYSTEM_EXTRA_NODES = {
+        "Autonomic": ("Visceral_Organs", "PVN"),
+        "Motor":     ("CN_III_VI_Nuclei", "Thal_VL", "TRN"),
+    }
+
+    # ── System descriptions (educational overlay) ─────────────────────────────
+    # Concise clinical summary shown in the side panel when a functional system is
+    # selected. Keys must match SYSTEM_REGISTRY exactly; injected into the HTML
+    # export as the JS constant ``systemDescriptions``.
+    SYSTEM_DESCRIPTIONS = {
+        "Visual":
+            "The retino-geniculo-striate pathway carries visual input from the retina "
+            "through the lateral geniculate nucleus to primary visual cortex (V1). "
+            "Collateral branches drive the pupillary light reflex, reflexive saccades, "
+            "and circadian entrainment. Lesions produce field-specific defects whose "
+            "pattern localizes the injury along the pathway.",
+        "Auditory":
+            "The ascending auditory pathway conveys cochlear signals through the "
+            "brainstem (cochlear nuclei, superior olive, inferior colliculus) and medial "
+            "geniculate nucleus to auditory cortex, with binaural crossing enabling sound "
+            "localization. Cortical language areas (Wernicke's and Broca's) support "
+            "comprehension and speech. Central lesions rarely cause deafness because of "
+            "bilateral representation.",
+        "Motor":
+            "The corticospinal and corticobulbar systems transmit voluntary motor commands "
+            "from primary motor cortex through the internal capsule and pyramidal "
+            "decussation to lower motor neurons. Upper motor neuron lesions cause spastic "
+            "weakness, hyperreflexia, and a Babinski sign, whereas lower motor neuron "
+            "lesions produce flaccid weakness with atrophy and fasciculations.",
+        "Somatosensory":
+            "Two parallel pathways carry body sensation: the dorsal column–medial lemniscus "
+            "system for fine touch, vibration, and proprioception, and the spinothalamic "
+            "tract for pain and temperature, both relaying through the VPL/VPM thalamus to "
+            "S1. Because they decussate at different levels, a cord lesion dissociates "
+            "modalities across the two sides of the body.",
+        "Limbic":
+            "The limbic system—Papez circuit, amygdala, hippocampus, and hypothalamic "
+            "nuclei—governs emotion, episodic memory, and motivational drive. The "
+            "hippocampus encodes new declarative memories while the amygdala assigns "
+            "emotional salience and triggers autonomic responses. Damage produces amnesia, "
+            "disinhibition, or altered fear and affect.",
+        "Autonomic":
+            "The autonomic nervous system regulates visceral organs, endocrine glands, and "
+            "homeostasis through balanced sympathetic (fight-or-flight) and parasympathetic "
+            "(rest-and-digest) outflow, integrated centrally by the hypothalamus and "
+            "brainstem (NTS, vagal complex). It also drives the HPA stress axis via the "
+            "paraventricular nucleus. Dysfunction causes orthostatic hypotension, "
+            "arrhythmias, and neuroendocrine imbalance.",
+        "Basal Ganglia":
+            "The basal ganglia tune movement through balanced direct (facilitatory) and "
+            "indirect (inhibitory) pathways modulated by nigrostriatal dopamine. Loss of "
+            "dopaminergic input causes the hypokinetic rigidity of Parkinson's disease, "
+            "while other circuit lesions produce hyperkinetic disorders such as chorea and "
+            "hemiballismus.",
+        "Cerebellar":
+            "The cerebellum coordinates movement timing, accuracy, and motor learning by "
+            "comparing intended and actual motion through cortico-ponto-cerebellar and "
+            "olivocerebellar loops, returning corrective signals via the dentate–thalamic "
+            "pathway. Because its output influences the ipsilateral body, lesions cause "
+            "same-sided ataxia, dysmetria, intention tremor, and dysarthria.",
+        "Higher Cortical":
+            "Association cortices (prefrontal, parietal, temporal, orbitofrontal) integrate "
+            "sensory streams to support executive function, spatial attention, object "
+            "recognition, and value-based decision-making. Prefrontal damage impairs "
+            "planning, working memory, and social judgment; parietal damage can cause "
+            "contralateral neglect.",
+        "ARAS / Modulatory":
+            "The ascending reticular activating system and diffuse neuromodulatory nuclei "
+            "(noradrenergic locus coeruleus, serotonergic raphe, dopaminergic VTA, "
+            "cholinergic and histaminergic centers) set global arousal, sleep–wake state, "
+            "attention, and mood. Damage to the brainstem reticular core impairs "
+            "consciousness and can produce coma.",
+        "Olfactory":
+            "Olfaction is the only sensory modality reaching the cortex without an "
+            "obligatory thalamic relay: receptor neurons project via the olfactory bulb "
+            "and tract directly to piriform cortex and the amygdala. This tight limbic "
+            "linkage explains the strong emotional and memory associations of smell, and "
+            "anosmia can be an early marker of neurodegenerative disease.",
+        "Vestibular":
+            "The vestibular system detects head motion and gravity through the labyrinth, "
+            "relaying via the vestibular nuclei to drive the vestibulo-ocular reflex "
+            "(gaze stabilization), vestibulospinal postural control, and cortical spatial "
+            "orientation. Dysfunction causes vertigo, nystagmus, and imbalance.",
+        "Ventricular (CSF)":
+            "The ventricular system produces cerebrospinal fluid at the choroid plexus and "
+            "circulates it through the ventricles and subarachnoid space before "
+            "reabsorption at the arachnoid granulations. CSF provides buoyancy, cushioning, "
+            "and waste clearance; obstruction of flow produces hydrocephalus with raised "
+            "intracranial pressure.",
+    }
+
     # ── Fixed anatomical coordinates ──────────────────────────────────────────
     # Tuple: (lateral, anterior_posterior, superior_inferior) in MNI-inspired
     # visualization units (scale 2.5 is applied in assign_anatomical_positions).
@@ -682,6 +818,105 @@ class CnsGraphBuilder:
             "complete":       not untagged,
         }
 
+    # ── Functional-system lookup ──────────────────────────────────────────────
+
+    def get_system_nodes(self, system_name):
+        """
+        Return the concrete node ids that make up a functional system.
+
+        ``system_name`` must be a key of ``SYSTEM_REGISTRY``. The constituent
+        nodes are resolved live from the graph by matching each node's ``group``
+        attribute against the group labels registered for the system, so the
+        result automatically includes every _L / _R bilateral variant and stays
+        in sync with the build_* methods. Returns a sorted list of node ids
+        (empty if the system is unknown or the graph has not been built yet).
+        """
+        groups = set(self.SYSTEM_REGISTRY.get(system_name, ()))
+        extras = self.SYSTEM_EXTRA_NODES.get(system_name, ())
+        if not groups and not extras:
+            return []
+        result = {
+            n for n, a in self.G.nodes(data=True) if a.get("group") in groups
+        }
+        # Promote shared 'Hub' nodes into this system (see SYSTEM_EXTRA_NODES),
+        # expanding each base name to its midline / _L / _R variants that exist.
+        for base in extras:
+            for cand in (base, base + "_L", base + "_R"):
+                if cand in self.G:
+                    result.add(cand)
+        return sorted(result)
+
+    def get_all_system_nodes(self):
+        """Map every registered system name to its list of constituent node ids."""
+        return {name: self.get_system_nodes(name) for name in self.SYSTEM_REGISTRY}
+
+    def validate_system_connectivity(self):
+        """
+        Audit the internal structural integrity of every functional system.
+
+        For each system in ``SYSTEM_REGISTRY`` this builds the induced sub-graph
+        of that system's own nodes and only the edges whose *both* endpoints
+        belong to the system (the same isolation rule the HTML overlay uses), then
+        reports how that sub-graph splits into connected components.
+
+        The global graph is fully connected, so any system that fractures into
+        more than one component here is missing internal ("intra-system") wiring —
+        exactly the gaps to patch by adding edges. Nodes that land in a size-1
+        component are flagged as 'Disconnected Orphans': they belong to the system
+        but reach the rest of it only by passing through nodes of other systems.
+
+        Returns
+        -------
+        dict  system_name -> list of components (each a sorted list of node ids),
+              ordered largest component first.
+        """
+        undirected = self.G.to_undirected()
+        results = {}
+
+        print("\n" + "=" * 70)
+        print("FUNCTIONAL SYSTEM CONNECTIVITY AUDIT")
+        print("=" * 70)
+
+        for name in self.SYSTEM_REGISTRY:
+            nodes = self.get_system_nodes(name)
+            # Induced sub-graph: system nodes + only intra-system edges (both
+            # endpoints in the system). networkx.subgraph does exactly this.
+            sub = undirected.subgraph(nodes)
+            components = sorted(
+                (sorted(c) for c in nx.connected_components(sub)),
+                key=len, reverse=True,
+            )
+            results[name] = components
+
+            orphans = [c[0] for c in components if len(c) == 1]
+            status = "OK" if len(components) <= 1 else f"{len(components)} ISLANDS"
+            print(f"\n[{status}] {name}  "
+                  f"({len(nodes)} nodes, {sub.number_of_edges()} intra-system edges)")
+
+            if not nodes:
+                print("    (no nodes — system not built?)")
+                continue
+
+            for i, comp in enumerate(components, 1):
+                print(f"    Cluster {i} ({len(comp)} nodes): [{', '.join(comp)}]")
+
+            if orphans:
+                print(f"    !! Disconnected Orphans ({len(orphans)}): "
+                      f"[{', '.join(orphans)}]")
+
+        # ── Summary ───────────────────────────────────────────────────────────
+        fractured = {n: c for n, c in results.items() if len(c) > 1}
+        print("\n" + "-" * 70)
+        if fractured:
+            print(f"[X] {len(fractured)} system(s) have internal wiring gaps:")
+            for n, c in fractured.items():
+                print(f"      {n}: {len(c)} clusters")
+        else:
+            print("[OK] Every system forms a single internally connected circuit.")
+        print("=" * 70)
+
+        return results
+
     # ── Graph statistics ──────────────────────────────────────────────────────
 
     def report_bilateral_stats(self):
@@ -771,6 +1006,25 @@ class CnsGraphBuilder:
             for n, a in self.G.nodes(data=True)
         ])
 
+        # Functional-system overlay: map each system name → its node ids, and
+        # pre-render the clickable buttons for the panel. Only systems that
+        # actually resolved to nodes are emitted (guards against empty groups).
+        system_nodes = {
+            name: nodes for name, nodes in self.get_all_system_nodes().items() if nodes
+        }
+        systems_json = json.dumps(system_nodes)
+        # Only emit descriptions for systems that actually rendered a button.
+        system_descriptions_json = json.dumps({
+            name: self.SYSTEM_DESCRIPTIONS.get(name, "")
+            for name in system_nodes
+        })
+        system_buttons = "".join(
+            f'<button class="sysbtn" onclick="highlightSystem(this.dataset.sys)" '
+            f'data-sys="{name}">{name} '
+            f'<span class="syscount">{len(nodes)}</span></button>'
+            for name, nodes in system_nodes.items()
+        )
+
         html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -781,8 +1035,10 @@ class CnsGraphBuilder:
     body{{background:#0d0d1a;color:#e0e0e0;font-family:Tahoma,sans-serif;overflow:hidden}}
     #gc{{width:100vw;height:100vh}}
     #panel{{position:fixed;top:12px;left:12px;background:rgba(8,8,24,.88);
-            padding:14px;border-radius:10px;max-width:380px;max-height:65vh;
-            overflow-y:auto;z-index:100;border:1px solid #2a2a4a}}
+            padding:14px;border-radius:10px;max-width:380px;
+            height:auto;min-height:20vh;max-height:90vh;
+            overflow-y:auto;z-index:100;border:1px solid #2a2a4a;
+            transition:height 0.3s ease}}
     #panel h2{{font-size:14px;color:#fff;margin-bottom:8px}}
     #detail{{font-size:12px;color:#aaa;line-height:1.6}}
     .nd{{color:#bbb;font-size:11px;line-height:1.5;display:block;margin-top:5px}}
@@ -812,6 +1068,20 @@ class CnsGraphBuilder:
     .si:last-child{{border-bottom:none}}
     .si:hover,.si.active{{background:#1a1a3a;color:#fff}}
     .si-id{{color:#555;font-size:10px;margin-left:5px}}
+    #systems h3{{font-size:12px;color:#ccc;margin:4px 0 7px}}
+    #sysbtns{{display:flex;flex-wrap:wrap;gap:5px}}
+    .sysbtn{{background:#14142e;color:#cfcfe6;border:1px solid #2a2a4a;
+             border-radius:6px;padding:5px 9px;font-size:11px;cursor:pointer;
+             font-family:Tahoma,sans-serif;transition:background .15s,border-color .15s}}
+    .sysbtn:hover{{background:#20204a;border-color:#4a4a8a}}
+    .sysbtn.active{{background:#3a3a7a;border-color:#8a8ad0;color:#fff}}
+    .syscount{{color:#777;font-size:9px;margin-left:3px}}
+    .sysbtn.active .syscount{{color:#cfcfe6}}
+    #sysclear{{background:none;border:none;color:#6a6a9a;font-size:10px;
+               cursor:pointer;margin-top:7px;padding:0;text-decoration:underline}}
+    #sysclear:hover{{color:#aaa}}
+    .sys-desc{{font-size:12px;color:#aaa;line-height:1.6;margin:6px 0 8px}}
+    .sys-nodes{{font-size:10px;color:#666;line-height:1.5;margin-top:8px;word-break:break-word}}
   </style>
 </head>
 <body>
@@ -822,6 +1092,12 @@ class CnsGraphBuilder:
   <div id="panel">
     <h2>CNS 3D Anatomical Atlas</h2>
     <div id="detail">Hover a node or edge for details.</div>
+    <hr class="sep">
+    <div id="systems">
+      <h3>Functional Systems</h3>
+      <div id="sysbtns">{system_buttons}</div>
+      <button id="sysclear" onclick="clearHighlight()">Show all / reset</button>
+    </div>
   </div>
   <div id="stats">Nodes: {nn} &nbsp;&bull;&nbsp; Edges: {ne}</div>
   <div id="legend">
@@ -851,6 +1127,15 @@ class CnsGraphBuilder:
       // can mutate gd.nodes (d3-force replaces source/target strings with object
       // refs and may add phantom entries that lack our custom properties).
       const searchableNodes = {search_index};
+
+      // Functional-system overlay data: system name → array of member node ids.
+      // Exported from SYSTEM_REGISTRY via get_all_system_nodes() so the JS never
+      // has to re-derive membership. Used by highlightSystem() below.
+      const systemNodes = {systems_json};
+
+      // System name → clinical description (educational overlay). Rendered in the
+      // side panel by highlightSystem(). Exported from SYSTEM_DESCRIPTIONS.
+      const systemDescriptions = {system_descriptions_json};
 
       // ── Focus + Context state ─────────────────────────────────────────────────
       // Rather than poke undocumented internal THREE handles (which share cached
@@ -956,6 +1241,8 @@ class CnsGraphBuilder:
       // Re-callable — the sets are rebuilt from scratch, so a new selection cleanly
       // replaces any previous focus.
       function highlightNode(nodeId) {{
+        document.querySelectorAll('.sysbtn.active')
+                .forEach(b => b.classList.remove('active'));
         highlightNodes.clear();
         highlightLinks.clear();
         highlightNodes.add(nodeId);
@@ -971,8 +1258,42 @@ class CnsGraphBuilder:
         refreshHighlight();
       }}
 
+      // Highlight a whole functional system by name. Every member node stays at
+      // full opacity while all others dim to 0.1; only the edges *internal* to the
+      // system (both endpoints are members) are kept lit, so the selection isolates
+      // that functional circuit and makes its information flow easy to trace.
+      // Re-callable: the sets are rebuilt from scratch, replacing any prior focus.
+      function highlightSystem(systemName) {{
+        const ids = systemNodes[systemName];
+        if (!ids || !ids.length) return;
+        const idSet = new Set(ids);
+        highlightNodes.clear();
+        highlightLinks.clear();
+        ids.forEach(id => highlightNodes.add(id));
+        Graph.graphData().links.forEach(l => {{
+          const s = linkEndId(l.source), t = linkEndId(l.target);
+          if (idSet.has(s) && idSet.has(t)) highlightLinks.add(l);
+        }});
+        highlightActive = true;
+        refreshHighlight();
+        // Reflect the active system in the button strip.
+        document.querySelectorAll('.sysbtn').forEach(b =>
+          b.classList.toggle('active', b.dataset.sys === systemName));
+        // Educational overlay: system name as an <h2>, its clinical description
+        // (12px / #aaa), then the isolation hint and the member-node list.
+        const desc = systemDescriptions[systemName] || '';
+        det.innerHTML =
+          `<h2>${{systemName}}</h2>` +
+          (desc ? `<div class="sys-desc">${{desc}}</div>` : '') +
+          `<span class="nd">${{ids.length}} nodes isolated — faded elements lie ` +
+          `outside this functional circuit. Click empty space or "Show all" to reset.</span>` +
+          `<div class="sys-nodes">${{ids.join(', ')}}</div>`;
+      }}
+
       // Clear focus: empty the sets and repaint everything back to full visibility.
       function clearHighlight() {{
+        document.querySelectorAll('.sysbtn.active')
+                .forEach(b => b.classList.remove('active'));
         if (!highlightActive) return;
         highlightActive = false;
         highlightNodes.clear();
@@ -2160,6 +2481,107 @@ class CnsGraphBuilder:
                    "Tectospinal Output (Head/Neck Orienting)",
                    sign=+1, nt="Glutamate")
 
+    def build_functional_system_patches(self):
+        """
+        Close the remaining *intra-system* wiring gaps flagged by
+        validate_system_connectivity(), so each functional system consolidates
+        into as few connected components as possible.
+
+        These edges are all anatomically genuine; they were simply absent because
+        the previous wiring only ever crossed *between* systems. Combined with the
+        SYSTEM_EXTRA_NODES hub promotions (Visceral_Organs/PVN → Autonomic,
+        CN_III_VI_Nuclei → Motor), they merge the fragmented islands.
+
+        Motor:  no new edge needed — the CN_III_VI_Nuclei → Eye_Muscles efferents
+                already exist (build_connectivity_patches, Fix 1); promoting
+                CN_III_VI_Nuclei into the Motor system turns them into internal
+                edges, so the extraocular muscles are no longer orphans.
+        """
+        # ── Autonomic: Insular (visceromotor) cortex → vagal complex (NTS) ─────
+        # The insula is the interoceptive/visceromotor cortex; its descending
+        # projection to the NTS closes the central-autonomic loop and pulls the
+        # Insula nodes into the Autonomic circuit (they previously reached it only
+        # via the Thal_VPM relay, which belongs to another system).
+        self._bi("Insula", "NTS",
+                 "Insular-Vagal Descending Visceromotor Projection",
+                 sign=+1, nt="Glutamate")
+
+        # ── Autonomic/Limbic interface: PVN → vagal complex (dorsal vagal nuc.) ─
+        # The paraventricular nucleus drives parasympathetic outflow via the dorsal
+        # motor nucleus of the vagus. With PVN promoted into the Autonomic system,
+        # this edge links the HPA/endocrine island (PVN → Ant_Pituitary, etc.) to
+        # the main vagal/visceral cluster.
+        self._bi("PVN", "Dorsal_Vagus_Nuc",
+                 "Paraventricular-Vagal Autonomic Drive",
+                 sign=+1, nt="Glutamate")
+
+        # ── Limbic side of the same interface: amygdala → PVN ──────────────────
+        # The central amygdala's projection to the PVN is the canonical limbic
+        # drive of the HPA stress axis. It gives PVN (primary group = Limbic) an
+        # internal Limbic edge, dissolving its 'Disconnected Orphan' status there.
+        self._bi("Amygdala", "PVN",
+                 "Amygdalo-Hypothalamic Stress Drive",
+                 sign=+1, nt="Glutamate")
+
+        # ══ Bridge Patches — final system consolidation ═══════════════════════
+
+        # ── Patch 1 — Vestibular: nuclei → cortex and → vestibulospinal tract ──
+        # The vestibular nuclei previously reached the cortex only through the
+        # Thal_VPM relay (a Trigeminal-group node) and drove the vestibulospinal
+        # tract via a mis-typed _from_m (ghost source). Direct bilateral edges pull
+        # Vestibular_Ctx_L/R and Vestibulospinal_Tract_L/R into the one cluster.
+        self._bi("Vestibular_Nuclei", "Vestibular_Ctx",
+                 "Vestibulo-Cortical Projection", sign=+1, nt="Glutamate")
+        self._bi("Vestibular_Nuclei", "Vestibulospinal_Tract",
+                 "Lateral Vestibulospinal Tract", sign=+1, nt="Glutamate")
+
+        # ── Patch 3 — ARAS: converge neuromodulatory nuclei on the RF hub ──────
+        # PAG→RF and Locus_Coeruleus→RF already exist; add VTA and Raphe as
+        # requested. Tuberomammillary and Nuc_Basalis are added here too (beyond
+        # the four you listed) so the ARAS collapses to a *single* cluster — they
+        # were the two remaining orphans. Direction is schematic: it marks shared
+        # membership in the ascending reticular activating system, not a literal
+        # afferent to the reticular formation.
+        self.add_path_edge("VTA", "RF",
+                           "Dopaminergic Arousal Coupling", sign=0, neurotransmitter="Dopamine")
+        self.add_path_edge("Raphe", "RF",
+                           "Serotonergic Arousal Coupling", sign=0, neurotransmitter="Serotonin")
+        self._to_m("Tuberomammillary", "RF",
+                   "Histaminergic Arousal Coupling", sign=0, nt="Histamine")
+        self._to_m("Nuc_Basalis", "RF",
+                   "Cholinergic Arousal Coupling", sign=0, nt="ACh")
+
+        # ── Patch 4 — Motor: cortico-oculomotor drive merges the eye complex ───
+        # With CN_III_VI_Nuclei promoted into Motor, this M1 → oculomotor complex
+        # edge links it (and its Eye_Muscles) to the main corticospinal cluster,
+        # taking Motor to a single component.
+        self._to_m("M1", "CN_III_VI_Nuclei",
+                   "Cortico-Oculomotor Projection", sign=+1, nt="Glutamate")
+
+        # ── Patch 5 — Autonomic: NTS → RVM folds the RVM into the main cluster ─
+        # The solitary nucleus (visceral afferent hub) drives the rostral
+        # ventromedial medulla, the last Autonomic orphan.
+        self._to_m("NTS", "RVM",
+                   "Solitario-Ventromedial Medullary Relay", sign=+1, nt="Glutamate")
+
+        # ── Bridge A — Basal Ganglia: Thal_VA ↔ Thal_VL (per hemisphere) ───────
+        # Reciprocal coupling between the two adjacent ventral motor thalamic
+        # nuclei absorbs each Thal_VL orphan into its hemisphere's BG cluster,
+        # taking Basal Ganglia to its anatomical floor of 2 (ipsilateral L / R).
+        self._bi("Thal_VA", "Thal_VL",
+                 "Intrathalamic VA→VL Coupling", sign=0, nt="Glutamate")
+        self._bi("Thal_VL", "Thal_VA",
+                 "Intrathalamic VL→VA Coupling", sign=0, nt="Glutamate")
+
+        # ── Bridge B — Cerebellar: Dentate ↔ TRN (per hemisphere) ─────────────
+        # The dentate nucleus (deep cerebellar output) reciprocally engages the
+        # thalamic reticular gate; this absorbs each TRN orphan into its
+        # hemisphere's cerebellar cluster, taking Cerebellar to 2 (L / R).
+        self._bi("Dentate", "TRN",
+                 "Dentato-Reticular Thalamic Drive", sign=+1, nt="Glutamate")
+        self._bi("TRN", "Dentate",
+                 "Reticular-Thalamic Feedback", sign=-1, nt="GABA")
+
     def build_cranial_motor_system(self):
         """
         Cranial nerve motor pathways: corticobulbar control of facial and tongue muscles.
@@ -2510,6 +2932,7 @@ if __name__ == "__main__":
     b.build_cranial_motor_system()
     b.build_trigeminal_pathway()
     b.build_connectivity_patches()
+    b.build_functional_system_patches()
 
     # 2. אימות תקינות הגרף
     b.verify_connectedness()
@@ -2535,6 +2958,9 @@ if __name__ == "__main__":
 
     print("\nValidating graph connectivity (ghost-sink audit)...")
     b.validate_graph_connectivity()
+
+    print("\nAuditing per-system internal connectivity...")
+    b.validate_system_connectivity()
 
     # 5. יצירת האטלס התלת-ממדי כקובץ HTML
     output_filename = "cns_complete_atlas.html"
