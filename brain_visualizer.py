@@ -200,6 +200,8 @@ class CnsGraphBuilder:
             "Brainstem nucleus containing preganglionic cardiac parasympathetic neurons (CN X) and motor neurons for swallowing and phonation."),
         "Salivatory_Nuclei":        ("Salivatory Nuclei", "",
             "Superior and inferior salivatory nuclei providing parasympathetic innervation to salivary and lacrimal glands via CN VII and IX."),
+        "Salivary_Glands":          ("Salivary Glands", "",
+            "Parotid, submandibular, and sublingual exocrine glands; secretomotor effectors driven by parasympathetic postganglionic fibers to produce saliva."),
         "Sacral_Parasympathetic_Nucleus": ("Sacral Parasympathetic Nucleus", "S2–S4",
             "Preganglionic parasympathetic neurons in the lateral gray of sacral segments S2–S4; drives the pelvic viscera (bladder, distal colon, genitalia) via the pelvic splanchnic nerves."),
         "Pelvic_Splanchnic_Nerves": ("Pelvic Splanchnic Nerves", "",
@@ -320,6 +322,8 @@ class CnsGraphBuilder:
             "Thalamic relay for spinothalamic pain and temperature signals from the body; projects to somatosensory cortex for conscious pain localization."),
         "CN_III_VI_Nuclei":         ("Oculomotor & Abducens Nuclei", "CN III/VI",
             "Brainstem somatic motor nuclei controlling horizontal (CN VI) and vertical/torsional (CN III) eye movements via extraocular muscles."),
+        "Tectospinal_Tract":        ("Tectospinal Tract", "TST",
+            "Crossed descending tract from the superior colliculus (tectum) that decussates in the dorsal tegmentum and drives reflexive head and neck orienting toward salient visual, auditory, and somatosensory stimuli."),
     }
 
     # ── Region display properties ─────────────────────────────────────────────
@@ -505,6 +509,7 @@ class CnsGraphBuilder:
         # === Cranial nerve nuclei / effectors / tracts ===
         "Eye_Muscles":           (28,  45, -23),
         "Vestibulospinal_Tract": ( 6, -22, -80),
+        "Tectospinal_Tract":     ( 7, -24, -50),
         "Facial_Nuc_VII":        (10, -30, -33),
         "Hypoglossal_Nuc_XII":   ( 6, -42, -46),
         "Facial_Muscles":        (32,  22, -32),
@@ -1154,6 +1159,11 @@ class CnsGraphBuilder:
                      "Posterior Commissure — Bilateral EW Drive")
         self._bi("EW", "Ciliary_G",
                  "CN III Parasympathetic Drive", sign=+1, nt="ACh")
+        # Ciliary ganglion → intrinsic eye muscles (pupillary sphincter / ciliary
+        # muscle): postganglionic parasympathetic efferent completing the reflex.
+        self._bi("Ciliary_G", "Eye_Muscles",
+                 "Postganglionic Parasympathetic — Pupillary/Ciliary Efferent",
+                 sign=+1, nt="ACh")
 
     def build_auditory_pipeline(self):
         """
@@ -1225,6 +1235,10 @@ class CnsGraphBuilder:
         # Language processing chain (left-dominant in vivo; modelled bilaterally)
         self._bi("Aud_Cortex", "Wernicke", "Short Association Fibers")
         self._bi("Wernicke",   "Broca",    "Arcuate Fasciculus")
+        # Broca → M1: motor planning for speech articulation drives the primary
+        # motor cortex (frontal aslant / corticocortical projection).
+        self._bi("Broca",      "M1",
+                 "Speech Motor Planning",                      sign=+1, nt="Glutamate")
 
     def build_motor_pipeline(self):
         """
@@ -1286,6 +1300,14 @@ class CnsGraphBuilder:
         for _u, _v in (("Medullary_Pyramid_L", "Ant_Horn_L"),
                        ("Medullary_Pyramid_R", "Ant_Horn_R")):
             self.G.edges[_u, _v]["weight"] = 0.2          # anterior (uncrossed) tract
+
+        # Corticospinal output from the midline decussation landmark to the
+        # anterior horn (broadcast to both sides). The 80/20 crossed/uncrossed
+        # split above carries the fiber-level detail; this edge gives the
+        # Pyramidal_Decussation node its downstream continuation so it is not a
+        # ghost sink.
+        self._from_m("Pyramidal_Decussation", "Ant_Horn",
+                     "Corticospinal Output", sign=+1, nt="Glutamate")
 
         # Alpha motor neuron → effector pool
         self._to_m("Ant_Horn", "Target_Muscles",
@@ -1444,6 +1466,11 @@ class CnsGraphBuilder:
                  "Motor Planning Signals",                     sign=+1, nt="Glutamate")
         self._bi("PFC", "OFC",
                  "Medial-Orbital PFC Connection",              sign=+1, nt="Glutamate")
+        # OFC → Amygdala: orbitofrontal valuation feeds affective/limbic
+        # processing (uncinate fasciculus), reflecting its role in
+        # affective decision-making.
+        self._bi("OFC", "Amygdala",
+                 "Orbitofrontal-Limbic Projection",            sign=+1, nt="Glutamate")
 
         # ── Cingulate integration ──────────────────────────────────────────────
         self._bi("Cingulate", "PFC",
@@ -1625,6 +1652,7 @@ class CnsGraphBuilder:
         self.add_node_smart("Dorsal_Vagus_Nuc",  S, "Brainstem",    (10, 330,  -60))
         self.add_node_smart("Nucleus_Ambiguus",  S, "Brainstem",    (12, 320,  -55))
         self.add_node_smart("Salivatory_Nuclei", S, "Brainstem",    (18, 380,  -40))
+        self.add_node_smart("Salivary_Glands",   S, "Peripheral",   (48, 300,  120))
         self.add_node_smart("Insula",            S, "Cortex",       (65, 1250, 180))
 
         # ── Sacral parasympathetic outflow (S2–S4) ────────────────────────────
@@ -1734,9 +1762,18 @@ class CnsGraphBuilder:
         # NTS ↔ Salivatory_Nuclei (reflex arc for salivation / lacrimation)
         self._bi("NTS", "Salivatory_Nuclei",
                  "Taste/Visceral Reflex Loop", sign=+1, nt="Glutamate")
+        # Salivatory nuclei → salivary glands: secretomotor parasympathetic
+        # command completing the salivation reflex.
+        self._bi("Salivatory_Nuclei", "Salivary_Glands",
+                 "Secretomotor Parasympathetic Efferent", sign=+1, nt="ACh")
         # Gustatory relay: NTS → VPM thalamus → Insula (anatomically correct thalamic relay)
         self._to_m("NTS", "Thal_VPM", "NTS to VPM", sign=+1, nt="Glutamate")
         self._bi("Thal_VPM", "Insula", "VPM to Gustatory Cortex", sign=+1, nt="Glutamate")
+        # The _to_m above feeds the midline Thal_VPM node; give it a downstream
+        # thalamocortical output to primary somatosensory cortex (S1) so it is
+        # not a ghost sink (the bilateral Thal_VPM_L/R already project to S1).
+        self._from_m("Thal_VPM", "S1",
+                     "VPM Thalamocortical — Somatosensory", sign=+1, nt="Glutamate")
         # Insula → PFC (salience network / conscious interoception)
         self._bi("Insula", "PFC",
                  "Salience Network Integration", sign=+1, nt="Glutamate")
@@ -1769,6 +1806,15 @@ class CnsGraphBuilder:
                  "Limbic LC Arousal Drive",             sign=+1, nt="Glutamate")
         self._to_m("Locus_Coeruleus", "RF",
                    "Noradrenergic Brainstem Arousal",   sign=0,  nt="Norepinephrine")
+        # RF outputs — resolve the reticular formation as a source, not a sink:
+        #  (a) Ascending reticular activating system (ARAS): RF → thalamus
+        #      (mediodorsal relay used here as the representative diffuse/arousal
+        #      thalamic target) → maintains cortical arousal.
+        #  (b) Reticulospinal tract: RF → anterior horn for postural/motor control.
+        self._from_m("RF", "Thal_MD",
+                     "ARAS Ascending Arousal",            sign=+1, nt="Glutamate")
+        self._from_m("RF", "Ant_Horn",
+                     "Reticulospinal Tract",              sign=+1, nt="Glutamate")
 
         # ── Serotonergic (Raphe) ──────────────────────────────────────────────
         self._from_m("Raphe", "PFC",
@@ -2057,6 +2103,11 @@ class CnsGraphBuilder:
         self.add_node_smart("Eye_Muscles", S, "Peripheral", (45, 580, 320))
         self._bi("CN_III_VI_Nuclei", "Eye_Muscles",
                  "Motor Output to Eye", sign=+1, nt="ACh")
+        # Efferent output from the *real* midline CN_III_VI_Nuclei node (the _bi
+        # above wires the _L/_R variants). Broadcasting midline → Eye_Muscles_L/R
+        # gives the midline nucleus its downstream effector so it is not a ghost sink.
+        self._from_m("CN_III_VI_Nuclei", "Eye_Muscles",
+                     "Oculomotor/Abducens Efferents", sign=+1, nt="ACh")
 
         # ── Fix 2: Vestibulospinal tract → postural effectors ────────────────
         # Must use _to_m (bilateral → midline); _bi would create new ghost nodes.
@@ -2077,6 +2128,37 @@ class CnsGraphBuilder:
         # to S1_L/R in island 1; resolves islands 4 and 5.
         self._bi("Thal_VPL", "S1",
                  "Thalamocortical Pain Projection", sign=+1, nt="Glutamate")
+
+        # ── Fix 5: Superior Colliculus efferents — restore sensorimotor output ─
+        # SC previously had only afferents (Retina, SNr, PAG) and no efferents,
+        # leaving it a functional sink. Two canonical colliculo-motor outputs are
+        # wired here, after CN_III_VI_Nuclei (built in build_sensory_and_pain_systems)
+        # and Target_Muscles (built in build_motor_pipeline) already exist — so no
+        # ghost nodes are auto-created by add_edge.
+
+        # (a) Saccadic system: SC → CN_III_VI_Nuclei (oculomotor/abducens complex).
+        # Bilateral SC converges on the midline oculomotor complex → _to_m is the
+        # correct helper (mirrors the VOR wiring in Fix 3). This initiates saccades;
+        # CN_III_VI_Nuclei already drives Eye_Muscles downstream (Fix 1).
+        self._to_m("SC", "CN_III_VI_Nuclei",
+                   "Tecto-Oculomotor Projection (Saccade Command)",
+                   sign=+1, nt="Glutamate")
+
+        # (b) Tectospinal tract: a dedicated descending motor tract, kept separate
+        # from the *ascending sensory* Spinothalamic_Tract (targeting the bilateral
+        # Spinothalamic_Tract with _to_m would spawn a ghost midline node — the exact
+        # bug documented above). The tract decussates in the dorsal tegmentum, so the
+        # SC → Tectospinal_Tract projection is crossed (_cross); the tract then
+        # converges on the midline Target_Muscles pool (_to_m) to drive reflexive
+        # head/neck orienting toward visual stimuli.
+        self.add_node_smart("Tectospinal_Tract", "Motor & Pyramidal", "Spinal_Cord",
+                            (7, 260, -60), is_bilateral=True)
+        self._cross("SC", "Tectospinal_Tract",
+                    "Tectospinal Decussation (Dorsal Tegmental)",
+                    sign=+1, nt="Glutamate")
+        self._to_m("Tectospinal_Tract", "Target_Muscles",
+                   "Tectospinal Output (Head/Neck Orienting)",
+                   sign=+1, nt="Glutamate")
 
     def build_cranial_motor_system(self):
         """
@@ -2240,6 +2322,27 @@ class CnsGraphBuilder:
         ("Olfactory_Trigone", "Olfactory_Bulb", "cross"),
     ]
 
+    # Nodes that are *allowed* to be terminal (out_degree == 0). These are the
+    # genuine end-effectors and fluid-drainage sinks where a pathway legitimately
+    # leaves the modeled CNS. Any other node with no outgoing edge is a "ghost
+    # sink" — an orphan where a pathway dead-ends before reaching an effector,
+    # i.e. the anatomical model is incomplete there (see
+    # ``validate_graph_connectivity``). Base names are given without the _L/_R
+    # suffix; both sides are covered by a single entry.
+    TERMINAL_NODES = frozenset({
+        # Skeletal / smooth-muscle effectors
+        "Target_Muscles", "Eye_Muscles", "Facial_Muscles", "Tongue_Muscles",
+        # Endocrine / exocrine gland effectors
+        "Thyroid", "Salivary_Glands",
+        # Systemic visceral effector pools (single-compartment)
+        "Visceral_Organs", "Heart",
+        # Task-requested effector groupings — listed so the guard stays correct
+        # if/when they are added under these names.
+        "Pituitary_Glands", "Endocrine_Organs",
+        # Fluid-drainage sinks: CSF / venous blood leaves the modeled system here
+        "Venous_Sinuses", "Spinal_Canal",
+    })
+
     def verify_no_forbidden_edges(self, forbidden_pairs=None):
         """
         Anatomical integrity guard: assert that no direct edge connects any pair of
@@ -2278,6 +2381,53 @@ class CnsGraphBuilder:
             print(f"\n[!] {len(violations)} forbidden edge(s) found.")
 
         return violations
+
+    def validate_graph_connectivity(self, terminal_nodes=None, strict=False):
+        """
+        Architectural integrity guard against 'ghost sinks'.
+
+        Every node must either project to at least one other node
+        (out_degree > 0) or be an explicitly-sanctioned terminal end-effector.
+        A node with out_degree == 0 whose base name is not in ``terminal_nodes``
+        is an *orphan*: a point where a pathway dead-ends before reaching a
+        legitimate effector, i.e. the anatomical model is incomplete there.
+
+        ``terminal_nodes`` defaults to ``self.TERMINAL_NODES``. The _L/_R suffix
+        is stripped before matching, so a single base entry covers both sides.
+        Returns the list of orphan node names and prints a report. When
+        ``strict`` is True, raises ``ValueError`` after reporting if any orphan
+        is found (off by default so the audit can run without halting the build).
+        """
+        if terminal_nodes is None:
+            terminal_nodes = self.TERMINAL_NODES
+
+        orphans = []
+        for node in self.G.nodes():
+            if self.G.out_degree(node) != 0:
+                continue
+            base = node[:-2] if node.endswith(("_L", "_R")) else node
+            if base in terminal_nodes:
+                continue
+            orphans.append(node)
+            print(
+                f"[GHOST SINK] '{node}' has out_degree 0 but is not a sanctioned "
+                f"terminal node (base '{base}'); pathway dead-ends here."
+            )
+
+        if not orphans:
+            print(
+                f"[OK] No ghost sinks: every non-terminal node has an outgoing "
+                f"edge ({len(terminal_nodes)} terminal rule(s) checked)."
+            )
+        else:
+            print(f"\n[!] {len(orphans)} orphan/ghost-sink node(s) found.")
+            if strict:
+                raise ValueError(
+                    f"Graph connectivity check failed: {len(orphans)} ghost "
+                    f"sink(s): {', '.join(orphans)}"
+                )
+
+        return orphans
 
     def assign_anatomical_positions(self):
         """
@@ -2382,6 +2532,9 @@ if __name__ == "__main__":
 
     print("\nVerifying no forbidden edges...")
     b.verify_no_forbidden_edges()
+
+    print("\nValidating graph connectivity (ghost-sink audit)...")
+    b.validate_graph_connectivity()
 
     # 5. יצירת האטלס התלת-ממדי כקובץ HTML
     output_filename = "cns_complete_atlas.html"
