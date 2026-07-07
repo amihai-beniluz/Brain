@@ -3,6 +3,7 @@ CNS Graph Builder — Part 1: Core class structure.
 Build methods (auditory, motor, etc.) will be added in subsequent chunks.
 """
 import json
+import re
 import networkx as nx
 
 
@@ -331,7 +332,7 @@ class CnsGraphBuilder:
         "Cortex":       "#E53935",
         "Limbic":       "#8E24AA",
         "Diencephalon": "#1E88E5",
-        "Brainstem":    "#43A047",
+        "Brainstem":    "#FB8C00",
         "Spinal_Cord":  "#FFB300",
         "Ventricles":   "#00E676",
         "Peripheral":   "#757575",
@@ -491,6 +492,157 @@ class CnsGraphBuilder:
             "and waste clearance; obstruction of flow produces hydrocephalus with raised "
             "intracranial pressure.",
     }
+
+    # ── Brain State Engine ────────────────────────────────────────────────────
+    # Large-scale functional networks used to animate the atlas. Each state assigns
+    # a 0–1 activity level to TWELVE networks plus a dominant EEG band (Hz) and a
+    # plain-language description. The eight association/attention networks
+    #   DMN, SN, ECN, LIM, FPN, DAN, VAN, AUD
+    # are complemented by four physiological networks that cover the somatomotor,
+    # cerebellar, autonomic and CSF machinery of the atlas so every node belongs to
+    # a network (no 'Ambient' fallback):
+    #   SMN – somatomotor drive (cortico-spinal + basal-ganglia gating + cranial motor)
+    #   CB  – cerebellar coordination / timing
+    #   ANS – autonomic + endocrine + ascending-arousal tone
+    #   CSF – bulk cerebrospinal-fluid / glymphatic flow (peaks in deep sleep)
+    # Injected verbatim into the HTML export as the JS constant ``BRAIN_STATES`` and
+    # consumed by applyBrainState() to set per-edge particle speed = 0.1 + act * 2.0.
+    BRAIN_STATES = {
+        "High_Focus_Gamma": {"DMN": 0.1, "SN": 0.5, "ECN": 0.9, "LIM": 0.2, "FPN": 0.9, "DAN": 0.9, "VAN": 0.3, "AUD": 0.2, "SMN": 0.5, "CB": 0.6, "ANS": 0.5, "CSF": 0.1, "Hz": "30-100 (Gamma)", "Description": "High focus, complex problem solving."},
+        "Anxiety_Beta":     {"DMN": 0.4, "SN": 0.9, "ECN": 0.5, "LIM": 0.9, "FPN": 0.6, "DAN": 0.7, "VAN": 0.9, "AUD": 0.8, "SMN": 0.7, "CB": 0.6, "ANS": 0.9, "CSF": 0.1, "Hz": "20-30 (Fast Beta)", "Description": "Hyper-vigilance, threat scanning, anxiety."},
+        "Normal_Awake":     {"DMN": 0.4, "SN": 0.4, "ECN": 0.6, "LIM": 0.3, "FPN": 0.5, "DAN": 0.5, "VAN": 0.4, "AUD": 0.5, "SMN": 0.6, "CB": 0.6, "ANS": 0.5, "CSF": 0.2, "Hz": "12-20 (Beta)", "Description": "Routine daily function, external attention."},
+        "Relaxed_Alpha":    {"DMN": 0.6, "SN": 0.3, "ECN": 0.3, "LIM": 0.2, "FPN": 0.2, "DAN": 0.2, "VAN": 0.2, "AUD": 0.3, "SMN": 0.3, "CB": 0.3, "ANS": 0.3, "CSF": 0.3, "Hz": "8-12 (Alpha)", "Description": "Relaxation, light meditation, zoning out."},
+        "Twilight_Theta":   {"DMN": 0.8, "SN": 0.2, "ECN": 0.1, "LIM": 0.5, "FPN": 0.2, "DAN": 0.1, "VAN": 0.1, "AUD": 0.2, "SMN": 0.2, "CB": 0.2, "ANS": 0.3, "CSF": 0.4, "Hz": "4-8 (Theta)", "Description": "Hypnagogia, creativity, pre-sleep."},
+        "Deep_Sleep":       {"DMN": 0.2, "SN": 0.1, "ECN": 0.1, "LIM": 0.2, "FPN": 0.1, "DAN": 0.1, "VAN": 0.1, "AUD": 0.1, "SMN": 0.1, "CB": 0.2, "ANS": 0.2, "CSF": 0.9, "Hz": "0.5-4 (Delta)", "Description": "Deep sleep, physical restoration & glymphatic clearance."},
+        "REM_Dreaming":     {"DMN": 0.6, "SN": 0.5, "ECN": 0.2, "LIM": 0.9, "FPN": 0.1, "DAN": 0.1, "VAN": 0.2, "AUD": 0.3, "SMN": 0.3, "CB": 0.4, "ANS": 0.7, "CSF": 0.3, "Hz": "Mixed (Beta/Theta)", "Description": "Dreaming, intense emotions, logical inhibition, muscle atonia."},
+        "Lucid_Dreaming":   {"DMN": 0.6, "SN": 0.5, "ECN": 0.3, "LIM": 0.9, "FPN": 0.6, "DAN": 0.1, "VAN": 0.2, "AUD": 0.3, "SMN": 0.4, "CB": 0.5, "ANS": 0.6, "CSF": 0.3, "Hz": "Mixed (Beta/Theta)", "Description": "Lucid state: emotional dreaming with restored FPN awareness."},
+    }
+
+    # ── Node → functional-network membership ──────────────────────────────────
+    # Assignment of every anatomical node to one of the twelve BRAIN_STATES
+    # networks. Keyed by BASE node name (the _L/_R suffix is stripped before lookup,
+    # so a single entry covers both hemispheres). This map covers 100% of the atlas
+    # — no node falls back to the 'Ambient' speed.
+    #   DMN – default-mode / internal-mentation core
+    #   SN  – salience (cortical interoception + threat)
+    #   ECN – executive control
+    #   LIM – limbic / motivational-emotional (+ reward/mood/circadian modulators)
+    #   FPN – frontoparietal
+    #   DAN – dorsal attention (visual-spatial + oculomotor orienting)
+    #   VAN – ventral attention (somatosensory / trigeminal / vestibular reorienting)
+    #   AUD – auditory / language
+    #   SMN – somatomotor (cortico-spinal + basal-ganglia gating + cranial motor)
+    #   CB  – cerebellar coordination / timing
+    #   ANS – autonomic + endocrine + ascending-arousal tone
+    #   CSF – bulk cerebrospinal-fluid / glymphatic flow
+    NODE_NETWORK = {
+        # Default Mode Network
+        "Hippocampus": "DMN", "Entorhinal_Ctx": "DMN", "Cingulate": "DMN",
+        "Mammillary_Bodies": "DMN", "Thal_Ant": "DMN", "Temporal_Assoc": "DMN",
+        "Piriform_Ctx": "DMN",
+        # Salience Network
+        "Insula": "SN", "Amygdala": "SN", "Nuc_Accumbens": "SN",
+        # Executive Control Network
+        "PFC": "ECN", "Thal_MD": "ECN", "OFC": "ECN",
+        # Limbic Network
+        "LHA": "LIM", "VMN": "LIM", "PVN": "LIM", "Nuc_Basalis": "LIM",
+        "Olfactory_Bulb": "LIM", "Olfactory_Tubercle": "LIM",
+        "Olfactory_Receptors": "LIM", "Olfactory_Tract": "LIM",
+        "Olfactory_Trigone": "LIM",
+        # Frontoparietal Network
+        "Parietal_Assoc": "FPN", "Caudate": "FPN",
+        # Dorsal Attention Network (visual-spatial)
+        "V1": "DAN", "LGB": "DAN", "SC": "DAN", "Retina": "DAN",
+        "Optic_Chiasma": "DAN", "Eye_Muscles": "DAN", "CN_III_VI_Nuclei": "DAN",
+        # Ventral Attention Network (somatic reorienting)
+        "S1": "VAN", "VPL": "VAN", "Thal_VPL": "VAN", "Thal_VPM": "VAN",
+        "Vestibular_Ctx": "VAN",
+        # Auditory / Language Network
+        "Aud_Cortex": "AUD", "Wernicke": "AUD", "Broca": "AUD", "MGB": "AUD",
+        "IC": "AUD", "SOC": "AUD", "Cochlear_Nerve": "AUD",
+        "Ventral_Cochlear_Nucleus": "AUD", "Dorsal_Cochlear_Nucleus": "AUD",
+        "Trapezoid_N": "AUD", "Nucleus_of_Lateral_Lemniscus": "AUD",
+        "Spiral_Ganglion": "AUD",
+        # Somatomotor Network — cortico-spinal output, basal-ganglia motor gating,
+        # cranial motor nuclei and effector muscles.
+        "M1": "SMN", "Internal_Capsule": "SMN", "Cerebral_Peduncle": "SMN",
+        "Red_Nucleus": "SMN", "Medullary_Pyramid": "SMN", "Pyramidal_Decussation": "SMN",
+        "Ant_Horn": "SMN", "Target_Muscles": "SMN",
+        "Putamen": "SMN", "GPi": "SMN", "GPe": "SMN", "STN": "SMN", "SNr": "SMN",
+        "SNc": "SMN", "Thal_VA": "SMN", "Thal_VL": "SMN",
+        "Facial_Nuc_VII": "SMN", "Hypoglossal_Nuc_XII": "SMN",
+        "Facial_Muscles": "SMN", "Tongue_Muscles": "SMN",
+        # Cerebellar Network — coordination, timing, motor-error correction.
+        "Pontine_Nuclei": "CB", "Cerebellar_Ctx_Motor": "CB",
+        "Cerebellar_Ctx_Sensory": "CB", "Dentate": "CB",
+        "Interposed_Fastigial": "CB", "Inf_Olive": "CB",
+        # Autonomic / Arousal Network — sympathetic, parasympathetic, endocrine,
+        # visceral effectors and the ascending brainstem neuromodulatory tone.
+        "IML": "ANS", "Symp_Chain": "ANS", "Prevertebral_G": "ANS",
+        "Adrenal_Medulla": "ANS", "Adrenal_Cortex": "ANS", "Thyroid": "ANS",
+        "Post_Pituitary": "ANS", "Ant_Pituitary": "ANS", "Visceral_Organs": "ANS",
+        "NTS": "ANS", "Dorsal_Vagus_Nuc": "ANS", "Nucleus_Ambiguus": "ANS",
+        "Salivatory_Nuclei": "ANS", "Salivary_Glands": "ANS",
+        "Sacral_Parasympathetic_Nucleus": "ANS", "Pelvic_Splanchnic_Nerves": "ANS",
+        "CN_VII": "ANS", "CN_IX": "ANS", "CN_X": "ANS", "Heart": "ANS",
+        "RVM": "ANS", "Locus_Coeruleus": "ANS", "Tuberomammillary": "ANS",
+        "RF": "ANS", "PAG": "ANS",
+        # CSF / Glymphatic Network — bulk cerebrospinal-fluid production and flow.
+        "Choroid_Plexus": "CSF", "Lat_Ventricles": "CSF", "Foramen_Monro": "CSF",
+        "Third_Vent": "CSF", "Sylvian_Aq": "CSF", "Fourth_Vent": "CSF",
+        "Foramina_LM": "CSF", "Subarachnoid": "CSF", "Arachnoid_Gran": "CSF",
+        "Venous_Sinuses": "CSF", "Spinal_Canal": "CSF",
+        # Extend VAN — somatosensory (body + face) and vestibular ascending paths.
+        "DRG": "VAN", "Dorsal_Column": "VAN", "DC_Nuclei": "VAN",
+        "Medial_Lemniscal_Decussation": "VAN", "Post_Horn": "VAN",
+        "Spinothalamic_Tract": "VAN",
+        "Trigeminal_Nerve": "VAN", "Trigeminal_Ganglion": "VAN",
+        "Trigeminal_Mes_Nuc": "VAN", "Trigeminal_Principal_Nuc": "VAN",
+        "Trigeminal_Spinal_Nuc": "VAN", "Trigeminal_Lemniscus": "VAN",
+        "Vestibular_Nerve": "VAN", "Vestibular_Ganglion": "VAN",
+        "Vestibular_Nuclei": "VAN", "Vestibulospinal_Tract": "VAN",
+        # Extend DAN — pupillary-reflex arc, collicular orienting, thalamic gate.
+        "Pretectal": "DAN", "EW": "DAN", "Ciliary_G": "DAN",
+        "Posterior_Commissure": "DAN", "Tectospinal_Tract": "DAN", "TRN": "DAN",
+        # Extend LIM — circadian pacemaker and reward/mood neuromodulators.
+        "SCN": "LIM", "VTA": "LIM", "Raphe": "LIM",
+    }
+
+    # ── Functional-network display metadata ───────────────────────────────────
+    # A distinct, roughly evenly-spaced hue per network (CSF=blue, ANS=red follow
+    # the requested convention), the human-readable name, and the legend/graph
+    # display order. Exported to JS to drive the network colour-coding overlay and
+    # the dynamic activity legend.
+    NETWORK_COLORS = {
+        "DMN": "#7E57C2",  # violet
+        "SN":  "#FDD835",  # yellow
+        "ECN": "#3949AB",  # indigo
+        "LIM": "#EC407A",  # magenta
+        "FPN": "#009688",  # teal
+        "DAN": "#43A047",  # green
+        "VAN": "#C0CA33",  # lime
+        "AUD": "#9C27B0",  # purple
+        "SMN": "#FB8C00",  # orange
+        "CB":  "#00ACC1",  # cyan
+        "ANS": "#E53935",  # red
+        "CSF": "#1E88E5",  # blue
+    }
+    NETWORK_NAMES = {
+        "DMN": "Default Mode",
+        "SN":  "Salience",
+        "ECN": "Executive Control",
+        "LIM": "Limbic",
+        "FPN": "Frontoparietal",
+        "DAN": "Dorsal Attention",
+        "VAN": "Ventral Attn / Somato",
+        "AUD": "Auditory / Language",
+        "SMN": "Somatomotor",
+        "CB":  "Cerebellar",
+        "ANS": "Autonomic / Arousal",
+        "CSF": "CSF / Glymphatic",
+    }
+    NETWORK_ORDER = ["DMN", "SN", "ECN", "LIM", "FPN", "DAN",
+                     "VAN", "AUD", "SMN", "CB", "ANS", "CSF"]
 
     # ── Fixed anatomical coordinates ──────────────────────────────────────────
     # Tuple: (lateral, anterior_posterior, superior_inferior) in MNI-inspired
@@ -964,6 +1116,11 @@ class CnsGraphBuilder:
         Produces a self-contained 3-D force-directed HTML atlas.
         Requires internet access to load 3d-force-graph from the unpkg CDN.
         """
+        # Resolve a node id (possibly _L/_R suffixed) to its functional network.
+        def _net_of(node_id):
+            base = re.sub(r"_(L|R)$", "", node_id)
+            return self.NODE_NETWORK.get(base)
+
         nodes_data = [
             {
                 "id": n,
@@ -972,6 +1129,9 @@ class CnsGraphBuilder:
                 "color": a.get("color", "#757575"),
                 "region": a.get("region", "Brainstem"),
                 "description": a.get("description", ""),
+                # Functional-network membership (one of the 8 BRAIN_STATES keys) or
+                # null; drives per-edge particle speed in the Brain State Engine.
+                "net": _net_of(n),
                 "x":  a.get("x",  0),
                 "y":  a.get("y",  0),
                 "z":  a.get("z",  0),
@@ -1001,6 +1161,22 @@ class CnsGraphBuilder:
 
         graph_json = json.dumps({"nodes": nodes_data, "links": links_data})
         nn, ne = len(nodes_data), len(links_data)
+
+        # Brain State Engine data, injected verbatim as the JS BRAIN_STATES const.
+        brain_states_json = json.dumps(self.BRAIN_STATES)
+
+        # Functional-network colour/label metadata for the overlay + dynamic legend.
+        network_colors_json = json.dumps(self.NETWORK_COLORS)
+        network_order_json = json.dumps(self.NETWORK_ORDER)
+        network_legend_rows = "".join(
+            f'<div class="netrow" data-net="{ab}">'
+            f'<span class="netdot" style="background:{self.NETWORK_COLORS[ab]}"></span>'
+            f'<span class="netlbl">{ab}</span>'
+            f'<span class="netname">{self.NETWORK_NAMES.get(ab, ab)}</span>'
+            f'<span class="netbar"><i style="background:{self.NETWORK_COLORS[ab]}"></i></span>'
+            f'</div>'
+            for ab in self.NETWORK_ORDER
+        )
 
         # Pre-build a compact search index with only the fields needed for filtering.
         # We do this in Python so the JS never has to worry about library mutations to gd.
@@ -1090,6 +1266,37 @@ class CnsGraphBuilder:
                 border-radius:6px;padding:7px 14px;font-size:12px;cursor:pointer;
                 font-family:Tahoma,sans-serif;transition:background .15s,border-color .15s}}
     #resetview:hover{{background:#20204a;border-color:#4a4a8a}}
+    #brainstate h3{{font-size:12px;color:#ccc;margin:4px 0 7px}}
+    #state-select{{width:100%;padding:7px 10px;border-radius:6px;border:1px solid #2a2a4a;
+                   background:#14142e;color:#e0e0e0;font-size:12px;
+                   font-family:Tahoma,sans-serif;outline:none;cursor:pointer}}
+    #state-select:focus{{border-color:#4a4a8a}}
+    #state-info{{margin-top:8px}}
+    .state-hz{{font-size:12px;color:#8a8ad0;font-weight:bold;margin-bottom:4px}}
+    .state-desc{{font-size:11px;color:#aaa;line-height:1.5}}
+    #colormode{{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:11px}}
+    .cmlbl{{font-size:11px;color:#888;margin-right:2px}}
+    .cmbtn{{background:#14142e;color:#cfcfe6;border:1px solid #2a2a4a;border-radius:6px;
+            padding:4px 9px;font-size:11px;cursor:pointer;font-family:Tahoma,sans-serif;
+            transition:background .15s,border-color .15s}}
+    .cmbtn:hover{{background:#20204a;border-color:#4a4a8a}}
+    .cmbtn.active{{background:#3a3a7a;border-color:#8a8ad0;color:#fff}}
+    #netlegend{{margin-top:12px}}
+    #netlegend h3{{font-size:12px;color:#ccc;margin:4px 0 7px}}
+    .nlhint{{font-size:9px;color:#666;font-weight:normal}}
+    .netrow{{display:flex;align-items:center;gap:7px;margin:3px 0;font-size:11px;
+             color:#bbb;transition:opacity .2s}}
+    .netdot{{width:11px;height:11px;border-radius:50%;flex-shrink:0}}
+    .netlbl{{width:34px;font-weight:bold;color:#ddd;flex-shrink:0}}
+    .netname{{flex:1;color:#999;font-size:10px;white-space:nowrap;overflow:hidden;
+              text-overflow:ellipsis}}
+    .netbar{{width:46px;height:5px;background:#1a1a30;border-radius:3px;
+             overflow:hidden;flex-shrink:0}}
+    .netbar > i{{display:block;height:100%;width:0;border-radius:3px;transition:width .2s}}
+    .netrow.hot .netlbl{{color:#fff}}
+    .netrow.hot .netdot{{animation:netpulse 1.1s ease-in-out infinite}}
+    @keyframes netpulse{{0%,100%{{transform:scale(1);opacity:1}}
+                         50%{{transform:scale(1.4);opacity:.75}}}}
   </style>
 </head>
 <body>
@@ -1106,6 +1313,21 @@ class CnsGraphBuilder:
       <div id="sysbtns">{system_buttons}</div>
       <button id="sysclear" onclick="clearHighlight()">Show all / reset</button>
     </div>
+    <hr class="sep">
+    <div id="brainstate">
+      <h3>Brain State Engine</h3>
+      <select id="state-select"></select>
+      <div id="state-info"></div>
+      <div id="colormode">
+        <span class="cmlbl">Colour nodes by:</span>
+        <button class="cmbtn active" data-mode="region" onclick="setColorMode('region')">Regions</button>
+        <button class="cmbtn" data-mode="network" onclick="setColorMode('network')">Networks</button>
+      </div>
+      <div id="netlegend">
+        <h3>Functional Networks <span class="nlhint">bar = activity</span></h3>
+        {network_legend_rows}
+      </div>
+    </div>
   </div>
   <div id="stats">Nodes: {nn} &nbsp;&bull;&nbsp; Edges: {ne}</div>
   <div id="legend">
@@ -1113,7 +1335,7 @@ class CnsGraphBuilder:
     <div class="li"><div class="dot" style="background:#E53935"></div>Cortex</div>
     <div class="li"><div class="dot" style="background:#8E24AA"></div>Limbic</div>
     <div class="li"><div class="dot" style="background:#1E88E5"></div>Diencephalon</div>
-    <div class="li"><div class="dot" style="background:#43A047"></div>Brainstem</div>
+    <div class="li"><div class="dot" style="background:#FB8C00"></div>Brainstem</div>
     <div class="li"><div class="dot" style="background:#FFB300"></div>Spinal Cord</div>
     <div class="li"><div class="dot" style="background:#00E676"></div>Ventricles</div>
     <div class="li"><div class="dot" style="background:#757575"></div>Peripheral</div>
@@ -1146,6 +1368,34 @@ class CnsGraphBuilder:
       // side panel by highlightSystem(). Exported from SYSTEM_DESCRIPTIONS.
       const systemDescriptions = {system_descriptions_json};
 
+      // Brain State Engine: network-activity presets exported from BRAIN_STATES.
+      const BRAIN_STATES = {brain_states_json};
+
+      // Functional-network colour-coding overlay metadata.
+      const NETWORK_COLORS = {network_colors_json};
+      const NETWORK_ORDER  = {network_order_json};
+
+      // Colour mode ('region' = anatomical region colours + sign-coloured edges,
+      // the default that preserves the Red=Inhibitory / Green=Excitatory key;
+      // 'network' = nodes/edges tinted by functional network, brightness = current
+      // activity). curAct holds the per-network activity, animated on state change
+      // and read by the colour accessors + the dynamic legend.
+      let colorMode = 'region';
+      const curAct = {{}};
+      NETWORK_ORDER.forEach(k => {{ curAct[k] = BRAIN_STATES['Normal_Awake'][k]; }});
+
+      // Blend a #RRGGBB toward the app background (#0d0d1a) by factor t (0=bg,1=full).
+      // Used so low-activity networks fade out and high-activity ones burn bright.
+      function blendHex(hex, t) {{
+        if (typeof hex !== 'string' || hex[0] !== '#' || hex.length < 7) return hex;
+        t = Math.max(0, Math.min(1, t));
+        const br = 13, bgc = 13, bb = 26;
+        const r = Math.round(br  + (parseInt(hex.slice(1, 3), 16) - br)  * t);
+        const g = Math.round(bgc + (parseInt(hex.slice(3, 5), 16) - bgc) * t);
+        const b = Math.round(bb  + (parseInt(hex.slice(5, 7), 16) - bb)  * t);
+        return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+      }}
+
       // ── Focus + Context state ─────────────────────────────────────────────────
       // Rather than poke undocumented internal THREE handles (which share cached
       // materials across same-coloured elements and caused opacity to bleed onto
@@ -1167,12 +1417,44 @@ class CnsGraphBuilder:
         const b = parseInt(hex.slice(5, 7), 16);
         return `rgba(${{r}},${{g}},${{b}},${{a}})`;
       }}
-      // Per-element colour: full colour when no focus is active or the element is in
-      // the focus set; a faint 0.1-alpha version otherwise (Focus + Context dimming).
-      const nodeColorAcc = n => (!highlightActive || highlightNodes.has(n.id))
-        ? n.color : withAlpha(n.color, 0.1);
-      const linkColorAcc = l => (!highlightActive || highlightLinks.has(l))
-        ? l.color : withAlpha(l.color, 0.1);
+      // Base (pre-dimming) colour of a node: its anatomical region colour in
+      // 'region' mode, or its functional-network colour tinted by current activity
+      // in 'network' mode.
+      function baseNodeColor(n) {{
+        if (colorMode === 'network') {{
+          const net = n.net;
+          const act = (net && curAct[net] !== undefined) ? curAct[net] : 0;
+          return blendHex(NETWORK_COLORS[net] || '#888888', 0.2 + 0.8 * act);
+        }}
+        return n.color;
+      }}
+      // Base colour of a link: its sign colour (Excitatory/Inhibitory/Modulatory) in
+      // 'region' mode, or — in 'network' mode — the colour of the more active of its
+      // two endpoint networks (matching the particle-speed priority rule), tinted by
+      // that activity.
+      function baseLinkColor(l) {{
+        if (colorMode === 'network') {{
+          const nets = l.nets || [];
+          if (!nets.length) return '#33334d';
+          let best = nets[0], bestA = curAct[nets[0]] || 0;
+          if (nets.length === 2) {{
+            const a2 = curAct[nets[1]] || 0;
+            if (a2 > bestA) {{ best = nets[1]; bestA = a2; }}
+          }}
+          return blendHex(NETWORK_COLORS[best] || '#888888', 0.15 + 0.85 * bestA);
+        }}
+        return l.color;
+      }}
+      // Per-element colour: full base colour when no focus is active or the element is
+      // in the focus set; a faint 0.1-alpha version otherwise (Focus + Context dimming).
+      const nodeColorAcc = n => {{
+        const base = baseNodeColor(n);
+        return (!highlightActive || highlightNodes.has(n.id)) ? base : withAlpha(base, 0.1);
+      }};
+      const linkColorAcc = l => {{
+        const base = baseLinkColor(l);
+        return (!highlightActive || highlightLinks.has(l)) ? base : withAlpha(base, 0.1);
+      }};
       // Suppress flow particles on links outside the focus set to reduce visual noise.
       const linkParticlesAcc = l => (l.sign !== 0 && (!highlightActive || highlightLinks.has(l))) ? 2 : 0;
 
@@ -1236,6 +1518,134 @@ class CnsGraphBuilder:
       Graph.d3Force('z',      null);
       const linkForce = Graph.d3Force('link');
       if (linkForce) linkForce.strength(0);
+
+      // ── Brain State Engine ────────────────────────────────────────────────────
+      // Every node carries a `net` (one of the 8 BRAIN_STATES networks, or null).
+      // We classify each edge by its endpoints' networks, then drive its directional
+      // particle speed from the selected state's activity for that network. Edges
+      // touching no network flow at a fixed 'Ambient' speed.
+      const SPEED_SCALE   = 0.008;  // maps conceptual speed → renderer particle speed
+      const AMBIENT_SPEED = 0.1;    // fixed conceptual speed for non-network edges
+
+      // id → network lookup, snapshotted before d3-force replaces the string
+      // source/target ids on links with live node object references.
+      const netById = {{}};
+      gd.nodes.forEach(n => {{ netById[n.id] = n.net || null; }});
+
+      // Classify each edge once: record its endpoints' networks and a readable
+      // network_type (the shared network, '(mixed)', or 'Ambient').
+      function classifyEdges() {{
+        Graph.graphData().links.forEach(l => {{
+          const a = netById[linkEndId(l.source)] || null;
+          const b = netById[linkEndId(l.target)] || null;
+          l.nets = [a, b].filter(Boolean);
+          l.network_type = (!a && !b) ? 'Ambient'
+            : (a && b && a !== b) ? '(mixed)'
+            : (a || b);
+        }});
+      }}
+
+      // Conceptual particle speed for an edge under state `st`:
+      //   endpoints share a network       → that network's activity
+      //   endpoints in different networks → the higher-activity network (priority)
+      //   only one endpoint has a network → that network's activity
+      //   neither endpoint has a network  → fixed AMBIENT_SPEED
+      // Network edges use the requested formula: 0.1 + activity * 2.0.
+      function edgeConceptualSpeed(l, st) {{
+        const nets = l.nets || [];
+        if (!nets.length) return AMBIENT_SPEED;
+        const act = (nets.length === 2)
+          ? (nets[0] === nets[1] ? st[nets[0]] : Math.max(st[nets[0]], st[nets[1]]))
+          : st[nets[0]];
+        return 0.1 + act * 2.0;
+      }}
+
+      const stateSelect = document.getElementById('state-select');
+      const stateInfo   = document.getElementById('state-info');
+      let stateAnim = null;
+
+      // Re-apply the colour accessors so three-forcegraph recomputes node/link (and
+      // hence particle) colours from the current colorMode + curAct.
+      function refreshColors() {{
+        Graph.nodeColor(Graph.nodeColor()).linkColor(Graph.linkColor());
+      }}
+
+      // Dynamic legend: fill each network's activity bar, fade inactive rows, and
+      // make highly-active (>=0.7) networks pulse — the live "which system is firing"
+      // indicator that gives the particle flow its meaning.
+      function updateNetworkLegend() {{
+        NETWORK_ORDER.forEach(net => {{
+          const row = document.querySelector(`.netrow[data-net="${{net}}"]`);
+          if (!row) return;
+          const act = curAct[net] !== undefined ? curAct[net] : 0;
+          const bar = row.querySelector('.netbar > i');
+          if (bar) bar.style.width = (act * 100).toFixed(0) + '%';
+          row.style.opacity = (0.35 + 0.65 * act).toFixed(3);
+          row.classList.toggle('hot', act >= 0.7);
+        }});
+      }}
+
+      // Switch anatomical-region vs functional-network colouring of the graph.
+      function setColorMode(mode) {{
+        colorMode = mode;
+        document.querySelectorAll('.cmbtn').forEach(b =>
+          b.classList.toggle('active', b.dataset.mode === mode));
+        refreshColors();
+      }}
+      window.setColorMode = setColorMode;
+
+      // Apply a brain state: retarget every edge's particle speed and each network's
+      // activity, then tween both (easeInOutQuad, 600 ms) so speed, node/edge colour
+      // (in network mode) and the legend all transition together, fluid and seamless.
+      function applyBrainState(stateName) {{
+        const st = BRAIN_STATES[stateName];
+        if (!st) return;
+        const links = Graph.graphData().links;
+        links.forEach(l => {{
+          l._speedFrom = (l._speed !== undefined) ? l._speed : edgeConceptualSpeed(l, st);
+          l._speedTo   = edgeConceptualSpeed(l, st);
+        }});
+        const prevAct = {{}};
+        NETWORK_ORDER.forEach(k => {{ prevAct[k] = (curAct[k] !== undefined) ? curAct[k] : st[k]; }});
+        if (stateInfo) {{
+          stateInfo.innerHTML =
+            `<div class="state-hz">${{st.Hz}}</div>` +
+            `<div class="state-desc">${{st.Description}}</div>`;
+        }}
+        if (stateSelect && stateSelect.value !== stateName) stateSelect.value = stateName;
+
+        if (stateAnim) cancelAnimationFrame(stateAnim);
+        const dur = 600, t0 = performance.now();
+        function step(now) {{
+          const p = Math.min(1, (now - t0) / dur);
+          const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+          links.forEach(l => {{
+            l._speed = l._speedFrom + (l._speedTo - l._speedFrom) * e;
+          }});
+          Graph.linkDirectionalParticleSpeed(l => (l._speed || AMBIENT_SPEED) * SPEED_SCALE);
+          NETWORK_ORDER.forEach(k => {{ curAct[k] = prevAct[k] + (st[k] - prevAct[k]) * e; }});
+          updateNetworkLegend();
+          if (colorMode === 'network') refreshColors();
+          if (p < 1) stateAnim = requestAnimationFrame(step);
+        }}
+        stateAnim = requestAnimationFrame(step);
+      }}
+      window.applyBrainState = applyBrainState;
+
+      // Populate the dropdown from BRAIN_STATES and start in a neutral waking state.
+      (function initBrainStates() {{
+        classifyEdges();
+        Object.keys(BRAIN_STATES).forEach(name => {{
+          const opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = name.replace(/_/g, ' ');
+          stateSelect.appendChild(opt);
+        }});
+        const DEFAULT_STATE = 'Normal_Awake';
+        stateSelect.value = DEFAULT_STATE;
+        stateSelect.addEventListener('change', e => applyBrainState(e.target.value));
+        applyBrainState(DEFAULT_STATE);
+      }})();
 
       // ── Focus + Context highlighting ──────────────────────────────────────────
       // The colour accessors above read highlightActive / highlightNodes / highlightLinks.
