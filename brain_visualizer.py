@@ -585,10 +585,7 @@ class CnsGraphBuilder:
         "Dorsal_Vagus_Nuc":  ( 5, -42,  -44),
         "Nucleus_Ambiguus":  ( 6, -38,  -45),
         "Salivatory_Nuclei": ( 8, -28,  -33),
-        # Peripheral effector glands (parotid/submandibular/sublingual): anterior
-        # in the face/neck, inferior to the brainstem — grouped with the cranial
-        # autonomic effectors (Thyroid, Tongue_Muscles, Facial_Muscles), not the cortex.
-        "Salivary_Glands":   (28,  30,  -40),
+        "Salivary_Glands":   (48, -20,  -42),
         "Sacral_Parasympathetic_Nucleus": ( 8, -25,  -95),
         "Pelvic_Splanchnic_Nerves":       (15, -15, -100),
         "CN_VII":            (20, -30,  -40),
@@ -986,7 +983,9 @@ class CnsGraphBuilder:
             }
             for n, a in self.G.nodes(data=True)
         ]
-        edge_colors = {1: "#E53935", -1: "#43A047", 0: "#666688"}
+        # Colour convention: Green = Excitatory (+1), Red = Inhibitory (-1),
+        # muted blue-grey = Modulatory (0).
+        edge_colors = {1: "#43A047", -1: "#E53935", 0: "#666688"}
         links_data = [
             {
                 "source": s,
@@ -1086,6 +1085,11 @@ class CnsGraphBuilder:
     #sysclear:hover{{color:#aaa}}
     .sys-desc{{font-size:12px;color:#aaa;line-height:1.6;margin:6px 0 8px}}
     .sys-nodes{{font-size:10px;color:#666;line-height:1.5;margin-top:8px;word-break:break-word}}
+    #resetview{{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);
+                z-index:150;background:#14142e;color:#cfcfe6;border:1px solid #2a2a4a;
+                border-radius:6px;padding:7px 14px;font-size:12px;cursor:pointer;
+                font-family:Tahoma,sans-serif;transition:background .15s,border-color .15s}}
+    #resetview:hover{{background:#20204a;border-color:#4a4a8a}}
   </style>
 </head>
 <body>
@@ -1114,11 +1118,12 @@ class CnsGraphBuilder:
     <div class="li"><div class="dot" style="background:#00E676"></div>Ventricles</div>
     <div class="li"><div class="dot" style="background:#757575"></div>Peripheral</div>
     <hr class="sep">
-    <div class="li"><div class="sq" style="background:#E53935"></div>Excitatory</div>
-    <div class="li"><div class="sq" style="background:#43A047"></div>Inhibitory</div>
+    <div class="li"><div class="sq" style="background:#43A047"></div>Excitatory</div>
+    <div class="li"><div class="sq" style="background:#E53935"></div>Inhibitory</div>
     <div class="li"><div class="sq" style="background:#666688"></div>Modulatory</div>
   </div>
-  <div id="hint">Left-drag: rotate &nbsp; Scroll: zoom &nbsp; Right-drag: pan &nbsp;&bull;&nbsp; Click node: focus &nbsp; Click empty: reset</div>
+  <button id="resetview" onclick="resetView()">&#8635; Reset View</button>
+  <div id="hint">Left-drag: rotate &nbsp; Scroll: zoom &nbsp; Right-drag: pan &nbsp;&bull;&nbsp; Click node: focus &nbsp; Click empty: reset &nbsp;&bull;&nbsp; Nodes locked</div>
   <div id="gc"></div>
 
   <script src="https://unpkg.com/d3@7/dist/d3.min.js"></script>
@@ -1174,10 +1179,17 @@ class CnsGraphBuilder:
       // window.Graph makes the instance reachable from any scope (search handlers,
       // browser console, etc.) — const/let are script-scoped only.
       window.Graph = ForceGraph3D({{ controlType: 'orbit' }})(document.getElementById('gc'))
+        .width(window.innerWidth)
+        .height(window.innerHeight)
         .backgroundColor('#0d0d1a')
         .graphData(gd)
         .nodeId('id').nodeLabel(n=>n.name).nodeColor(nodeColorAcc)
         .nodeVal(1.5).nodeOpacity(0.92)
+        // Lock nodes in their calculated anatomical positions: dragging is
+        // strictly forbidden so the structural integrity of the atlas is
+        // preserved. The whole graph stays rotatable / zoomable via the orbit
+        // controls; only per-node displacement is disabled here.
+        .enableNodeDrag(false)
         .linkSource('source').linkTarget('target').linkLabel(l=>l.label)
         .linkColor(linkColorAcc).linkOpacity(0.55).linkWidth(0.8)
         .linkDirectionalArrowLength(5).linkDirectionalArrowRelPos(1)
@@ -1198,7 +1210,7 @@ class CnsGraphBuilder:
         }})
         .onLinkHover(l=>{{
           if(!l)return;
-          const eff=l.sign===1?'<span style="color:#E53935">Excitatory</span>':l.sign===-1?'<span style="color:#43A047">Inhibitory</span>':'<span style="color:#888">Modulatory</span>';
+          const eff=l.sign===1?'<span style="color:#43A047">Excitatory</span>':l.sign===-1?'<span style="color:#E53935">Inhibitory</span>':'<span style="color:#888">Modulatory</span>';
           const s=typeof l.source==='object'?l.source.name:l.source;
           const t=typeof l.target==='object'?l.target.name:l.target;
           let h=`<b style="color:#fff">${{l.label||'Connection'}}</b><br>${{s}}&rarr;${{t}}<br>NT:${{l.nt}} &nbsp;${{eff}}`;
@@ -1313,6 +1325,37 @@ class CnsGraphBuilder:
         det.innerHTML = h;
       }}
 
+      // ── Camera framing ────────────────────────────────────────────────────────
+      // PERFECT_CAM is the "perfect" default view that frames the whole atlas
+      // (looking down the +z axis at the graph's centre). It is computed once from
+      // the node bounding box so it stays correct regardless of the coordinate
+      // scale. The Reset View button restores exactly this pose.
+      let PERFECT_CAM = null;   // {{ pos:{{x,y,z}}, center:{{x,y,z}}, dist }}
+
+      function computePerfectCamera() {{
+        const nodes = Graph.graphData().nodes;
+        if (!nodes.length) return null;
+        let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity,minZ=Infinity,maxZ=-Infinity;
+        nodes.forEach(n => {{
+          minX=Math.min(minX,n.x); maxX=Math.max(maxX,n.x);
+          minY=Math.min(minY,n.y); maxY=Math.max(maxY,n.y);
+          minZ=Math.min(minZ,n.z); maxZ=Math.max(maxZ,n.z);
+        }});
+        const center = {{ x:(minX+maxX)/2, y:(minY+maxY)/2, z:(minZ+maxZ)/2 }};
+        const radius = Math.max(maxX-minX, maxY-minY, maxZ-minZ);
+        const dist   = radius * 1.6;                       // frame the full atlas
+        return {{ pos: {{ x:center.x, y:center.y, z:center.z + dist }}, center, dist }};
+      }}
+
+      // Restore the camera to the original 'perfect' coordinate view (the pose
+      // before the initial 25% / 10% adjustments below).
+      function resetView() {{
+        if (!PERFECT_CAM) PERFECT_CAM = computePerfectCamera();
+        if (!PERFECT_CAM) return;
+        Graph.cameraPosition(PERFECT_CAM.pos, PERFECT_CAM.center, 1000);
+      }}
+      window.resetView = resetView;
+
       // הגדרת מגבלות המצלמה כדי למנוע התהפכות בציר ה-X
       setTimeout(() => {{
         const controls = Graph.controls();
@@ -1321,6 +1364,19 @@ class CnsGraphBuilder:
             controls.maxPolarAngle = Math.PI;
             controls.enableDamping = true;
             controls.dampingFactor = 0.1;
+        }}
+
+        // Initial camera: start from the perfect framing, then pull 25% further
+        // out (distance ×1.25) and lower the camera 10% on the Y-axis so the atlas
+        // is viewed slightly from above. Reset View returns to PERFECT_CAM.
+        PERFECT_CAM = computePerfectCamera();
+        if (PERFECT_CAM) {{
+          const c = PERFECT_CAM.center, d = PERFECT_CAM.dist;
+          Graph.cameraPosition(
+            {{ x: c.x, y: c.y - d * 0.10, z: c.z + d * 1.25 }},
+            c,
+            0
+          );
         }}
       }}, 200);
 
@@ -1410,6 +1466,12 @@ class CnsGraphBuilder:
       searchInput.addEventListener('blur', () => {{
         setTimeout(() => {{ searchDropdown.style.display = 'none'; }}, 150);
       }});
+      
+      window.addEventListener('resize', () => {{
+          if (window.Graph) {{
+            window.Graph.width(window.innerWidth).height(window.innerHeight);
+          }}
+      }});
   </script>
 </body>
 </html>"""
@@ -1417,7 +1479,7 @@ class CnsGraphBuilder:
         with open(filename, "w", encoding="utf-8") as f:
             f.write(html)
         print(f"[+] 3D Atlas '{filename}' written ({nn} nodes, {ne} edges).")
-
+        
     # ── Build methods — Part 2: Visual & Auditory pathways ───────────────────
 
     def build_visual_pathway_bilateral(self):
@@ -1966,38 +2028,45 @@ class CnsGraphBuilder:
         """
         S = "Autonomic & Endocrine"
 
+        # Positions are sourced from the anatomical_coords dictionary (MNI-scaled)
+        # rather than hardcoded here, so every node — including Salivary_Glands —
+        # is placed by assign_anatomical_positions with the correct MNI scaling.
+        ac = self.anatomical_coords
+
         # ── Bilateral nodes ───────────────────────────────────────────────────
-        self.add_node_smart("IML",               S, "Spinal_Cord",  (12, 180,   50))
-        self.add_node_smart("Symp_Chain",        S, "Peripheral",   (25, 180,   80))
-        self.add_node_smart("Prevertebral_G",    S, "Peripheral",   (10, 150,  100))
-        self.add_node_smart("Adrenal_Medulla",   S, "Peripheral",   (30, 100,  120))
-        self.add_node_smart("Adrenal_Cortex",    S, "Peripheral",   (32, 102,  120))
-        self.add_node_smart("Thyroid",           S, "Peripheral",   (15, 250,  100))
-        self.add_node_smart("NTS",               S, "Brainstem",    (15, 340,  -50))
-        self.add_node_smart("Dorsal_Vagus_Nuc",  S, "Brainstem",    (10, 330,  -60))
-        self.add_node_smart("Nucleus_Ambiguus",  S, "Brainstem",    (12, 320,  -55))
-        self.add_node_smart("Salivatory_Nuclei", S, "Brainstem",    (18, 380,  -40))
-        self.add_node_smart("Salivary_Glands",   S, "Peripheral",   (48, 300,  120))
-        self.add_node_smart("Insula",            S, "Cortex",       (65, 1250, 180))
+        self.add_node_smart("IML",               S, "Spinal_Cord",  ac["IML"])
+        self.add_node_smart("Symp_Chain",        S, "Peripheral",   ac["Symp_Chain"])
+        self.add_node_smart("Prevertebral_G",    S, "Peripheral",   ac["Prevertebral_G"])
+        self.add_node_smart("Adrenal_Medulla",   S, "Peripheral",   ac["Adrenal_Medulla"])
+        self.add_node_smart("Adrenal_Cortex",    S, "Peripheral",   ac["Adrenal_Cortex"])
+        self.add_node_smart("Thyroid",           S, "Peripheral",   ac["Thyroid"])
+        self.add_node_smart("NTS",               S, "Brainstem",    ac["NTS"])
+        self.add_node_smart("Dorsal_Vagus_Nuc",  S, "Brainstem",    ac["Dorsal_Vagus_Nuc"])
+        self.add_node_smart("Nucleus_Ambiguus",  S, "Brainstem",    ac["Nucleus_Ambiguus"])
+        self.add_node_smart("Salivatory_Nuclei", S, "Brainstem",    ac["Salivatory_Nuclei"])
+        self.add_node_smart("Salivary_Glands",   S, "Peripheral",   ac["Salivary_Glands"])
+        self.add_node_smart("Insula",            S, "Cortex",       ac["Insula"])
 
         # ── Sacral parasympathetic outflow (S2–S4) ────────────────────────────
-        self.add_node_smart("Sacral_Parasympathetic_Nucleus", S, "Spinal_Cord", (12, 120,  40))
-        self.add_node_smart("Pelvic_Splanchnic_Nerves",       S, "Peripheral",  (25, 110,  70))
+        self.add_node_smart("Sacral_Parasympathetic_Nucleus", S, "Spinal_Cord",
+                            ac["Sacral_Parasympathetic_Nucleus"])
+        self.add_node_smart("Pelvic_Splanchnic_Nerves",       S, "Peripheral",
+                            ac["Pelvic_Splanchnic_Nerves"])
 
         # ── Gustatory afferent nerves (special sensory taste) ─────────────────
-        self.add_node_smart("CN_VII", S, "Peripheral", (40, 360, -30))
-        self.add_node_smart("CN_IX",  S, "Peripheral", (44, 350, -35))
-        self.add_node_smart("CN_X",   S, "Peripheral", (42, 340, -40))
+        self.add_node_smart("CN_VII", S, "Peripheral", ac["CN_VII"])
+        self.add_node_smart("CN_IX",  S, "Peripheral", ac["CN_IX"])
+        self.add_node_smart("CN_X",   S, "Peripheral", ac["CN_X"])
 
         # ── Midline cardiac target ────────────────────────────────────────────
         self.add_node_smart("Heart", S, "Peripheral",
-                            (0, 100, 150), is_bilateral=False)
+                            ac["Heart"], is_bilateral=False)
 
         # ── Midline pituitary structures ──────────────────────────────────────
         self.add_node_smart("Post_Pituitary", S, "Diencephalon",
-                            (0, 680, 200), is_bilateral=False)
+                            ac["Post_Pituitary"], is_bilateral=False)
         self.add_node_smart("Ant_Pituitary",  S, "Diencephalon",
-                            (0, 670, 210), is_bilateral=False)
+                            ac["Ant_Pituitary"], is_bilateral=False)
 
         # ── Sympathetic (Fight/Flight) pathway ────────────────────────────────
         # Hypothalamospinal: LHA → IML (ipsilateral)
