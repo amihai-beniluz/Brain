@@ -1266,6 +1266,10 @@ class CnsGraphBuilder:
                 border-radius:6px;padding:7px 14px;font-size:12px;cursor:pointer;
                 font-family:Tahoma,sans-serif;transition:background .15s,border-color .15s}}
     #resetview:hover{{background:#20204a;border-color:#4a4a8a}}
+    #brainstate{{position:fixed;top:58px;right:12px;background:rgba(8,8,24,.88);
+                 padding:14px;border-radius:10px;max-width:320px;width:320px;
+                 max-height:calc(100vh - 70px - 190px);overflow-y:auto;z-index:100;
+                 border:1px solid #2a2a4a}}
     #brainstate h3{{font-size:12px;color:#ccc;margin:4px 0 7px}}
     #state-select{{width:100%;padding:7px 10px;border-radius:6px;border:1px solid #2a2a4a;
                    background:#14142e;color:#e0e0e0;font-size:12px;
@@ -1313,20 +1317,19 @@ class CnsGraphBuilder:
       <div id="sysbtns">{system_buttons}</div>
       <button id="sysclear" onclick="clearHighlight()">Show all / reset</button>
     </div>
-    <hr class="sep">
-    <div id="brainstate">
-      <h3>Brain State Engine</h3>
-      <select id="state-select"></select>
-      <div id="state-info"></div>
-      <div id="colormode">
-        <span class="cmlbl">Colour nodes by:</span>
-        <button class="cmbtn active" data-mode="region" onclick="setColorMode('region')">Regions</button>
-        <button class="cmbtn" data-mode="network" onclick="setColorMode('network')">Networks</button>
-      </div>
-      <div id="netlegend">
-        <h3>Functional Networks <span class="nlhint">bar = activity</span></h3>
-        {network_legend_rows}
-      </div>
+  </div>
+  <div id="brainstate">
+    <h3>Brain State Engine</h3>
+    <select id="state-select"></select>
+    <div id="state-info"></div>
+    <div id="colormode">
+      <span class="cmlbl">Colour nodes by:</span>
+      <button class="cmbtn active" data-mode="region" onclick="setColorMode('region')">Regions</button>
+      <button class="cmbtn" data-mode="network" onclick="setColorMode('network')">Networks</button>
+    </div>
+    <div id="netlegend">
+      <h3>Functional Networks <span class="nlhint">bar = activity</span></h3>
+      {network_legend_rows}
     </div>
   </div>
   <div id="stats">Nodes: {nn} &nbsp;&bull;&nbsp; Edges: {ne}</div>
