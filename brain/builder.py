@@ -717,6 +717,18 @@ class CnsGraphBuilder(HtmlExportMixin):
         self._bi("Cingulate", "PFC",
                  "Cingulo-Prefrontal Executive Drive",         sign=+1, nt="Glutamate")
 
+        # ── Corpus callosum: homotopic interhemispheric coupling ───────────────
+        # Cross edges (L↔R) between homotopic association areas model the callosal
+        # commissure. This is the real interhemispheric bridge the association cortex
+        # was missing, so its functional-system subgraph becomes honestly connected
+        # (rather than two mirror-image hemispheres) — see validate_system_connectivity.
+        self._cross("PFC",            "PFC",
+                    "Corpus Callosum — Prefrontal (Genu)",    sign=+1, nt="Glutamate")
+        self._cross("Parietal_Assoc", "Parietal_Assoc",
+                    "Corpus Callosum — Parietal (Trunk)",     sign=+1, nt="Glutamate")
+        self._cross("Temporal_Assoc", "Temporal_Assoc",
+                    "Corpus Callosum — Temporal (Splenium)",  sign=+1, nt="Glutamate")
+
     def build_basal_ganglia(self):
         """
         Basal ganglia direct, indirect, and hyperdirect pathways.
@@ -735,6 +747,15 @@ class CnsGraphBuilder(HtmlExportMixin):
         """
         S = "Basal Ganglia"
 
+        # Functional paradigm (for the neuro-inspired-AI reading of this atlas):
+        # the basal ganglia are an RL-BASED GATING / ACTION-SELECTION loop — a learned
+        # router over cortical action channels, trained by the dopaminergic reward-
+        # prediction-error signal (SNc/VTA), not a bilateral integration hub. There is
+        # deliberately NO interhemispheric commissure here: the left and right selection
+        # loops stay separate islands in validate_system_connectivity and close only
+        # indirectly through the cortical workspace (cortico-striato-thalamo-cortical
+        # loop). Contrast with build_cerebellar_system (a supervised predictive
+        # controller bridged by the midline Vermis).
         self.add_node_smart("Caudate",  S, "Diencephalon", (30,  850, 140))
         self.add_node_smart("Putamen",  S, "Diencephalon", (38,  840, 160))
         self.add_node_smart("GPi",      S, "Diencephalon", (28,  815, 135))
@@ -823,12 +844,23 @@ class CnsGraphBuilder(HtmlExportMixin):
         """
         S = "Feedback & Control"
 
+        # Functional paradigm (for the neuro-inspired-AI reading of this atlas):
+        # the cerebellum is a SUPERVISED PREDICTIVE CONTROLLER (forward model). It is
+        # wired as a parallel feed-forward adapter on the cortical loop — pontine
+        # nuclei = input projection/encoder, cerebellar cortex = wide nonlinear hidden
+        # layer, dentate→thalamus = output projection/decoder — trained by the inferior
+        # olive's climbing fibers acting as a per-Purkinje-cell supervised error signal.
+        # Contrast with build_basal_ganglia (an RL-based gating/selection loop).
         self.add_node_smart("Pontine_Nuclei",         S, "Brainstem", (20, 420,  -50))
         self.add_node_smart("Cerebellar_Ctx_Motor",   S, "Brainstem", (40, 400, -200))
         self.add_node_smart("Cerebellar_Ctx_Sensory", S, "Brainstem", (45, 380, -220))
         self.add_node_smart("Dentate",                S, "Brainstem", (25, 410, -180))
         self.add_node_smart("Interposed_Fastigial",   S, "Brainstem", (15, 410, -170))
         self.add_node_smart("Inf_Olive",              S, "Brainstem", (10, 310,  -40))
+        # Vermis (midline spinocerebellum): the commissural bridge that ties the two
+        # otherwise-crossed hemispheric cortico-cerebellar loops into one circuit.
+        self.add_node_smart("Vermis",                 S, "Brainstem", ( 0, 400, -210),
+                            is_bilateral=False)
 
         # M1 → Pontine Nuclei (Corticopontine) — ipsilateral
         self._bi("M1", "Pontine_Nuclei",
@@ -863,6 +895,19 @@ class CnsGraphBuilder(HtmlExportMixin):
         # M1 → Inferior Olive (Cortico-olivary) — ipsilateral descending motor-error signal
         self._bi("M1", "Inf_Olive",
                  "Cortico-Olivary Fibers", sign=+1, nt="Glutamate")
+
+        # Vermis commissural coupling: both hemispheric cortical zones project to the
+        # midline vermis and receive its return projection. Reciprocal so the vermis is
+        # not a ghost sink, and — being an in-system midline hub reached by both L and R
+        # cortex — it merges the two crossed hemi-loops into a single connected circuit.
+        self._to_m("Cerebellar_Ctx_Motor",   "Vermis",
+                   "Vermal Commissural Fibers — Motor",   sign=0, nt="Glutamate")
+        self._to_m("Cerebellar_Ctx_Sensory", "Vermis",
+                   "Vermal Commissural Fibers — Sensory", sign=0, nt="Glutamate")
+        self._from_m("Vermis", "Cerebellar_Ctx_Motor",
+                     "Vermal Coordinating Return — Motor",   sign=0, nt="Glutamate")
+        self._from_m("Vermis", "Cerebellar_Ctx_Sensory",
+                     "Vermal Coordinating Return — Sensory", sign=0, nt="Glutamate")
 
     def build_autonomic_endocrine_system(self):
         """

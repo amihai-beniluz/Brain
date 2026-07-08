@@ -29,6 +29,9 @@ MIDLINE = frozenset({
     "Visceral_Organs", "Target_Muscles", "Heart",
     # Brainstem commissural / decussation landmarks
     "Posterior_Commissure",
+    # Cerebellar midline (vermis / spinocerebellum) — commissural bridge between
+    # the two otherwise-crossed cortico-cerebellar hemispheric loops.
+    "Vermis",
     # Spinal CSF space
     "Spinal_Canal",
 })
@@ -177,6 +180,8 @@ NODE_METADATA = {
         "Deep cerebellar nuclei coordinating limb movement and postural tone via rubrospinal and vestibulospinal outputs through the SCP."),
     "Inf_Olive":                ("Inferior Olive", "",
         "Medullary climbing-fiber source conveying motor error signals to Purkinje cells; essential for cerebellar motor learning and timing calibration."),
+    "Vermis":                   ("Cerebellar Vermis", "",
+        "Midline cerebellar cortex (spinocerebellum) coordinating axial posture, balance, and gait; its commissural fibers bridge the two cerebellar hemispheres, tying together the otherwise-crossed left and right cortico-cerebellar loops."),
     # Autonomic & Endocrine
     "IML":                      ("Intermediolateral Cell Column", "IML",
         "Lateral horn (C8–L2) of the spinal cord containing preganglionic sympathetic neurons that drive the entire sympathetic nervous system."),
@@ -452,7 +457,16 @@ SYSTEM_DESCRIPTIONS = {
         "indirect (inhibitory) pathways modulated by nigrostriatal dopamine. Loss of "
         "dopaminergic input causes the hypokinetic rigidity of Parkinson's disease, "
         "while other circuit lesions produce hyperkinetic disorders such as chorea and "
-        "hemiballismus.",
+        "hemiballismus. "
+        "Architecturally, the basal ganglia form a recurrent gating / action-selection "
+        "loop (a reinforcement-learning system trained by the dopaminergic reward-"
+        "prediction-error signal of SNc/VTA), not a bilateral integration hub. This is "
+        "why each hemisphere's basal ganglia remain a separate island in the connectome: "
+        "there is no direct interhemispheric commissure between the two striata — by "
+        "design, the left and right selection loops communicate only indirectly, closing "
+        "through the cortical 'global workspace' via the cortico-striato-thalamo-cortical "
+        "loop. The island is an anatomically faithful architectural feature, not a "
+        "missing edge.",
     "Cerebellar":
         "The cerebellum coordinates movement timing, accuracy, and motor learning by "
         "comparing intended and actual motion through cortico-ponto-cerebellar and "
@@ -572,7 +586,7 @@ NODE_NETWORK = {
     # Cerebellar Network — coordination, timing, motor-error correction.
     "Pontine_Nuclei": "CB", "Cerebellar_Ctx_Motor": "CB",
     "Cerebellar_Ctx_Sensory": "CB", "Dentate": "CB",
-    "Interposed_Fastigial": "CB", "Inf_Olive": "CB",
+    "Interposed_Fastigial": "CB", "Inf_Olive": "CB", "Vermis": "CB",
     # Autonomic / Arousal Network — sympathetic, parasympathetic, endocrine,
     # visceral effectors and the ascending brainstem neuromodulatory tone.
     "IML": "ANS", "Symp_Chain": "ANS", "Prevertebral_G": "ANS",
@@ -802,6 +816,7 @@ anatomical_coords = {
     "Dentate":                (20, -52, -30),
     "Interposed_Fastigial":   (10, -48, -35),
     "Inf_Olive":              ( 8, -38, -48),
+    "Vermis":                 ( 0, -55, -30),
     # === Autonomic & Endocrine ===
     "IML":               ( 8, -25,  -75),
     "Symp_Chain":        (15, -20,  -85),
