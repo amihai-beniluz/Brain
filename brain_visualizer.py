@@ -644,6 +644,85 @@ class CnsGraphBuilder:
     NETWORK_ORDER = ["DMN", "SN", "ECN", "LIM", "FPN", "DAN",
                      "VAN", "AUD", "SMN", "CB", "ANS", "CSF"]
 
+    # ── Functional-network descriptions (educational overlay) ─────────────────
+    # Concise clinical summary shown in the side panel when a functional network
+    # is selected in the Brain State Engine legend. Keys must match NETWORK_ORDER
+    # exactly; injected into the HTML export as the JS constant ``networkDescriptions``.
+    NETWORK_DESCRIPTIONS = {
+        "DMN":
+            "The default-mode network — medial temporal, posterior cingulate, and "
+            "medial prefrontal hubs — dominates during rest, mind-wandering, "
+            "autobiographical memory, and self-referential thought. It deactivates "
+            "when attention turns outward, and its dysregulation is implicated in "
+            "depression, rumination, and Alzheimer's disease.",
+        "SN":
+            "The salience network — anchored by the insula and dorsal anterior "
+            "cingulate with amygdala and ventral striatal input — detects the most "
+            "behaviorally relevant internal and external events and switches control "
+            "between the default-mode and executive networks. Overactivity biases the "
+            "brain toward threat and underlies anxiety.",
+        "ECN":
+            "The executive control network — dorsolateral prefrontal cortex with "
+            "mediodorsal thalamic and orbitofrontal partners — supports working memory, "
+            "goal maintenance, planning, and top-down cognitive control. It ramps up "
+            "during demanding tasks; prefrontal damage impairs judgment, flexibility, "
+            "and the ability to hold and manipulate goals.",
+        "LIM":
+            "The limbic network — hypothalamic nuclei, basal forebrain, olfactory "
+            "structures, and the reward/mood neuromodulators (VTA dopamine, raphe "
+            "serotonin) with the SCN circadian pacemaker — drives motivation, emotion, "
+            "appetite, and sleep–wake timing. Its imbalance shapes mood disorders, "
+            "addiction, and disturbed circadian rhythms.",
+        "FPN":
+            "The frontoparietal network links lateral prefrontal and posterior parietal "
+            "cortex (with caudate input) to provide flexible, moment-to-moment cognitive "
+            "control — rapidly reconfiguring to implement task rules and adjust the other "
+            "networks. It is central to fluid intelligence and adaptive, goal-directed "
+            "behavior.",
+        "DAN":
+            "The dorsal attention network mediates voluntary, top-down orienting of "
+            "spatial attention and gaze. Here it spans the retino-collicular visual "
+            "pathway, oculomotor and pupillary-reflex nuclei, and the thalamic gate, "
+            "directing the eyes and spotlight of attention to chosen locations. It is "
+            "the goal-driven counterpart to the ventral system.",
+        "VAN":
+            "The ventral attention network triggers stimulus-driven reorienting toward "
+            "unexpected but salient events — the brain's bottom-up 'circuit breaker.' "
+            "Here it also carries the body's somatosensory, trigeminal, and vestibular "
+            "afferents, the surprising touch, pain, or head-motion signal that "
+            "reflexively captures attention.",
+        "AUD":
+            "The auditory / language network conveys cochlear signals through the "
+            "brainstem and medial geniculate nucleus to auditory cortex, with binaural "
+            "crossing enabling sound localization, and links Wernicke's and Broca's "
+            "areas for comprehension and speech. Central lesions rarely cause deafness "
+            "because of bilateral representation.",
+        "SMN":
+            "The somatomotor network executes voluntary movement — corticospinal output "
+            "from M1, basal-ganglia gating of the direct/indirect pathways, and cranial "
+            "motor nuclei driving the face and tongue. Upper motor neuron lesions cause "
+            "spastic weakness and hyperreflexia; basal-ganglia dysfunction produces "
+            "Parkinsonian rigidity or hyperkinetic movement disorders.",
+        "CB":
+            "The cerebellar network coordinates movement timing, accuracy, and motor "
+            "learning by comparing intended with actual motion through cortico-ponto-"
+            "cerebellar and olivocerebellar loops, returning corrective signals via the "
+            "dentate–thalamic pathway. Lesions cause ipsilateral ataxia, dysmetria, "
+            "intention tremor, and dysarthria.",
+        "ANS":
+            "The autonomic / arousal network regulates visceral organs, endocrine "
+            "glands, and homeostasis through balanced sympathetic and parasympathetic "
+            "outflow, the HPA stress axis, and the ascending brainstem neuromodulatory "
+            "nuclei (locus coeruleus, raphe, PAG) that set global arousal. Dysfunction "
+            "causes autonomic instability and disordered stress responses.",
+        "CSF":
+            "The CSF / glymphatic network produces cerebrospinal fluid at the choroid "
+            "plexus and circulates it through the ventricles and subarachnoid space to "
+            "the venous sinuses, providing buoyancy, cushioning, and metabolic waste "
+            "clearance. This clearance peaks in deep sleep; obstruction of flow produces "
+            "hydrocephalus with raised intracranial pressure.",
+    }
+
     # ── Fixed anatomical coordinates ──────────────────────────────────────────
     # Tuple: (lateral, anterior_posterior, superior_inferior) in MNI-inspired
     # visualization units (scale 2.5 is applied in assign_anatomical_positions).
@@ -1168,8 +1247,10 @@ class CnsGraphBuilder:
         # Functional-network colour/label metadata for the overlay + dynamic legend.
         network_colors_json = json.dumps(self.NETWORK_COLORS)
         network_order_json = json.dumps(self.NETWORK_ORDER)
+        network_names_json = json.dumps(self.NETWORK_NAMES)
         network_legend_rows = "".join(
-            f'<div class="netrow" data-net="{ab}">'
+            f'<div class="netrow" data-net="{ab}" '
+            f'onclick="highlightNetwork(this.dataset.net)">'
             f'<span class="netdot" style="background:{self.NETWORK_COLORS[ab]}"></span>'
             f'<span class="netlbl">{ab}</span>'
             f'<span class="netname">{self.NETWORK_NAMES.get(ab, ab)}</span>'
@@ -1177,6 +1258,18 @@ class CnsGraphBuilder:
             f'</div>'
             for ab in self.NETWORK_ORDER
         )
+        # Functional-network overlay: map each network abbreviation → its member
+        # node ids (derived from each node's resolved `net`), plus the per-network
+        # description. Drives the clickable legend rows (highlightNetwork in JS).
+        network_nodes = {ab: [] for ab in self.NETWORK_ORDER}
+        for nd in nodes_data:
+            if nd["net"] in network_nodes:
+                network_nodes[nd["net"]].append(nd["id"])
+        network_nodes = {ab: ids for ab, ids in network_nodes.items() if ids}
+        network_nodes_json = json.dumps(network_nodes)
+        network_descriptions_json = json.dumps({
+            ab: self.NETWORK_DESCRIPTIONS.get(ab, "") for ab in network_nodes
+        })
 
         # Pre-build a compact search index with only the fields needed for filtering.
         # We do this in Python so the JS never has to worry about library mutations to gd.
@@ -1221,11 +1314,11 @@ class CnsGraphBuilder:
     #panel h2{{font-size:14px;color:#fff;margin-bottom:8px}}
     #detail{{font-size:12px;color:#aaa;line-height:1.6}}
     .nd{{color:#bbb;font-size:11px;line-height:1.5;display:block;margin-top:5px}}
-    #stats{{position:fixed;top:12px;right:12px;background:rgba(8,8,24,.88);
+    #stats{{position:fixed;bottom:12px;left:12px;background:rgba(8,8,24,.88);
              padding:10px 14px;border-radius:10px;z-index:100;
              border:1px solid #2a2a4a;font-size:11px;color:#666}}
     #legend{{position:fixed;bottom:12px;right:12px;background:rgba(8,8,24,.88);
-              padding:12px 14px;border-radius:10px;z-index:100;border:1px solid #2a2a4a}}
+              padding:8px 14px;border-radius:10px;z-index:100;border:1px solid #2a2a4a}}
     #legend h3{{font-size:12px;color:#ccc;margin-bottom:7px}}
     .li{{display:flex;align-items:center;margin:3px 0;font-size:11px;color:#bbb}}
     .dot{{width:10px;height:10px;border-radius:50%;margin-right:8px;flex-shrink:0}}
@@ -1261,14 +1354,14 @@ class CnsGraphBuilder:
     #sysclear:hover{{color:#aaa}}
     .sys-desc{{font-size:12px;color:#aaa;line-height:1.6;margin:6px 0 8px}}
     .sys-nodes{{font-size:10px;color:#666;line-height:1.5;margin-top:8px;word-break:break-word}}
-    #resetview{{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);
+    #resetview{{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);
                 z-index:150;background:#14142e;color:#cfcfe6;border:1px solid #2a2a4a;
                 border-radius:6px;padding:7px 14px;font-size:12px;cursor:pointer;
                 font-family:Tahoma,sans-serif;transition:background .15s,border-color .15s}}
     #resetview:hover{{background:#20204a;border-color:#4a4a8a}}
-    #brainstate{{position:fixed;top:58px;right:12px;background:rgba(8,8,24,.88);
-                 padding:14px;border-radius:10px;max-width:320px;width:320px;
-                 max-height:calc(100vh - 70px - 190px);overflow-y:auto;z-index:100;
+    #brainstate{{position:fixed;top:12px;right:12px;background:rgba(8,8,24,.88);
+                 padding:9px 14px;border-radius:10px;max-width:320px;width:320px;
+                 max-height:calc(100vh - 24px);overflow-y:auto;z-index:100;
                  border:1px solid #2a2a4a}}
     #brainstate h3{{font-size:12px;color:#ccc;margin:4px 0 7px}}
     #state-select{{width:100%;padding:7px 10px;border-radius:6px;border:1px solid #2a2a4a;
@@ -1289,7 +1382,11 @@ class CnsGraphBuilder:
     #netlegend h3{{font-size:12px;color:#ccc;margin:4px 0 7px}}
     .nlhint{{font-size:9px;color:#666;font-weight:normal}}
     .netrow{{display:flex;align-items:center;gap:7px;margin:3px 0;font-size:11px;
-             color:#bbb;transition:opacity .2s}}
+             color:#bbb;transition:opacity .2s,background .15s;cursor:pointer;
+             padding:2px 5px;border-radius:5px;border:1px solid transparent}}
+    .netrow:hover{{background:#20204a}}
+    .netrow.active{{background:#3a3a7a;border-color:#8a8ad0}}
+    .netrow.active .netlbl,.netrow.active .netname{{color:#fff}}
     .netdot{{width:11px;height:11px;border-radius:50%;flex-shrink:0}}
     .netlbl{{width:34px;font-weight:bold;color:#ddd;flex-shrink:0}}
     .netname{{flex:1;color:#999;font-size:10px;white-space:nowrap;overflow:hidden;
@@ -1377,6 +1474,12 @@ class CnsGraphBuilder:
       // Functional-network colour-coding overlay metadata.
       const NETWORK_COLORS = {network_colors_json};
       const NETWORK_ORDER  = {network_order_json};
+      const NETWORK_NAMES  = {network_names_json};
+
+      // Functional-network overlay data: network abbreviation → member node ids,
+      // and network abbreviation → clinical description. Drive highlightNetwork().
+      const networkNodes = {network_nodes_json};
+      const networkDescriptions = {network_descriptions_json};
 
       // Colour mode ('region' = anatomical region colours + sign-coloured edges,
       // the default that preserves the Red=Inhibitory / Green=Excitatory key;
@@ -1669,9 +1772,16 @@ class CnsGraphBuilder:
       // links directly connecting them stay fully visible; all else dims to 0.1.
       // Re-callable — the sets are rebuilt from scratch, so a new selection cleanly
       // replaces any previous focus.
+      // Remove the 'active' marker from both overlay pickers (the functional-system
+      // button strip and the functional-network legend rows) so at most one
+      // selection is ever shown as active.
+      function clearOverlaySelection() {{
+        document.querySelectorAll('.sysbtn.active, .netrow.active')
+                .forEach(el => el.classList.remove('active'));
+      }}
+
       function highlightNode(nodeId) {{
-        document.querySelectorAll('.sysbtn.active')
-                .forEach(b => b.classList.remove('active'));
+        clearOverlaySelection();
         highlightNodes.clear();
         highlightLinks.clear();
         highlightNodes.add(nodeId);
@@ -1705,7 +1815,8 @@ class CnsGraphBuilder:
         }});
         highlightActive = true;
         refreshHighlight();
-        // Reflect the active system in the button strip.
+        // Reflect the active system in the button strip (and clear any network row).
+        clearOverlaySelection();
         document.querySelectorAll('.sysbtn').forEach(b =>
           b.classList.toggle('active', b.dataset.sys === systemName));
         // Educational overlay: system name as an <h2>, its clinical description
@@ -1719,10 +1830,43 @@ class CnsGraphBuilder:
           `<div class="sys-nodes">${{ids.join(', ')}}</div>`;
       }}
 
+      // Highlight a whole functional network by abbreviation. Mirrors highlightSystem:
+      // every member node stays lit, only edges internal to the network are kept, and
+      // the side panel reveals the network's full name and clinical description. The
+      // clicked legend row is marked active. Re-callable, replacing any prior focus.
+      function highlightNetwork(netAbbr) {{
+        const ids = networkNodes[netAbbr];
+        if (!ids || !ids.length) return;
+        const idSet = new Set(ids);
+        highlightNodes.clear();
+        highlightLinks.clear();
+        ids.forEach(id => highlightNodes.add(id));
+        Graph.graphData().links.forEach(l => {{
+          const s = linkEndId(l.source), t = linkEndId(l.target);
+          if (idSet.has(s) && idSet.has(t)) highlightLinks.add(l);
+        }});
+        highlightActive = true;
+        refreshHighlight();
+        // Reflect the active network in the legend (and clear any system button).
+        clearOverlaySelection();
+        document.querySelectorAll('.netrow').forEach(r =>
+          r.classList.toggle('active', r.dataset.net === netAbbr));
+        // Educational overlay: full network name as an <h2>, its clinical description,
+        // then the isolation hint and the member-node list.
+        const fullName = NETWORK_NAMES[netAbbr] || netAbbr;
+        const desc = networkDescriptions[netAbbr] || '';
+        det.innerHTML =
+          `<h2>${{fullName}} <span style="color:#8a8ad0;font-size:13px">(${{netAbbr}})</span></h2>` +
+          (desc ? `<div class="sys-desc">${{desc}}</div>` : '') +
+          `<span class="nd">${{ids.length}} nodes isolated — faded elements lie ` +
+          `outside this functional network. Click empty space or "Show all" to reset.</span>` +
+          `<div class="sys-nodes">${{ids.join(', ')}}</div>`;
+      }}
+      window.highlightNetwork = highlightNetwork;
+
       // Clear focus: empty the sets and repaint everything back to full visibility.
       function clearHighlight() {{
-        document.querySelectorAll('.sysbtn.active')
-                .forEach(b => b.classList.remove('active'));
+        clearOverlaySelection();
         if (!highlightActive) return;
         highlightActive = false;
         highlightNodes.clear();

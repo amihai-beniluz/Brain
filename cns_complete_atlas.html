@@ -15,11 +15,11 @@
     #panel h2{font-size:14px;color:#fff;margin-bottom:8px}
     #detail{font-size:12px;color:#aaa;line-height:1.6}
     .nd{color:#bbb;font-size:11px;line-height:1.5;display:block;margin-top:5px}
-    #stats{position:fixed;top:12px;right:12px;background:rgba(8,8,24,.88);
+    #stats{position:fixed;bottom:12px;left:12px;background:rgba(8,8,24,.88);
              padding:10px 14px;border-radius:10px;z-index:100;
              border:1px solid #2a2a4a;font-size:11px;color:#666}
     #legend{position:fixed;bottom:12px;right:12px;background:rgba(8,8,24,.88);
-              padding:12px 14px;border-radius:10px;z-index:100;border:1px solid #2a2a4a}
+              padding:8px 14px;border-radius:10px;z-index:100;border:1px solid #2a2a4a}
     #legend h3{font-size:12px;color:#ccc;margin-bottom:7px}
     .li{display:flex;align-items:center;margin:3px 0;font-size:11px;color:#bbb}
     .dot{width:10px;height:10px;border-radius:50%;margin-right:8px;flex-shrink:0}
@@ -55,14 +55,14 @@
     #sysclear:hover{color:#aaa}
     .sys-desc{font-size:12px;color:#aaa;line-height:1.6;margin:6px 0 8px}
     .sys-nodes{font-size:10px;color:#666;line-height:1.5;margin-top:8px;word-break:break-word}
-    #resetview{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);
+    #resetview{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);
                 z-index:150;background:#14142e;color:#cfcfe6;border:1px solid #2a2a4a;
                 border-radius:6px;padding:7px 14px;font-size:12px;cursor:pointer;
                 font-family:Tahoma,sans-serif;transition:background .15s,border-color .15s}
     #resetview:hover{background:#20204a;border-color:#4a4a8a}
-    #brainstate{position:fixed;top:58px;right:12px;background:rgba(8,8,24,.88);
-                 padding:14px;border-radius:10px;max-width:320px;width:320px;
-                 max-height:calc(100vh - 70px - 190px);overflow-y:auto;z-index:100;
+    #brainstate{position:fixed;top:12px;right:12px;background:rgba(8,8,24,.88);
+                 padding:9px 14px;border-radius:10px;max-width:320px;width:320px;
+                 max-height:calc(100vh - 24px);overflow-y:auto;z-index:100;
                  border:1px solid #2a2a4a}
     #brainstate h3{font-size:12px;color:#ccc;margin:4px 0 7px}
     #state-select{width:100%;padding:7px 10px;border-radius:6px;border:1px solid #2a2a4a;
@@ -83,7 +83,11 @@
     #netlegend h3{font-size:12px;color:#ccc;margin:4px 0 7px}
     .nlhint{font-size:9px;color:#666;font-weight:normal}
     .netrow{display:flex;align-items:center;gap:7px;margin:3px 0;font-size:11px;
-             color:#bbb;transition:opacity .2s}
+             color:#bbb;transition:opacity .2s,background .15s;cursor:pointer;
+             padding:2px 5px;border-radius:5px;border:1px solid transparent}
+    .netrow:hover{background:#20204a}
+    .netrow.active{background:#3a3a7a;border-color:#8a8ad0}
+    .netrow.active .netlbl,.netrow.active .netname{color:#fff}
     .netdot{width:11px;height:11px;border-radius:50%;flex-shrink:0}
     .netlbl{width:34px;font-weight:bold;color:#ddd;flex-shrink:0}
     .netname{flex:1;color:#999;font-size:10px;white-space:nowrap;overflow:hidden;
@@ -123,7 +127,7 @@
     </div>
     <div id="netlegend">
       <h3>Functional Networks <span class="nlhint">bar = activity</span></h3>
-      <div class="netrow" data-net="DMN"><span class="netdot" style="background:#7E57C2"></span><span class="netlbl">DMN</span><span class="netname">Default Mode</span><span class="netbar"><i style="background:#7E57C2"></i></span></div><div class="netrow" data-net="SN"><span class="netdot" style="background:#FDD835"></span><span class="netlbl">SN</span><span class="netname">Salience</span><span class="netbar"><i style="background:#FDD835"></i></span></div><div class="netrow" data-net="ECN"><span class="netdot" style="background:#3949AB"></span><span class="netlbl">ECN</span><span class="netname">Executive Control</span><span class="netbar"><i style="background:#3949AB"></i></span></div><div class="netrow" data-net="LIM"><span class="netdot" style="background:#EC407A"></span><span class="netlbl">LIM</span><span class="netname">Limbic</span><span class="netbar"><i style="background:#EC407A"></i></span></div><div class="netrow" data-net="FPN"><span class="netdot" style="background:#009688"></span><span class="netlbl">FPN</span><span class="netname">Frontoparietal</span><span class="netbar"><i style="background:#009688"></i></span></div><div class="netrow" data-net="DAN"><span class="netdot" style="background:#43A047"></span><span class="netlbl">DAN</span><span class="netname">Dorsal Attention</span><span class="netbar"><i style="background:#43A047"></i></span></div><div class="netrow" data-net="VAN"><span class="netdot" style="background:#C0CA33"></span><span class="netlbl">VAN</span><span class="netname">Ventral Attn / Somato</span><span class="netbar"><i style="background:#C0CA33"></i></span></div><div class="netrow" data-net="AUD"><span class="netdot" style="background:#9C27B0"></span><span class="netlbl">AUD</span><span class="netname">Auditory / Language</span><span class="netbar"><i style="background:#9C27B0"></i></span></div><div class="netrow" data-net="SMN"><span class="netdot" style="background:#FB8C00"></span><span class="netlbl">SMN</span><span class="netname">Somatomotor</span><span class="netbar"><i style="background:#FB8C00"></i></span></div><div class="netrow" data-net="CB"><span class="netdot" style="background:#00ACC1"></span><span class="netlbl">CB</span><span class="netname">Cerebellar</span><span class="netbar"><i style="background:#00ACC1"></i></span></div><div class="netrow" data-net="ANS"><span class="netdot" style="background:#E53935"></span><span class="netlbl">ANS</span><span class="netname">Autonomic / Arousal</span><span class="netbar"><i style="background:#E53935"></i></span></div><div class="netrow" data-net="CSF"><span class="netdot" style="background:#1E88E5"></span><span class="netlbl">CSF</span><span class="netname">CSF / Glymphatic</span><span class="netbar"><i style="background:#1E88E5"></i></span></div>
+      <div class="netrow" data-net="DMN" onclick="highlightNetwork(this.dataset.net)"><span class="netdot" style="background:#7E57C2"></span><span class="netlbl">DMN</span><span class="netname">Default Mode</span><span class="netbar"><i style="background:#7E57C2"></i></span></div><div class="netrow" data-net="SN" onclick="highlightNetwork(this.dataset.net)"><span class="netdot" style="background:#FDD835"></span><span class="netlbl">SN</span><span class="netname">Salience</span><span class="netbar"><i style="background:#FDD835"></i></span></div><div class="netrow" data-net="ECN" onclick="highlightNetwork(this.dataset.net)"><span class="netdot" style="background:#3949AB"></span><span class="netlbl">ECN</span><span class="netname">Executive Control</span><span class="netbar"><i style="background:#3949AB"></i></span></div><div class="netrow" data-net="LIM" onclick="highlightNetwork(this.dataset.net)"><span class="netdot" style="background:#EC407A"></span><span class="netlbl">LIM</span><span class="netname">Limbic</span><span class="netbar"><i style="background:#EC407A"></i></span></div><div class="netrow" data-net="FPN" onclick="highlightNetwork(this.dataset.net)"><span class="netdot" style="background:#009688"></span><span class="netlbl">FPN</span><span class="netname">Frontoparietal</span><span class="netbar"><i style="background:#009688"></i></span></div><div class="netrow" data-net="DAN" onclick="highlightNetwork(this.dataset.net)"><span class="netdot" style="background:#43A047"></span><span class="netlbl">DAN</span><span class="netname">Dorsal Attention</span><span class="netbar"><i style="background:#43A047"></i></span></div><div class="netrow" data-net="VAN" onclick="highlightNetwork(this.dataset.net)"><span class="netdot" style="background:#C0CA33"></span><span class="netlbl">VAN</span><span class="netname">Ventral Attn / Somato</span><span class="netbar"><i style="background:#C0CA33"></i></span></div><div class="netrow" data-net="AUD" onclick="highlightNetwork(this.dataset.net)"><span class="netdot" style="background:#9C27B0"></span><span class="netlbl">AUD</span><span class="netname">Auditory / Language</span><span class="netbar"><i style="background:#9C27B0"></i></span></div><div class="netrow" data-net="SMN" onclick="highlightNetwork(this.dataset.net)"><span class="netdot" style="background:#FB8C00"></span><span class="netlbl">SMN</span><span class="netname">Somatomotor</span><span class="netbar"><i style="background:#FB8C00"></i></span></div><div class="netrow" data-net="CB" onclick="highlightNetwork(this.dataset.net)"><span class="netdot" style="background:#00ACC1"></span><span class="netlbl">CB</span><span class="netname">Cerebellar</span><span class="netbar"><i style="background:#00ACC1"></i></span></div><div class="netrow" data-net="ANS" onclick="highlightNetwork(this.dataset.net)"><span class="netdot" style="background:#E53935"></span><span class="netlbl">ANS</span><span class="netname">Autonomic / Arousal</span><span class="netbar"><i style="background:#E53935"></i></span></div><div class="netrow" data-net="CSF" onclick="highlightNetwork(this.dataset.net)"><span class="netdot" style="background:#1E88E5"></span><span class="netlbl">CSF</span><span class="netname">CSF / Glymphatic</span><span class="netbar"><i style="background:#1E88E5"></i></span></div>
     </div>
   </div>
   <div id="stats">Nodes: 247 &nbsp;&bull;&nbsp; Edges: 453</div>
@@ -171,6 +175,12 @@
       // Functional-network colour-coding overlay metadata.
       const NETWORK_COLORS = {"DMN": "#7E57C2", "SN": "#FDD835", "ECN": "#3949AB", "LIM": "#EC407A", "FPN": "#009688", "DAN": "#43A047", "VAN": "#C0CA33", "AUD": "#9C27B0", "SMN": "#FB8C00", "CB": "#00ACC1", "ANS": "#E53935", "CSF": "#1E88E5"};
       const NETWORK_ORDER  = ["DMN", "SN", "ECN", "LIM", "FPN", "DAN", "VAN", "AUD", "SMN", "CB", "ANS", "CSF"];
+      const NETWORK_NAMES  = {"DMN": "Default Mode", "SN": "Salience", "ECN": "Executive Control", "LIM": "Limbic", "FPN": "Frontoparietal", "DAN": "Dorsal Attention", "VAN": "Ventral Attn / Somato", "AUD": "Auditory / Language", "SMN": "Somatomotor", "CB": "Cerebellar", "ANS": "Autonomic / Arousal", "CSF": "CSF / Glymphatic"};
+
+      // Functional-network overlay data: network abbreviation → member node ids,
+      // and network abbreviation → clinical description. Drive highlightNetwork().
+      const networkNodes = {"DMN": ["Hippocampus_L", "Hippocampus_R", "Entorhinal_Ctx_L", "Entorhinal_Ctx_R", "Cingulate_L", "Cingulate_R", "Mammillary_Bodies", "Thal_Ant_L", "Thal_Ant_R", "Temporal_Assoc_L", "Temporal_Assoc_R", "Piriform_Ctx_L", "Piriform_Ctx_R"], "SN": ["Amygdala_L", "Amygdala_R", "Nuc_Accumbens_L", "Nuc_Accumbens_R", "Insula_L", "Insula_R"], "ECN": ["PFC_L", "PFC_R", "OFC_L", "OFC_R", "Thal_MD_L", "Thal_MD_R"], "LIM": ["SCN_L", "SCN_R", "PVN_L", "PVN_R", "LHA_L", "LHA_R", "VMN_L", "VMN_R", "Nuc_Basalis_L", "Nuc_Basalis_R", "Raphe", "VTA", "Olfactory_Receptors_L", "Olfactory_Receptors_R", "Olfactory_Bulb_L", "Olfactory_Bulb_R", "Olfactory_Tract_L", "Olfactory_Tract_R", "Olfactory_Trigone_L", "Olfactory_Trigone_R", "Olfactory_Tubercle_L", "Olfactory_Tubercle_R"], "FPN": ["Parietal_Assoc_L", "Parietal_Assoc_R", "Caudate_L", "Caudate_R"], "DAN": ["Retina_L", "Retina_R", "LGB_L", "LGB_R", "V1_L", "V1_R", "SC_L", "SC_R", "Pretectal_L", "Pretectal_R", "EW_L", "EW_R", "Ciliary_G_L", "Ciliary_G_R", "Optic_Chiasma", "Posterior_Commissure", "Eye_Muscles_L", "Eye_Muscles_R", "CN_III_VI_Nuclei", "CN_III_VI_Nuclei_L", "CN_III_VI_Nuclei_R", "TRN_L", "TRN_R", "Tectospinal_Tract_L", "Tectospinal_Tract_R"], "VAN": ["DRG_L", "DRG_R", "Dorsal_Column_L", "Dorsal_Column_R", "DC_Nuclei_L", "DC_Nuclei_R", "Medial_Lemniscal_Decussation", "VPL_L", "VPL_R", "S1_L", "S1_R", "Thal_VPM", "Thal_VPM_L", "Thal_VPM_R", "Vestibular_Nerve_L", "Vestibular_Nerve_R", "Vestibular_Ganglion_L", "Vestibular_Ganglion_R", "Vestibular_Nuclei_L", "Vestibular_Nuclei_R", "Vestibular_Ctx_L", "Vestibular_Ctx_R", "Post_Horn_L", "Post_Horn_R", "Vestibulospinal_Tract_L", "Vestibulospinal_Tract_R", "Vestibular_Nuclei", "Spinothalamic_Tract_L", "Spinothalamic_Tract_R", "Thal_VPL_L", "Thal_VPL_R", "Trigeminal_Nerve_L", "Trigeminal_Nerve_R", "Trigeminal_Ganglion_L", "Trigeminal_Ganglion_R", "Trigeminal_Mes_Nuc_L", "Trigeminal_Mes_Nuc_R", "Trigeminal_Principal_Nuc_L", "Trigeminal_Principal_Nuc_R", "Trigeminal_Spinal_Nuc_L", "Trigeminal_Spinal_Nuc_R", "Trigeminal_Lemniscus_L", "Trigeminal_Lemniscus_R"], "AUD": ["Cochlear_Nerve_L", "Cochlear_Nerve_R", "Spiral_Ganglion_L", "Spiral_Ganglion_R", "Dorsal_Cochlear_Nucleus_L", "Dorsal_Cochlear_Nucleus_R", "Ventral_Cochlear_Nucleus_L", "Ventral_Cochlear_Nucleus_R", "Trapezoid_N_L", "Trapezoid_N_R", "SOC_L", "SOC_R", "Nucleus_of_Lateral_Lemniscus_L", "Nucleus_of_Lateral_Lemniscus_R", "IC_L", "IC_R", "MGB_L", "MGB_R", "Aud_Cortex_L", "Aud_Cortex_R", "Wernicke_L", "Wernicke_R", "Broca_L", "Broca_R"], "SMN": ["M1_L", "M1_R", "Internal_Capsule_L", "Internal_Capsule_R", "Cerebral_Peduncle_L", "Cerebral_Peduncle_R", "Red_Nucleus_L", "Red_Nucleus_R", "Medullary_Pyramid_L", "Medullary_Pyramid_R", "Pyramidal_Decussation", "Ant_Horn_L", "Ant_Horn_R", "Target_Muscles", "Putamen_L", "Putamen_R", "GPi_L", "GPi_R", "GPe_L", "GPe_R", "STN_L", "STN_R", "SNc_L", "SNc_R", "SNr_L", "SNr_R", "Thal_VA_L", "Thal_VA_R", "Thal_VL_L", "Thal_VL_R", "Facial_Nuc_VII_L", "Facial_Nuc_VII_R", "Hypoglossal_Nuc_XII_L", "Hypoglossal_Nuc_XII_R", "Facial_Muscles_L", "Facial_Muscles_R", "Tongue_Muscles_L", "Tongue_Muscles_R"], "CB": ["Pontine_Nuclei_L", "Pontine_Nuclei_R", "Cerebellar_Ctx_Motor_L", "Cerebellar_Ctx_Motor_R", "Cerebellar_Ctx_Sensory_L", "Cerebellar_Ctx_Sensory_R", "Dentate_L", "Dentate_R", "Interposed_Fastigial_L", "Interposed_Fastigial_R", "Inf_Olive_L", "Inf_Olive_R"], "ANS": ["IML_L", "IML_R", "Symp_Chain_L", "Symp_Chain_R", "Prevertebral_G_L", "Prevertebral_G_R", "Adrenal_Medulla_L", "Adrenal_Medulla_R", "Adrenal_Cortex_L", "Adrenal_Cortex_R", "Thyroid_L", "Thyroid_R", "NTS_L", "NTS_R", "Dorsal_Vagus_Nuc_L", "Dorsal_Vagus_Nuc_R", "Nucleus_Ambiguus_L", "Nucleus_Ambiguus_R", "Salivatory_Nuclei_L", "Salivatory_Nuclei_R", "Salivary_Glands_L", "Salivary_Glands_R", "Sacral_Parasympathetic_Nucleus_L", "Sacral_Parasympathetic_Nucleus_R", "Pelvic_Splanchnic_Nerves_L", "Pelvic_Splanchnic_Nerves_R", "CN_VII_L", "CN_VII_R", "CN_IX_L", "CN_IX_R", "CN_X_L", "CN_X_R", "Heart", "Post_Pituitary", "Ant_Pituitary", "Visceral_Organs", "Locus_Coeruleus_L", "Locus_Coeruleus_R", "Tuberomammillary_L", "Tuberomammillary_R", "RF", "PAG", "RVM"], "CSF": ["Choroid_Plexus", "Lat_Ventricles", "Foramen_Monro", "Third_Vent", "Sylvian_Aq", "Fourth_Vent", "Foramina_LM", "Subarachnoid", "Arachnoid_Gran", "Venous_Sinuses", "Spinal_Canal"]};
+      const networkDescriptions = {"DMN": "The default-mode network \u2014 medial temporal, posterior cingulate, and medial prefrontal hubs \u2014 dominates during rest, mind-wandering, autobiographical memory, and self-referential thought. It deactivates when attention turns outward, and its dysregulation is implicated in depression, rumination, and Alzheimer's disease.", "SN": "The salience network \u2014 anchored by the insula and dorsal anterior cingulate with amygdala and ventral striatal input \u2014 detects the most behaviorally relevant internal and external events and switches control between the default-mode and executive networks. Overactivity biases the brain toward threat and underlies anxiety.", "ECN": "The executive control network \u2014 dorsolateral prefrontal cortex with mediodorsal thalamic and orbitofrontal partners \u2014 supports working memory, goal maintenance, planning, and top-down cognitive control. It ramps up during demanding tasks; prefrontal damage impairs judgment, flexibility, and the ability to hold and manipulate goals.", "LIM": "The limbic network \u2014 hypothalamic nuclei, basal forebrain, olfactory structures, and the reward/mood neuromodulators (VTA dopamine, raphe serotonin) with the SCN circadian pacemaker \u2014 drives motivation, emotion, appetite, and sleep\u2013wake timing. Its imbalance shapes mood disorders, addiction, and disturbed circadian rhythms.", "FPN": "The frontoparietal network links lateral prefrontal and posterior parietal cortex (with caudate input) to provide flexible, moment-to-moment cognitive control \u2014 rapidly reconfiguring to implement task rules and adjust the other networks. It is central to fluid intelligence and adaptive, goal-directed behavior.", "DAN": "The dorsal attention network mediates voluntary, top-down orienting of spatial attention and gaze. Here it spans the retino-collicular visual pathway, oculomotor and pupillary-reflex nuclei, and the thalamic gate, directing the eyes and spotlight of attention to chosen locations. It is the goal-driven counterpart to the ventral system.", "VAN": "The ventral attention network triggers stimulus-driven reorienting toward unexpected but salient events \u2014 the brain's bottom-up 'circuit breaker.' Here it also carries the body's somatosensory, trigeminal, and vestibular afferents, the surprising touch, pain, or head-motion signal that reflexively captures attention.", "AUD": "The auditory / language network conveys cochlear signals through the brainstem and medial geniculate nucleus to auditory cortex, with binaural crossing enabling sound localization, and links Wernicke's and Broca's areas for comprehension and speech. Central lesions rarely cause deafness because of bilateral representation.", "SMN": "The somatomotor network executes voluntary movement \u2014 corticospinal output from M1, basal-ganglia gating of the direct/indirect pathways, and cranial motor nuclei driving the face and tongue. Upper motor neuron lesions cause spastic weakness and hyperreflexia; basal-ganglia dysfunction produces Parkinsonian rigidity or hyperkinetic movement disorders.", "CB": "The cerebellar network coordinates movement timing, accuracy, and motor learning by comparing intended with actual motion through cortico-ponto-cerebellar and olivocerebellar loops, returning corrective signals via the dentate\u2013thalamic pathway. Lesions cause ipsilateral ataxia, dysmetria, intention tremor, and dysarthria.", "ANS": "The autonomic / arousal network regulates visceral organs, endocrine glands, and homeostasis through balanced sympathetic and parasympathetic outflow, the HPA stress axis, and the ascending brainstem neuromodulatory nuclei (locus coeruleus, raphe, PAG) that set global arousal. Dysfunction causes autonomic instability and disordered stress responses.", "CSF": "The CSF / glymphatic network produces cerebrospinal fluid at the choroid plexus and circulates it through the ventricles and subarachnoid space to the venous sinuses, providing buoyancy, cushioning, and metabolic waste clearance. This clearance peaks in deep sleep; obstruction of flow produces hydrocephalus with raised intracranial pressure."};
 
       // Colour mode ('region' = anatomical region colours + sign-coloured edges,
       // the default that preserves the Red=Inhibitory / Green=Excitatory key;
@@ -463,9 +473,16 @@
       // links directly connecting them stay fully visible; all else dims to 0.1.
       // Re-callable — the sets are rebuilt from scratch, so a new selection cleanly
       // replaces any previous focus.
+      // Remove the 'active' marker from both overlay pickers (the functional-system
+      // button strip and the functional-network legend rows) so at most one
+      // selection is ever shown as active.
+      function clearOverlaySelection() {
+        document.querySelectorAll('.sysbtn.active, .netrow.active')
+                .forEach(el => el.classList.remove('active'));
+      }
+
       function highlightNode(nodeId) {
-        document.querySelectorAll('.sysbtn.active')
-                .forEach(b => b.classList.remove('active'));
+        clearOverlaySelection();
         highlightNodes.clear();
         highlightLinks.clear();
         highlightNodes.add(nodeId);
@@ -499,7 +516,8 @@
         });
         highlightActive = true;
         refreshHighlight();
-        // Reflect the active system in the button strip.
+        // Reflect the active system in the button strip (and clear any network row).
+        clearOverlaySelection();
         document.querySelectorAll('.sysbtn').forEach(b =>
           b.classList.toggle('active', b.dataset.sys === systemName));
         // Educational overlay: system name as an <h2>, its clinical description
@@ -513,10 +531,43 @@
           `<div class="sys-nodes">${ids.join(', ')}</div>`;
       }
 
+      // Highlight a whole functional network by abbreviation. Mirrors highlightSystem:
+      // every member node stays lit, only edges internal to the network are kept, and
+      // the side panel reveals the network's full name and clinical description. The
+      // clicked legend row is marked active. Re-callable, replacing any prior focus.
+      function highlightNetwork(netAbbr) {
+        const ids = networkNodes[netAbbr];
+        if (!ids || !ids.length) return;
+        const idSet = new Set(ids);
+        highlightNodes.clear();
+        highlightLinks.clear();
+        ids.forEach(id => highlightNodes.add(id));
+        Graph.graphData().links.forEach(l => {
+          const s = linkEndId(l.source), t = linkEndId(l.target);
+          if (idSet.has(s) && idSet.has(t)) highlightLinks.add(l);
+        });
+        highlightActive = true;
+        refreshHighlight();
+        // Reflect the active network in the legend (and clear any system button).
+        clearOverlaySelection();
+        document.querySelectorAll('.netrow').forEach(r =>
+          r.classList.toggle('active', r.dataset.net === netAbbr));
+        // Educational overlay: full network name as an <h2>, its clinical description,
+        // then the isolation hint and the member-node list.
+        const fullName = NETWORK_NAMES[netAbbr] || netAbbr;
+        const desc = networkDescriptions[netAbbr] || '';
+        det.innerHTML =
+          `<h2>${fullName} <span style="color:#8a8ad0;font-size:13px">(${netAbbr})</span></h2>` +
+          (desc ? `<div class="sys-desc">${desc}</div>` : '') +
+          `<span class="nd">${ids.length} nodes isolated — faded elements lie ` +
+          `outside this functional network. Click empty space or "Show all" to reset.</span>` +
+          `<div class="sys-nodes">${ids.join(', ')}</div>`;
+      }
+      window.highlightNetwork = highlightNetwork;
+
       // Clear focus: empty the sets and repaint everything back to full visibility.
       function clearHighlight() {
-        document.querySelectorAll('.sysbtn.active')
-                .forEach(b => b.classList.remove('active'));
+        clearOverlaySelection();
         if (!highlightActive) return;
         highlightActive = false;
         highlightNodes.clear();
