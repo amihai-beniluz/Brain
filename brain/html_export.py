@@ -15,7 +15,7 @@ _PLACEHOLDER_RE = re.compile(r"__TMPL_(\w+)__")
 
 
 class HtmlExportMixin:
-    def generate_interactive_html(self, filename="cns_mainframe_complete.html"):
+    def generate_interactive_html(self, filename="cns_complete_atlas.html"):
         """
         Produces a self-contained 3-D force-directed HTML atlas.
         Requires internet access to load 3d-force-graph from the unpkg CDN.

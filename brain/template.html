@@ -136,7 +136,7 @@
     <div class="li"><div class="dot" style="background:#E53935"></div>Cortex</div>
     <div class="li"><div class="dot" style="background:#8E24AA"></div>Limbic</div>
     <div class="li"><div class="dot" style="background:#1E88E5"></div>Diencephalon</div>
-    <div class="li"><div class="dot" style="background:#FB8C00"></div>Brainstem</div>
+    <div class="li"><div class="dot" style="background:#F06292"></div>Brainstem</div>
     <div class="li"><div class="dot" style="background:#FFB300"></div>Spinal Cord</div>
     <div class="li"><div class="dot" style="background:#00E676"></div>Ventricles</div>
     <div class="li"><div class="dot" style="background:#757575"></div>Peripheral</div>
@@ -639,9 +639,6 @@
       }, 200);
 
       // ── Search bar ────────────────────────────────────────────────────────────
-      // DEBUG 1 — fires at page load; check browser console immediately on open
-      console.log('Search Index:', searchableNodes);
-
       const searchInput    = document.getElementById('search-input');
       const searchDropdown = document.getElementById('search-dropdown');
 
@@ -686,17 +683,13 @@
       }
 
       searchInput.addEventListener('input', (e) => {
-        // DEBUG 2 — fires on every keystroke
-        console.log('Input detected:', e.target.value);
         const q = e.target.value.trim().toLowerCase();
         activeIdx = -1;
         if (!q) { searchDropdown.style.display = 'none'; return; }
-        console.log('[Search] q=', q, '| pool:', searchableNodes.length, '| sample:', searchableNodes[0]);
         filteredNodes = searchableNodes.filter(n =>
           (n.id  || '').toLowerCase().includes(q) ||
           (n.name || '').toLowerCase().includes(q)
         ).slice(0, 14);
-        console.log('[Search] hits:', filteredNodes.length);
         if (!filteredNodes.length) { searchDropdown.style.display = 'none'; return; }
         renderDropdown();
         searchDropdown.style.display = 'block';

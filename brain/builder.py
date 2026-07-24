@@ -497,6 +497,8 @@ class CnsGraphBuilder(HtmlExportMixin):
         S = "Motor"
 
         self.add_node_smart("M1",                    S, "Cortex",       (50, 1350,  220))
+        self.add_node_smart("Premotor_Ctx",          S, "Cortex",       (45, 1340,  260))
+        self.add_node_smart("SMA",                   S, "Cortex",       ( 8, 1360,  260))
         self.add_node_smart("Internal_Capsule",      S, "Diencephalon", (35,  890,  100))
         self.add_node_smart("Cerebral_Peduncle",     S, "Brainstem",    (25,  570,  -30))
         self.add_node_smart("Red_Nucleus",           S, "Brainstem",    (12,  555,  -90))
@@ -506,6 +508,15 @@ class CnsGraphBuilder(HtmlExportMixin):
         self.add_node_smart("Ant_Horn",              S, "Spinal_Cord",  (15,  100,  -20))
         self.add_node_smart("Target_Muscles",        S, "Peripheral",   ( 0,    0,    0),
                             is_bilateral=False)
+
+        # Premotor/SMA: higher-order motor-planning cortex upstream of M1. Real
+        # anatomy gives the primary cortical execution hub (M1) its own upstream
+        # planning layer, so intent-driven action selection can be modeled
+        # upstream of the corticospinal tract itself.
+        self._bi("Premotor_Ctx", "M1",
+                 "Premotor Corticocortical Drive",              sign=+1, nt="Glutamate")
+        self._bi("SMA", "M1",
+                 "Supplementary Motor Corticocortical Drive",   sign=+1, nt="Glutamate")
 
         # Ipsilateral descent through the neuraxis
         self._bi("M1",                "Internal_Capsule",
@@ -610,12 +621,15 @@ class CnsGraphBuilder(HtmlExportMixin):
         self.add_node_smart("Entorhinal_Ctx", S, "Limbic",       (38,  900, 100))
         self.add_node_smart("Cingulate",      S, "Cortex",       (25, 1300, 100))
         self.add_node_smart("Nuc_Accumbens",  S, "Limbic",       (22,  870, 250))
+        self.add_node_smart("Septal_Nuclei",  S, "Limbic",       (15,  870, 150))
 
         # ── Diencephalic relay and hypothalamic nuclei ────────────────────────
         self.add_node_smart("Mammillary_Bodies", S, "Diencephalon",
                             (0, 750, 210), is_bilateral=False)
         self.add_node_smart("Thal_Ant",      S, "Diencephalon", (15, 790, 120))
+        self.add_node_smart("Habenula",      S, "Diencephalon", (10, 770, 160))
         self.add_node_smart("PVN",           S, "Diencephalon", (12, 730, 190))
+        self.add_node_smart("Supraoptic_Nuc",S, "Diencephalon", (16, 725, 185))
         self.add_node_smart("LHA",           S, "Diencephalon", (18, 720, 170))
         self.add_node_smart("VMN",           S, "Diencephalon", (14, 715, 150))
 
@@ -632,6 +646,25 @@ class CnsGraphBuilder(HtmlExportMixin):
                  "Perforant Path",                     sign=+1, nt="Glutamate")
         self._bi("Hippocampus",    "Entorhinal_Ctx",
                  "Hippocampal Efferents",              sign=+1, nt="Glutamate")
+
+        # ── Septohippocampal loop (hippocampal theta pacemaker) ───────────────
+        self._bi("Septal_Nuclei", "Hippocampus",
+                 "Septohippocampal Pathway (Theta Pacemaker)", sign=0, nt="ACh")
+        self._bi("Hippocampus",   "Septal_Nuclei",
+                 "Hippocamposeptal Feedback (Fornix)",         sign=+1, nt="Glutamate")
+
+        # ── Habenula: limbic-forebrain afferent (efferents to VTA/Raphe are
+        #    wired in build_aras_neuromodulators, where those targets exist) ──
+        self._bi("Nuc_Accumbens", "Habenula",
+                 "Stria Medullaris — Limbic-Habenular Afferents", sign=+1, nt="Glutamate")
+
+        # ── Hypothalamic magnocellular coupling (PVN / Supraoptic Nucleus) ────
+        # Local coupling between the two magnocellular neurosecretory nuclei;
+        # Supraoptic_Nuc's projection to the posterior pituitary is wired in
+        # build_autonomic_endocrine_system (where Post_Pituitary exists), mirroring
+        # the existing PVN → Post_Pituitary edge.
+        self._bi("PVN", "Supraoptic_Nuc",
+                 "Hypothalamic Magnocellular Coupling (Osmoregulatory)", sign=0, nt="Glutamate")
 
         # ── Amygdala circuits ─────────────────────────────────────────────────
         self._bi("Amygdala",    "LHA",
@@ -705,6 +738,10 @@ class CnsGraphBuilder(HtmlExportMixin):
                  "Uncinate Fasciculus",                        sign=+1, nt="Glutamate")
         self._bi("PFC", "M1",
                  "Motor Planning Signals",                     sign=+1, nt="Glutamate")
+        self._bi("PFC", "Premotor_Ctx",
+                 "Prefronto-Premotor Planning Drive",          sign=+1, nt="Glutamate")
+        self._bi("PFC", "SMA",
+                 "Prefronto-SMA Planning Drive",               sign=+1, nt="Glutamate")
         self._bi("PFC", "OFC",
                  "Medial-Orbital PFC Connection",              sign=+1, nt="Glutamate")
         # OFC → Amygdala: orbitofrontal valuation feeds affective/limbic
@@ -728,6 +765,12 @@ class CnsGraphBuilder(HtmlExportMixin):
                     "Corpus Callosum — Parietal (Trunk)",     sign=+1, nt="Glutamate")
         self._cross("Temporal_Assoc", "Temporal_Assoc",
                     "Corpus Callosum — Temporal (Splenium)",  sign=+1, nt="Glutamate")
+        # SMA is heavily interconnected across the midline for bimanual motor
+        # coordination — a well-documented callosal pathway distinct from the
+        # association-cortex commissures above.
+        self._cross("SMA", "SMA",
+                    "Corpus Callosum — Supplementary Motor (Bimanual Coordination)",
+                    sign=+1, nt="Glutamate")
 
     def build_basal_ganglia(self):
         """
@@ -781,6 +824,8 @@ class CnsGraphBuilder(HtmlExportMixin):
                  "Disinhibitory GPi-Thalamic Output",      sign=-1, nt="GABA")
         self._bi("Thal_VA", "M1",
                  "Thalamocortical Excitation — VA to M1",  sign=+1, nt="Glutamate")
+        self._bi("Thal_VA", "SMA",
+                 "Thalamocortical Excitation — VA to SMA", sign=+1, nt="Glutamate")
 
         # ── Indirect pathway ───────────────────────────────────────────────────
         self._bi("Putamen", "GPe",
@@ -896,6 +941,17 @@ class CnsGraphBuilder(HtmlExportMixin):
         self._bi("M1", "Inf_Olive",
                  "Cortico-Olivary Fibers", sign=+1, nt="Glutamate")
 
+        # Guillain-Mollaret triangle (dentato-rubro-olivary loop): Dentate → Red
+        # Nucleus (crosses back via the SCP, same decussation as Dentate → Thal_VL)
+        # → Inferior Olive (ipsilateral, central tegmental tract) → back to
+        # Cerebellar_Ctx_Motor (olivocerebellar climbing fibers, already wired
+        # above) → Dentate (Purkinje inhibition, already wired above), closing
+        # the timing/error-correction loop implicated in palatal tremor.
+        self._cross("Dentate", "Red_Nucleus",
+                    "Dentatorubral Tract (Superior Cerebellar Peduncle)", sign=+1, nt="Glutamate")
+        self._bi("Red_Nucleus", "Inf_Olive",
+                 "Central Tegmental Tract (Rubro-Olivary Fibers)", sign=+1, nt="Glutamate")
+
         # Vermis commissural coupling: both hemispheric cortical zones project to the
         # midline vermis and receive its return projection. Reciprocal so the vermis is
         # not a ghost sink, and — being an in-system midline hub reached by both L and R
@@ -940,6 +996,9 @@ class CnsGraphBuilder(HtmlExportMixin):
         self.add_node_smart("Adrenal_Cortex",    S, "Peripheral",   ac["Adrenal_Cortex"])
         self.add_node_smart("Thyroid",           S, "Peripheral",   ac["Thyroid"])
         self.add_node_smart("NTS",               S, "Brainstem",    ac["NTS"])
+        self.add_node_smart("Baroreceptors",     S, "Peripheral",   ac["Baroreceptors"])
+        self.add_node_smart("CVLM",              S, "Brainstem",    ac["CVLM"])
+        self.add_node_smart("RVLM",              S, "Brainstem",    ac["RVLM"])
         self.add_node_smart("Dorsal_Vagus_Nuc",  S, "Brainstem",    ac["Dorsal_Vagus_Nuc"])
         self.add_node_smart("Nucleus_Ambiguus",  S, "Brainstem",    ac["Nucleus_Ambiguus"])
         self.add_node_smart("Salivatory_Nuclei", S, "Brainstem",    ac["Salivatory_Nuclei"])
@@ -986,6 +1045,22 @@ class CnsGraphBuilder(HtmlExportMixin):
         self._to_m("Adrenal_Medulla", "Visceral_Organs",
                    "Systemic Epinephrine/Norepinephrine Release", sign=+1, nt="Epinephrine")
 
+        # ── Baroreflex (arterial blood-pressure negative feedback) ────────────
+        # Carotid sinus / aortic arch stretch afferents → NTS → CVLM (inhibitory
+        # interneuron) → RVLM (tonic sympathetic driver) → IML. The CVLM→RVLM
+        # sign inversion is the required negative-feedback step: rising pressure
+        # excites the CVLM, which silences the RVLM's tonic drive to the
+        # sympathetic preganglionic column, lowering blood pressure.
+        self._bi("Baroreceptors", "NTS",
+                 "Baroreceptor Afferents (CN IX Carotid Sinus / CN X Aortic Arch)",
+                 sign=+1, nt="Glutamate")
+        self._bi("NTS", "CVLM",
+                 "Baroreflex — Solitario-CVLM Excitation", sign=+1, nt="Glutamate")
+        self._bi("CVLM", "RVLM",
+                 "Baroreflex — CVLM Inhibition of RVLM",   sign=-1, nt="GABA")
+        self._bi("RVLM", "IML",
+                 "Bulbospinal Sympathoexcitatory Pathway", sign=+1, nt="Glutamate")
+
         # ── HPA Axis (Stress) ─────────────────────────────────────────────────
         # Parvocellular PVN → anterior pituitary via hypophyseal portal
         self._to_m("PVN", "Ant_Pituitary",
@@ -1002,9 +1077,12 @@ class CnsGraphBuilder(HtmlExportMixin):
                  "Glucocorticoid Receptor Activation (Stress Dampening)", sign=-1, nt="Cortisol")
 
         # ── Posterior Pituitary (ADH / Oxytocin) ──────────────────────────────
-        # Magnocellular PVN axons project directly to the posterior pituitary
+        # Magnocellular PVN and Supraoptic axons both project directly to the
+        # posterior pituitary (neurohypophysis) for systemic hormone release.
         self._to_m("PVN", "Post_Pituitary",
                    "Axonal Transport (ADH/Oxytocin)", sign=+1, nt="ADH")
+        self._to_m("Supraoptic_Nuc", "Post_Pituitary",
+                   "Axonal Transport (ADH/Oxytocin) — Supraoptic", sign=+1, nt="ADH")
         self.add_path_edge("Post_Pituitary", "Visceral_Organs",
                            "Vasopressin/Oxytocin Systemic Release", sign=+1, neurotransmitter="ADH")
 
@@ -1081,6 +1159,7 @@ class CnsGraphBuilder(HtmlExportMixin):
 
         # ── Bilateral nodes ───────────────────────────────────────────────────
         self.add_node_smart("Locus_Coeruleus",  S, "Brainstem",    (15, 450, -40))
+        self.add_node_smart("PPN_LDT",          S, "Brainstem",    (12, 460, -35))
         self.add_node_smart("Nuc_Basalis",      S, "Brainstem",    (20, 850, 180))
         self.add_node_smart("Tuberomammillary", S, "Diencephalon", (12, 700, 160))
 
@@ -1140,6 +1219,24 @@ class CnsGraphBuilder(HtmlExportMixin):
                      "Mesocortical Dopaminergic Pathway",sign=0, nt="Dopamine")
         self._to_m("Amygdala", "VTA",
                    "Limbic Drive to VTA",               sign=+1, nt="Glutamate")
+
+        # ── Pedunculopontine / Laterodorsal Tegmental Nuclei (cholinergic ARAS) ─
+        # RF is midline, so bilateral PPN_LDT must converge via _to_m (not _bi,
+        # which would create ghost RF_L/RF_R nodes).
+        self._to_m("PPN_LDT", "RF",
+                   "Cholinergic Ascending Arousal Input", sign=0, nt="ACh")
+        self._to_m("PPN_LDT", "VTA",
+                   "Cholinergic Drive to VTA (Reward Salience Gating)", sign=+1, nt="ACh")
+
+        # ── Habenula efferents (afferent from Nuc_Accumbens wired in
+        #    build_limbic_system, where Habenula is created) — lateral habenula
+        #    drives the RMTg to net-inhibit dopaminergic and serotonergic tone.
+        self._to_m("Habenula", "VTA",
+                   "Habenulo-Tegmental Tract (Fasciculus Retroflexus; net inhibitory via RMTg)",
+                   sign=-1, nt="Glutamate")
+        self._to_m("Habenula", "Raphe",
+                   "Habenulo-Raphe Projection (net inhibitory serotonergic modulation)",
+                   sign=-1, nt="Glutamate")
 
         # ── Brainstem core: PAG → RF (both midline → plain edge) ──────────────
         self.add_path_edge("PAG", "RF",
@@ -1522,6 +1619,12 @@ class CnsGraphBuilder(HtmlExportMixin):
                    "Histaminergic Arousal Coupling", sign=0, nt="Histamine")
         self._to_m("Nuc_Basalis", "RF",
                    "Cholinergic Arousal Coupling", sign=0, nt="ACh")
+
+        # PPN/LDT → TRN: thalamic cholinergic arousal gating. Added here (rather
+        # than in build_aras_neuromodulators, where PPN_LDT is created) because
+        # TRN does not exist until build_csf_and_gating_systems runs.
+        self._bi("PPN_LDT", "TRN",
+                 "Thalamic Cholinergic Arousal Drive", sign=0, nt="ACh")
 
         # ── Patch 4 — Motor: cortico-oculomotor drive merges the eye complex ───
         # With CN_III_VI_Nuclei promoted into Motor, this M1 → oculomotor complex
