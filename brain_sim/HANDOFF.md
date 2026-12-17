@@ -1,8 +1,8 @@
 # Handoff — stage 1b (branch `sim-stage-1b`)
 
-Status at the time of writing: **Part A done, Part B unsolved.** Attempt 1
-failed, attempt 2 was stopped early by request, attempt 3 not started.
-Nothing is running.
+Status: **Part A done, Part B unsolved — all three attempts exhausted.**
+Attempt 1 failed, attempt 2 was stopped early by request, attempt 3 ran to
+completion and failed. Nothing is running.
 
 ## Part A — waiting for "go": solved
 
@@ -74,7 +74,72 @@ The reasoning for dropping it: curriculum targets *delay length*, but match
 fails just as hard on short trained delays as on long ones, so the delay is not
 what is breaking it.
 
-## Attempt 3 — activity-dependent adaptation: the plan
+## Attempt 3 — activity-dependent adaptation: FAILED (run complete)
+
+| seed | match, delays 4-30 | match, delays 35-45 |
+|---|---|---|
+| 0 | 81.0 % | 68.1 % |
+| 1 | 56.0 % | 53.2 % |
+
+Bar is 85 % on both seeds. Seed 0 got closest of anything tried and still missed
+it, and fell to 68 % on unseen delays; seed 1 barely moved off chance. Part A
+was unaffected — still 100 % on now, recall, silence and catch at both delay
+ranges, both seeds.
+
+Adaptation did help the *silence* behaviour markedly: pre-"go" loss hit 0.000 by
+step 2000 and was already 0.013 at step 1000, against 0.372 for the 1000-step
+baseline without it.
+
+But it did **not** do the thing it was chosen for. Item 2 is unchanged
+(`_runs/a3_decode.txt`):
+
+| seed | region | item 1 | item 2 | same/diff |
+|---|---|---|---|---|
+| 0 | Temporal_Assoc / PFC / M1 | 98.8 / 98.8 / 83.2 % | 45.3 / 40.6 / 29.3 % | 52.0 / 48.4 / 45.7 % |
+| 1 | Temporal_Assoc / PFC / M1 | 93.4 / 100.0 / 70.7 % | 45.3 / 46.1 / 28.9 % | 52.3 / 46.1 / 46.5 % |
+
+Item 2 sits at 40-46 % in cortex, within noise of attempt 1's 43-47 %. The
+hypothesis — that suppressing the units holding item 1 would let item 2 through
+— is not what happened.
+
+One genuinely informative detail: seed 0 reached 81 % match accuracy while
+same/different was still at chance *in the probe window*. So whatever comparison
+it does manage is formed later, during the response window, not at probe time.
+A future attempt should move the decoder to the response window before assuming
+the comparison is absent rather than merely late.
+
+### Lesion sweep on the best checkpoint (`a3_s0`, 96 trials/task)
+
+Only the rows that move; everything else is within noise of intact.
+
+| lesion | now | recall | match |
+|---|---|---|---|
+| intact | 100.0 % | 100.0 % | 87.7 % |
+| Aud_Cortex | 100.0 % | 100.0 % | 12.3 % |
+| Temporal_Assoc | 100.0 % | 100.0 % | 12.3 % |
+| PFC | 13.6 % | 8.6 % | 23.5 % |
+| Premotor + SMA | 100.0 % | 100.0 % | 38.3 % |
+| TRN | 100.0 % | 98.8 % | 38.3 % |
+| LGB | 17.3 % | 13.6 % | 56.8 % |
+| V1 | 19.8 % | 16.0 % | 61.7 % |
+| MGB | 81.5 % | 53.1 % | 30.9 % |
+| Parietal_Assoc | 76.5 % | 69.1 % | 65.4 % |
+
+Note the intact row reads 87.7 % here against 81.0 % in the headline eval — 96
+trials/task versus 256, i.e. sampling noise. Treat 81.0 % as the figure.
+
+Striatum, GPi, Thal_MD, Thal_VA/VL, hippocampus, amygdala, cerebellar cortex and
+all four neuromodulatory nuclei still cost ≤ 6 % on every task. Unlike stage 1a,
+though, the match task is no longer carried by the visual chain alone:
+Temporal_Assoc and Aud_Cortex are now each individually fatal to it (match drops
+to the 12.3 % floor), and TRN and premotor/SMA cost half of it.
+
+### All three attempts have failed
+
+Per the brief: stop and report. Thresholds were not lowered and no fourth idea
+was tried.
+
+## Attempt 3 — activity-dependent adaptation: what was run
 
 Already implemented and tested, off by default:
 
@@ -114,7 +179,7 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | now ≥ 95 % | met (100 %, both seeds) |
 | recall ≥ 95 % | met (100 %, both seeds) |
 | silence before "go" ≥ 95 % on delays 35–45 | met (100 %, both seeds) |
-| match ≥ 85 % | **not met** (≈52 %) |
+| match ≥ 85 % | **not met** — best 81.0 % (seed 0, attempt 3); seed 1 56.0 % |
 | existing tests pass | 32 pass (7 existing + 25 in `brain_sim/tests`) |
 | nothing outside `brain_sim/` changes | holds |
 
@@ -126,4 +191,7 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | `a1_s0.pt`, `a1_s1.pt`, `a1_s*.log` | attempt 1, 3000 steps, both seeds |
 | `a1_decode.txt` | probe-time decoding on both attempt-1 checkpoints |
 | `a2_s0.log`, `a2_s1.log` | attempt 2, killed at step 400 — logs only, no weights |
+| `a3_s0.pt`, `a3_s1.pt`, `a3_s*.log` | attempt 3, adaptation, 3000 steps, both seeds |
+| `a3_decode.txt` | probe-time decoding on both attempt-3 checkpoints |
+| `a3_lesion.log` | lesion sweep on the best checkpoint (`a3_s0`) |
 | `seed0.pt`, `seed1.pt` | stage-1a checkpoints, old task regime — not comparable |
