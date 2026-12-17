@@ -1,0 +1,308 @@
+"""
+Fast structural / initialisation tests for the simulation layer.
+
+None of these train the network — the point is to catch the mistakes that would
+otherwise only show up after a 1000-step run: a recording that references nodes
+the atlas does not have, a weight whose sign contradicts the connectome, a
+network that has already destroyed the stimulus by the time it reaches PFC, or
+a lesion that does not actually silence anything.
+"""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+
+import pytest
+import torch
+
+from brain_sim.core import (DROP_GROUPS, DROP_NODES, DROP_REGIONS,
+                            build_sim_graph)
+from brain_sim.model import BrainRNN
+from brain_sim.run import record_trial
+from brain_sim.tasks import N_ITEMS, TaskBattery
+
+UNITS = 32
+SEED = 0
+
+
+@pytest.fixture(scope="module")
+def sim():
+    return build_sim_graph(verbose=False)
+
+
+@pytest.fixture(scope="module")
+def model(sim):
+    torch.manual_seed(SEED)
+    m = BrainRNN(sim, units=UNITS, seed=SEED)
+    m.eval()
+    return m
+
+
+@pytest.fixture(scope="module")
+def recording(sim, model):
+    """One recorded trial, loaded back from JSON exactly as a viewer would."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = record_trial(model, task="recall", seed=3,
+                            out=os.path.join(tmp, "rec.json"))
+        with open(path) as fh:
+            return json.load(fh)
+
+
+# ── the pruned sub-network ───────────────────────────────────────────────────
+def test_pruning_kept_and_dropped_the_right_systems(sim):
+    for required in ("LGB_L", "LGB_R", "MGB_L", "MGB_R", "M1_L", "M1_R", "PFC_L"):
+        assert required in sim.index, f"{required} was pruned away"
+    for node, data in sim.graph.nodes(data=True):
+        assert data.get("region") not in DROP_REGIONS, node
+        assert data.get("group") not in DROP_GROUPS, node
+        assert node not in DROP_NODES, node
+
+
+def test_every_region_is_on_an_input_to_m1_path(sim):
+    import networkx as nx
+    sources = ["LGB_L", "LGB_R", "MGB_L", "MGB_R"]
+    targets = ["M1_L", "M1_R"]
+    for r in sim.regions:
+        assert any(r == s or nx.has_path(sim.graph, s, r) for s in sources), \
+            f"{r} is not reachable from any sensory relay"
+        assert any(r == t or nx.has_path(sim.graph, r, t) for t in targets), \
+            f"{r} cannot reach M1"
+
+
+# ── requirement 1: recorded ids and edges all exist in the atlas ─────────────
+def test_recorded_ids_and_edges_exist_in_the_atlas(recording):
+    """
+    The recording is checked against the *unpruned* atlas, not against the
+    simulation's own sub-network: the whole point of keeping atlas node ids
+    verbatim is that a recording can be laid over the real atlas later.
+    """
+    from brain_sim.core import build_full_atlas
+    atlas = build_full_atlas().G
+
+    assert recording["regions"], "recording has no regions"
+    for region in recording["regions"]:
+        assert region in atlas, f"recorded region {region!r} is not an atlas node"
+
+    assert recording["edges"], "recording has no edges"
+    for edge in recording["edges"]:
+        assert atlas.has_edge(edge["src"], edge["dst"]), \
+            f"recorded edge {edge['id']!r} is not an atlas edge"
+        assert edge["id"] == f"{edge['src']}->{edge['dst']}"
+
+    n_steps = recording["n_steps"]
+    assert len(recording["rate"]) == n_steps
+    assert len(recording["flow"]) == n_steps
+    assert all(len(row) == len(recording["regions"]) for row in recording["rate"])
+    assert all(len(row) == len(recording["edges"]) for row in recording["flow"])
+    for phase in ("item", "delay", "probe", "go"):
+        start, end = recording["events"][phase]
+        assert 0 <= start < end <= n_steps, f"bad {phase} window"
+
+
+# ── requirement 2: weight signs match the atlas ──────────────────────────────
+def test_weight_signs_match_the_atlas(sim, model):
+    """
+    Excitatory tracts must never deliver a negative weight and inhibitory tracts
+    must never deliver a positive one, whatever the learnable parameter does.
+    Modulatory tracts are exempt: they are a gain, not drive.
+    """
+    W = model.effective_tract_weights().detach()
+    atlas = sim.graph
+    for i, edge in enumerate(sim.edges):
+        block = W[i]
+        atlas_sign = int(atlas.edges[edge.src, edge.dst]["sign"])
+        assert edge.atlas_sign == atlas_sign, f"{edge.key} sign drifted from atlas"
+
+        if edge.sign > 0:
+            assert (block >= 0).all(), f"{edge.key} is excitatory but has negative weights"
+        elif edge.sign < 0:
+            assert (block <= 0).all(), f"{edge.key} is inhibitory but has positive weights"
+        else:
+            assert atlas_sign == 0, f"{edge.key} is modulatory but the atlas disagrees"
+
+
+def test_only_sign_zero_glutamate_is_reinterpreted(sim):
+    """The one licensed deviation from the atlas, and nothing else."""
+    for edge in sim.edges:
+        if edge.sign == edge.atlas_sign:
+            continue
+        assert (edge.atlas_sign, edge.neurotransmitter, edge.sign) == \
+            (0, "Glutamate", 1), f"unexpected sign override on {edge.key}"
+    assert any(e.sign != e.atlas_sign for e in sim.edges), \
+        "the Glutamate rule matched nothing - has the atlas changed?"
+
+
+def test_signs_survive_a_gradient_step(sim):
+    """A parameter pushed negative must not flip an excitatory tract's sign."""
+    torch.manual_seed(SEED)
+    m = BrainRNN(sim, units=UNITS, seed=SEED)
+    with torch.no_grad():
+        m.W_tract.mul_(-3.0)          # force every magnitude parameter negative
+    W = m.effective_tract_weights().detach()
+    for i, edge in enumerate(sim.edges):
+        if edge.sign > 0:
+            assert (W[i] >= 0).all(), f"{edge.key} flipped sign"
+        elif edge.sign < 0:
+            assert (W[i] <= 0).all(), f"{edge.key} flipped sign"
+
+
+# ── requirement 3: item identity is decodable from PFC_L at init ─────────────
+def _ridge_decode(X: torch.Tensor, y: torch.Tensor, n_classes: int) -> float:
+    """Train a ridge decoder on the first half, score it on the second."""
+    n_train = X.shape[0] // 2
+    ones = torch.ones(X.shape[0], 1)
+    Xd = torch.cat([X, ones], dim=1)
+    Xtr, Xte = Xd[:n_train], Xd[n_train:]
+    Ytr = torch.nn.functional.one_hot(y[:n_train], n_classes).float()
+    gram = Xtr.T @ Xtr + 1e-2 * torch.eye(Xd.shape[1])
+    W = torch.linalg.solve(gram, Xtr.T @ Ytr)
+    return ((Xte @ W).argmax(dim=1) == y[n_train:]).float().mean().item()
+
+
+@pytest.mark.parametrize("seed", [0, 1])
+def test_item_identity_is_decodable_from_pfc_at_init(sim, seed):
+    """
+    With untrained weights the stimulus still has to *arrive*: if feed-forward
+    inhibition or divisive normalisation were wrong the network would saturate
+    and PFC_L would carry no information about which of the eight items is on
+    screen. Decoded from the response window of ``now`` trials, where the item
+    is visible throughout, so this measures propagation and not memory.
+    """
+    torch.manual_seed(seed)
+    model = BrainRNN(sim, units=UNITS, seed=seed)
+    model.eval()
+    battery = TaskBattery()
+    gen = torch.Generator().manual_seed(1000 + seed)
+    batch = battery.sample(256, tasks=["now"], generator=gen)
+
+    with torch.no_grad():
+        traces = model.region_rates(batch.visual, batch.auditory, ["PFC_L"])["PFC_L"]
+    start, end = batch.events[0]["scored_on"], batch.events[0]["go_off"]
+    X = traces[:, start:end, :].mean(dim=1)
+
+    acc = _ridge_decode(X, batch.item, N_ITEMS)
+    chance = 1.0 / N_ITEMS
+    assert acc > 2 * chance, (
+        f"PFC_L decoding {acc:.1%} is not clearly above chance {chance:.1%} - "
+        f"the stimulus is not reaching prefrontal cortex at init"
+    )
+
+
+def test_network_does_not_saturate_at_init(sim, model):
+    """The failure mode the two normalisers exist to prevent."""
+    battery = TaskBattery()
+    batch = battery.sample(8, generator=torch.Generator().manual_seed(5))
+    with torch.no_grad():
+        logits, rec = model(batch.visual, batch.auditory, record=True)
+    rates = torch.tensor(rec.rates)
+    assert torch.isfinite(logits).all(), "logits went non-finite"
+    assert rates.max() < 10.0, f"rates blew up (max {rates.max():.2f})"
+    assert rates.std() > 1e-3, "every unit collapsed to the same value"
+
+
+# ── requirement 4: lesioned regions are silent ───────────────────────────────
+def test_lesioned_regions_are_silent(sim, model):
+    victims = ["PFC_L", "PFC_R", "Hippocampus_L", "VTA"]
+    model.lesion(*victims)
+    try:
+        battery = TaskBattery()
+        batch = battery.sample(4, generator=torch.Generator().manual_seed(11))
+        with torch.no_grad():
+            _, rec = model(batch.visual, batch.auditory, record=True)
+        rates = torch.tensor(rec.rates)                # (steps, regions)
+        for victim in victims:
+            col = rates[:, sim.idx(victim)]
+            assert float(col.abs().max()) == 0.0, f"{victim} still active"
+        intact = [r for r in sim.regions if r not in victims]
+        assert float(rates[:, [sim.idx(r) for r in intact]].abs().max()) > 0.0, \
+            "lesion silenced the whole network, not just its targets"
+    finally:
+        model.heal()
+
+
+def test_lesion_rejects_unknown_regions(model):
+    with pytest.raises(KeyError):
+        model.lesion("Not_A_Region")
+    assert model.lesioned == [], "a failed lesion must not change the mask"
+
+
+# ── task construction ────────────────────────────────────────────────────────
+def test_trial_structure_matches_the_brief():
+    battery = TaskBattery()
+    batch = battery.sample(48, generator=torch.Generator().manual_seed(2))
+    T = battery.timing
+    for i, ev in enumerate(batch.events):
+        delay = int(batch.delay[i])
+        assert T.delay_min <= delay <= T.delay_max
+        assert ev["item_off"] - ev["item_on"] == T.item == 6
+        assert ev["delay_off"] - ev["delay_on"] == delay
+        assert ev["probe_off"] - ev["probe_on"] == T.probe == 6
+        assert ev["go_off"] - ev["go_on"] == T.response == 14
+        assert ev["scored_on"] - ev["go_on"] == T.response_unscored == 7
+        # scored response window is the last 7 steps
+        assert int(batch.post_mask[i].sum()) == 7
+        # nothing is scored for the answer before "go"
+        assert not bool(batch.post_mask[i, :ev["go_on"]].any())
+        assert bool(batch.pre_mask[i, :ev["go_on"]].all())
+
+
+def test_now_keeps_the_item_visible_and_recall_does_not():
+    battery = TaskBattery()
+    gen = torch.Generator().manual_seed(4)
+    now = battery.sample(8, tasks=["now"], generator=gen)
+    recall = battery.sample(8, tasks=["recall"], generator=gen)
+    for i, ev in enumerate(now.events):
+        assert now.visual[i, ev["go_on"]:ev["go_off"]].sum() > 0, \
+            "now: item should stay visible while answering"
+    for i, ev in enumerate(recall.events):
+        assert recall.visual[i, ev["item_off"]:].sum() == 0, \
+            "recall: item must disappear after the item phase"
+        assert recall.answer[i] == recall.item[i]
+
+
+def test_match_presents_a_second_item_in_the_probe_window():
+    battery = TaskBattery()
+    batch = battery.sample(32, tasks=["match"], generator=torch.Generator().manual_seed(6))
+    seen_same, seen_diff = False, False
+    for i, ev in enumerate(batch.events):
+        probe = batch.visual[i, ev["probe_on"]:ev["probe_off"]]
+        assert probe.sum() > 0, "match: probe window must show the second item"
+        assert batch.visual[i, ev["delay_on"]:ev["delay_off"]].sum() == 0, \
+            "match: nothing is shown during the delay"
+        same = int(batch.item[i]) == int(batch.probe_item[i])
+        assert int(batch.answer[i]) == (1 if same else 0)
+        seen_same |= same
+        seen_diff |= not same
+    assert seen_same and seen_diff, "match trials should cover both answers"
+
+
+def test_auditory_carries_cue_and_go_only():
+    from brain_sim.tasks import CUE_CHANNEL, GO_CHANNEL, TASKS
+    battery = TaskBattery()
+    for task in TASKS:
+        batch = battery.sample(4, tasks=[task],
+                               generator=torch.Generator().manual_seed(8))
+        for i, ev in enumerate(batch.events):
+            aud = batch.auditory[i]
+            assert aud[:ev["go_off"], CUE_CHANNEL[task]].all(), "cue must be on"
+            assert aud[:ev["go_on"], GO_CHANNEL].sum() == 0, "go fired too early"
+            assert aud[ev["go_on"]:ev["go_off"], GO_CHANNEL].all(), "go must be on"
+
+
+# ── wiring of inputs and readout ─────────────────────────────────────────────
+def test_sensory_inputs_and_readout_are_where_the_brief_says(model):
+    assert model.visual_regions == ["LGB_L", "LGB_R"]
+    assert model.auditory_regions == ["MGB_L", "MGB_R"]
+    assert model.readout_regions == ["M1_L", "M1_R"]
+    assert model.readout.in_features == 2 * UNITS
+
+
+def test_no_dense_region_by_region_matrix(model):
+    """Guards the index_add/bmm design against a regression into a dense N*N."""
+    n, u = model.n_regions, model.units
+    budget = (n * u) ** 2
+    for name, p in model.named_parameters():
+        assert p.numel() < budget / 4, f"{name} looks like a dense NxN matrix"
+    assert model.W_tract.shape == (model.n_edges, u, u)
+    assert model.W_rec.shape == (n, u, u)
