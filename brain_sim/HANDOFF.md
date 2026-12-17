@@ -79,9 +79,12 @@ what is breaking it.
 Already implemented and tested, off by default:
 
 ```bash
-python -m brain_sim.run train --seed 0 --steps 3000 --adaptation
-python -m brain_sim.run train --seed 1 --steps 3000 --adaptation
+python -m brain_sim.run train --seed 0 --steps 3000 --adaptation --out brain_sim/_runs/a3_s0.pt
+python -m brain_sim.run train --seed 1 --steps 3000 --adaptation --out brain_sim/_runs/a3_s1.pt
 ```
+
+`--out` is not optional here: without it `train()` falls back to
+`_runs/seed<N>.pt` and would overwrite the stage-1a checkpoints.
 
 Mechanism (`BrainRNN`, `adaptation=True`): each unit keeps a slow trace of its
 own recent output, `a <- 0.9*a + 0.1*rate`, and `gain * a` is subtracted from
