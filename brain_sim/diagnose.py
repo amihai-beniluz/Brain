@@ -265,3 +265,140 @@ def print_timecourse_report(rep: Dict) -> None:
         for var in ("item1", "item2", "item2_diff", "same"):
             print(f"  {name:<15}{var[:7]:<7}"
                   + "".join(f"{v * 100:>4.0f}" for v in tc[var]))
+
+
+def _ridge_fit(X: torch.Tensor, y: torch.Tensor, n_classes: int,
+               ridge: float) -> torch.Tensor:
+    Xd = torch.cat([X, torch.ones(X.shape[0], 1)], dim=1)
+    Y = torch.nn.functional.one_hot(y, n_classes).float()
+    gram = Xd.T @ Xd + ridge * torch.eye(Xd.shape[1])
+    return torch.linalg.solve(gram, Xd.T @ Y)
+
+
+def _ridge_score(W: torch.Tensor, X: torch.Tensor, y: torch.Tensor) -> float:
+    Xd = torch.cat([X, torch.ones(X.shape[0], 1)], dim=1)
+    return ((Xd @ W).argmax(dim=1) == y).float().mean().item()
+
+
+@torch.no_grad()
+def cross_delay_decoding(model: BrainRNN, trials: int = 512, seed: int = 4242,
+                         noise_seed: int = 0,
+                         train_delay: Tuple[int, int] = (4, 30),
+                         test_delay: Tuple[int, int] = (35, 45),
+                         ridge: float = 1.0,
+                         window: Tuple[int, int] = (6, 13),
+                         bins: Sequence[Tuple[int, int]] = ((4, 12), (13, 21),
+                                                            (22, 30))) -> Dict:
+    """
+    Lost, or drifted? Decoders for item 1 and same/diff, single steps from
+    probe onset, ridge 1. All scored on the *same* held-out second half of the
+    long-delay trials unless marked "trained":
+
+    * ``within``: fitted on the first half of long-delay trials.
+    * ``cross``: fitted on the first half of trained-delay trials.
+    * ``cross_rc``: as cross, but each pass's features are re-centred on that
+      pass's own first-half mean, so a plain offset (e.g. a different
+      adaptation baseline) cannot pass for a change of format.
+    * ``trained``: fitted and scored on trained-delay trials; also split by
+      delay bin to see whether the code already drifts within 4-30.
+
+    The two passes share trial and noise seeds, so trial *i* has the same items
+    in both and only the delay differs (asserted). The primary figure is the
+    average over ``window`` (steps 6-13, where TA item 1 declines and same/diff
+    forms); per-step rows are descriptive. Pre-registered: drift needs
+    within - cross_rc >= 10 points in that window average.
+    """
+    model.eval()
+    base = TaskTiming()
+    span = base.probe + base.response
+    wanted = [r for pair in PROBE_REGIONS.values() for r in pair
+              if r in model.sim.index]
+    passes = {}
+    for tag, (lo, hi) in (("train", train_delay), ("test", test_delay)):
+        batch = TaskBattery(base.with_delay(lo, hi)).sample(
+            trials, tasks=["match"],
+            generator=torch.Generator().manual_seed(seed),
+            catch_fraction=0.0)
+        torch.manual_seed(noise_seed)
+        passes[tag] = (batch, model.region_rates(batch.visual, batch.auditory,
+                                                 wanted))
+    btr, bte = passes["train"][0], passes["test"][0]
+    assert torch.equal(btr.item, bte.item)
+    assert torch.equal(btr.probe_item, bte.probe_item)
+
+    h = trials // 2
+    delays = torch.tensor([ev["delay_off"] - ev["delay_on"]
+                           for ev in btr.events])
+    bin_masks = [((delays[h:] >= lo) & (delays[h:] <= hi)) for lo, hi in bins]
+
+    def X_at(tag, pair, k):
+        batch, traces = passes[tag]
+        return torch.cat([torch.stack([
+            traces[r][i, ev["probe_on"] + k, :]
+            for i, ev in enumerate(batch.events)]) for r in pair
+            if r in traces], dim=1)
+
+    labels = {"item1": (btr.item, N_ITEMS),
+              "same": ((btr.item == btr.probe_item).long(), 2)}
+    modes = ("trained", "within", "cross", "cross_rc")
+    out: Dict = {"span": span, "timing": base, "train_delay": train_delay,
+                 "test_delay": test_delay, "window": window, "bins": list(bins),
+                 "bin_counts": [int(m.sum()) for m in bin_masks], "rows": {}}
+    for name, pair in PROBE_REGIONS.items():
+        row = {f"{v}_{m}": [] for v in labels for m in modes}
+        row.update({f"{v}_bin": [[] for _ in bins] for v in labels})
+        for k in range(span):
+            Xtr, Xte = X_at("train", pair, k), X_at("test", pair, k)
+            Xtr_c, Xte_c = Xtr - Xtr[:h].mean(0), Xte - Xte[:h].mean(0)
+            for v, (y, n) in labels.items():
+                Wc = _ridge_fit(Xtr[:h], y[:h], n, ridge)
+                Wr = _ridge_fit(Xtr_c[:h], y[:h], n, ridge)
+                Ww = _ridge_fit(Xte[:h], y[:h], n, ridge)
+                row[f"{v}_trained"].append(_ridge_score(Wc, Xtr[h:], y[h:]))
+                row[f"{v}_within"].append(_ridge_score(Ww, Xte[h:], y[h:]))
+                row[f"{v}_cross"].append(_ridge_score(Wc, Xte[h:], y[h:]))
+                row[f"{v}_cross_rc"].append(_ridge_score(Wr, Xte_c[h:], y[h:]))
+                for j, m in enumerate(bin_masks):
+                    row[f"{v}_bin"][j].append(
+                        _ridge_score(Wc, Xtr[h:][m], y[h:][m]))
+        lo, hi = window
+        row["window"] = {key: sum(vals[lo:hi + 1]) / (hi - lo + 1)
+                         for key, vals in row.items()
+                         if key.endswith(modes)}
+        row["window_bins"] = {v: [sum(b[lo:hi + 1]) / (hi - lo + 1)
+                                  for b in row[f"{v}_bin"]] for v in labels}
+        out["rows"][name] = row
+    return out
+
+
+def print_cross_delay_report(rep: Dict) -> None:
+    T, span = rep["timing"], rep["span"]
+    lo, hi = rep["train_delay"]
+    tlo, thi = rep["test_delay"]
+    wlo, whi = rep["window"]
+    print(f"  trained = fit and score on {lo}-{hi}; within = fit and score on "
+          f"{tlo}-{thi}; cross = fit on {lo}-{hi}, score on {tlo}-{thi}; "
+          f"cross_rc = cross with each pass re-centred. Ridge 1, single steps.")
+    print(f"\n  [primary: average over steps {wlo}-{whi} from probe onset; "
+          f"drift needs within - cross_rc >= 10 points]")
+    bl = "  ".join(f"{a}-{b} (n={n})" for (a, b), n
+                   in zip(rep["bins"], rep["bin_counts"]))
+    print(f"  {'region':<16}{'var':<7}{'trained':>8}{'within':>8}{'cross':>8}"
+          f"{'cross_rc':>9}{'w - rc':>8}   trained by delay bin: {bl}")
+    for name, row in rep["rows"].items():
+        w = row["window"]
+        for v in ("item1", "same"):
+            bins = " / ".join(f"{x:.1%}" for x in row["window_bins"][v])
+            print(f"  {name:<16}{v:<7}{w[v + '_trained']:>8.1%}"
+                  f"{w[v + '_within']:>8.1%}{w[v + '_cross']:>8.1%}"
+                  f"{w[v + '_cross_rc']:>9.1%}"
+                  f"{(w[v + '_within'] - w[v + '_cross_rc']) * 100:>+7.1f}"
+                  f"   {bins}")
+    print(f"\n  [per step, descriptive; probe = 0-{T.probe - 1}, go at "
+          f"{T.probe}, scored from {T.probe + T.response_unscored}]")
+    print("  " + " " * 30 + "".join(f"{k:>4}" for k in range(span)))
+    for name, row in rep["rows"].items():
+        for v in ("item1", "same"):
+            for m in ("trained", "within", "cross", "cross_rc"):
+                print(f"  {name[:14]:<15}{v:<6}{m:<9}".ljust(32)
+                      + "".join(f"{x * 100:>4.0f}" for x in row[f"{v}_{m}"]))

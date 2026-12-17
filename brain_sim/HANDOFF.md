@@ -269,13 +269,69 @@ Seed 0, same 512-trial design (behaviour 64.1 % on this pass vs 68.1 % in the
   held-out; TA same/diff 60-64 %, M1 45-50 %), so it neither supports nor
   contradicts this.
 
-**Open diagnostic (cheap, no training):** train item-1 and same/diff decoders on
-trained-delay activity and test them on long-delay activity. That separates
-"item 1 is lost" from "item 1's code has drifted out of the format the
-comparison learned".
+### Follow-up 3 — lost or drifted? (`_runs/a3_crossdelay_s*.txt`)
 
-Status is unchanged: match is not met and no fourth attempt has been made. Any
-fix aimed at the read-out or at timing is a new idea and needs the user's decision.
+```bash
+python -m brain_sim.run decode --ckpt brain_sim/_runs/a3_s0.pt --cross-delay
+```
+
+Item-1 and same/diff decoders, single steps, ridge 1. All are scored on the same
+held-out long-delay trials. `within` is fitted on 35-45. `cross` is fitted on
+4-30. `cross_rc` is cross with each pass re-centred on its own mean, so a plain
+offset cannot pass for a change of format. The two passes share trial and noise
+seeds (asserted). Pre-registered: the primary figure is the average over steps
+6-13 from probe onset, and drift needs within − cross_rc ≥ 10 points. As a
+reproduction check, the same/diff `trained` and `within` rows match the
+time-course files exactly.
+
+Seed 0, steps 6-13:
+
+| region | var | trained (4-30) | within | cross | cross_rc | within − cross_rc |
+|---|---|---|---|---|---|---|
+| Temporal_Assoc | item 1 | 93.9 % | 87.5 % | 58.5 % | 63.0 % | **+24.4** |
+| PFC | item 1 | 98.7 % | 98.9 % | 50.4 % | 58.5 % | **+40.4** |
+| M1 | item 1 | 77.5 % | 77.8 % | 22.2 % | 33.4 % | **+44.4** |
+| Temporal_Assoc | same | 83.6 % | 69.7 % | 61.7 % | 64.5 % | +5.3 |
+| PFC | same | 71.8 % | 65.5 % | 59.4 % | 60.4 % | +5.1 |
+| M1 | same | 56.4 % | 54.0 % | 49.6 % | 51.4 % | +2.6 |
+
+* **At long delays item 1 has drifted, not been lost** (s0). Each region holds
+  it as well as at trained delays when read with its own decoder, but the
+  trained-delay code reads it poorly. PFC cross_rc is 51 % at probe onset
+  against 100 % within. In TA, item 1 is *also* partly lost after the probe
+  (within 96 → 77 % over steps 6-13).
+* **The same/diff format is stable** (below the bar). The comparison is weaker at
+  long delays but read the same way. That it is weaker *because* item 1 drifted
+  is a correlation, not shown.
+* **Whether drift is gradual inside 4-30 is not settled.** The binned "trained"
+  scores use a decoder fitted on all of 4-30, so they cannot measure it. s1 TA
+  bins already fall to 70.8 % at 22-30.
+* s1, reported only: TA item 1 drifts (+28.6), PFC much less (cross 87.7 %,
+  +12.5). Drift does not explain s1, which fails at trained delays too.
+
+### Training logs: both seeds sat on the same plateau
+
+Post-go loss in `_runs/a3_s1.log` is flat at 0.24-0.25 from step 1250 to 3000.
+`a3_s0` sits on the same ~0.243 plateau until about step 2450. It then falls to
+0.14-0.17 by steps 2800-3000 while OneCycle anneals the learning rate to ~0.
+Seed 0's 81 % is therefore an escape still under way when training stopped.
+Seed 1 is not unstable; it never escaped. Attempt 1 (no adaptation, 3000
+steps) never escaped either. In-batch `match`/`now`/`recall` percentages in the
+logs appear to count catch trials as errors, so use the loss columns, not those.
+
+### User decisions (2026-12-18)
+
+1. **The 85 % match bar applies at delays 35-45 too.** No change to the
+   acceptance test, and training on delays up to 45 is not approved. Note: perfect
+   transfer to M1 alone could reach only TA's 75-78 % at 35-45.
+2. **Approved as attempt 4:** continue `a3_s0` with the learning rate raised
+   again, after verifying that `train()` resumes correctly. No other fixes.
+
+Before attempt 4, three training-free diagnostics:
+1. drift within the trained range (fit on 4-21, score on 22-30; fit on 4-12,
+   score on 13-21);
+2. a Premotor/SMA decode, to find which link between regions loses same/diff;
+3. the cross-delay decode on `a1_s0.pt` (no adaptation).
 
 ## Attempt 3 — activity-dependent adaptation: what was run
 
@@ -335,4 +391,5 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | `a3_timecourse_s0.txt`, `a3_timecourse_s1.txt` | response-window / step-by-step decode, both attempt-3 checkpoints |
 | `a3_timecourse_v2_s0.txt`, `a3_timecourse_v2_s1.txt` | same plus item 2 on different trials and group-residualised (reproduces the above exactly) |
 | `a3_timecourse_long_s0.txt`, `a3_timecourse_long_s1.txt` | v2 time course at delays 35-45 |
+| `a3_crossdelay_s0.txt`, `a3_crossdelay_s1.txt` | lost-vs-drifted: item-1 / same-diff decoders fitted on 4-30, tested on 35-45 |
 | `seed0.pt`, `seed1.pt` | stage-1a checkpoints, old task regime — not comparable |

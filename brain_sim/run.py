@@ -20,7 +20,8 @@ import torch
 import torch.nn.functional as F
 
 from .core import build_sim_graph, SimGraph
-from .diagnose import (match_timecourse, print_decoding_table,
+from .diagnose import (cross_delay_decoding, match_timecourse,
+                       print_cross_delay_report, print_decoding_table,
                        print_timecourse_report, probe_time_decoding)
 from .model import BrainRNN
 from .tasks import (CATCH_FRACTION, N_CLASSES, TASKS, TaskBattery, TaskTiming,
@@ -352,6 +353,9 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     d.add_argument("--timecourse", action="store_true",
                    help="one seeded pass: both windows, step-by-step decode, "
                         "behaviour on the same trials, shuffled control")
+    d.add_argument("--cross-delay", action="store_true",
+                   help="fit item-1 and same/diff decoders on delays 4-30, "
+                        "test on 35-45 (lost vs drifted)")
     d.add_argument("--delay", type=int, nargs=2, default=None,
                    metavar=("MIN", "MAX"),
                    help="delay range for --timecourse (default: trained 4-30)")
@@ -382,6 +386,10 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         panel = ({" ".join(a.regions): tuple(a.regions)} if a.regions else None)
         print(f"[lesion] {a.ckpt} (seed {ckpt['seed']}), {a.trials} trials/task")
         print_lesion_table(lesion_sweep(model, trials=a.trials, panel=panel))
+    elif a.cmd == "decode" and a.cross_delay:
+        print(f"[decode --cross-delay] {a.ckpt} (seed {ckpt['seed']}) — "
+              f"match trials, {a.trials} per delay range")
+        print_cross_delay_report(cross_delay_decoding(model, trials=a.trials))
     elif a.cmd == "decode" and a.timecourse:
         print(f"[decode --timecourse] {a.ckpt} (seed {ckpt['seed']}) — match "
               f"trials, held-out half of {a.trials} trials")
