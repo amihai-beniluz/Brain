@@ -59,12 +59,16 @@ class BrainRNN(nn.Module):
         noise: float = 0.05,
         n_classes: int = N_CLASSES,
         seed: Optional[int] = None,
+        adaptation: bool = False,
+        adapt_beta: float = 0.1,
     ):
         super().__init__()
         self.sim = sim
         self.units = units
         self.alpha = alpha
         self.noise = noise
+        self.adaptation = bool(adaptation)
+        self.adapt_beta = adapt_beta
         self.n_regions = sim.n_regions
         self.n_edges = sim.n_edges
 
@@ -100,6 +104,13 @@ class BrainRNN(nn.Module):
         self.W_tract = nn.Parameter(randn(self.n_edges, units, units).abs() / scale)
 
         self.bias = nn.Parameter(torch.zeros(self.n_regions, units))
+
+        # Activity-dependent adaptation: a slow trace of each unit's own recent
+        # output is subtracted from its drive, so a unit that has been firing
+        # hard responds less to the same input. One learnable gain per region
+        # (stored as a raw value and passed through softplus, so the feedback
+        # can only ever be negative — adaptation, never runaway excitation).
+        self.adapt_gain_raw = nn.Parameter(torch.full((self.n_regions, 1), -1.0))
 
         # ── sensory inputs: vision only to LGB, hearing only to MGB ──────────
         self.visual_regions = [r for r in VISUAL_INPUT_REGIONS if r in sim.index]
@@ -171,10 +182,19 @@ class BrainRNN(nn.Module):
         return torch.where(self.is_modulatory, self.W_tract,
                            self.signed_sign * magnitude)
 
+    def adapt_gain(self) -> torch.Tensor:
+        """Per-region adaptation strength, constrained to be non-negative."""
+        return torch.nn.functional.softplus(self.adapt_gain_raw)
+
     def step(self, x: torch.Tensor, visual_t: torch.Tensor,
-             auditory_t: torch.Tensor, record: Optional[Recording] = None
-             ) -> torch.Tensor:
-        """Advance the state one step. ``x`` is ``(B, N, units)``."""
+             auditory_t: torch.Tensor, record: Optional[Recording] = None,
+             a: Optional[torch.Tensor] = None):
+        """
+        Advance the state one step. ``x`` is ``(B, N, units)``.
+
+        Returns ``x_next`` when adaptation is off, and ``(x_next, a_next)`` when
+        it is on, where ``a`` is the slow trace of recent activity.
+        """
         B = x.shape[0]
         r = self.rate(x)
 
@@ -212,6 +232,10 @@ class BrainRNN(nn.Module):
                            torch.einsum("bc,icu->biu", auditory_t, self.W_auditory))
 
         total = gain * (rec + tract_in + ext) + self.bias
+        if self.adaptation:
+            if a is None:
+                a = torch.zeros_like(x)
+            total = total - self.adapt_gain() * a
         x_next = (1.0 - self.alpha) * x + self.alpha * total
         if self.noise:
             x_next = x_next + self.noise * torch.randn_like(x_next)
@@ -222,6 +246,9 @@ class BrainRNN(nn.Module):
             # which would make every recorded excitatory flow read as 0.0.
             record.append(self.rate(x_next)[0].mean(dim=-1).detach(),
                           raw_in[:, 0, :].mean(dim=-1).detach())
+        if self.adaptation:
+            a_next = (1.0 - self.adapt_beta) * a + self.adapt_beta * self.rate(x_next)
+            return x_next, a_next
         return x_next
 
     # ── full trial ───────────────────────────────────────────────────────────
@@ -236,12 +263,14 @@ class BrainRNN(nn.Module):
         """
         B, T, _ = visual.shape
         x = visual.new_zeros(B, self.n_regions, self.units)
+        a = torch.zeros_like(x) if self.adaptation else None
         rec = Recording(regions=list(self.sim.regions),
                         edges=[e.key for e in self.sim.edges]) if record else None
 
         logits = []
         for t in range(T):
-            x = self.step(x, visual[:, t], auditory[:, t], record=rec)
+            out_t = self.step(x, visual[:, t], auditory[:, t], record=rec, a=a)
+            x, a = out_t if self.adaptation else (out_t, None)
             r = self.rate(x)
             m1 = r.index_select(1, self.readout_idx).reshape(B, -1)
             logits.append(self.readout(m1))
@@ -260,9 +289,11 @@ class BrainRNN(nn.Module):
         idx = torch.tensor(self.sim.indices(list(regions)), dtype=torch.long)
         B, T, _ = visual.shape
         x = visual.new_zeros(B, self.n_regions, self.units)
+        a = torch.zeros_like(x) if self.adaptation else None
         traces = []
         for t in range(T):
-            x = self.step(x, visual[:, t], auditory[:, t])
+            out_t = self.step(x, visual[:, t], auditory[:, t], a=a)
+            x, a = out_t if self.adaptation else (out_t, None)
             traces.append(self.rate(x).index_select(1, idx))
         stacked = torch.stack(traces, dim=1)                 # (B, T, len(idx), U)
         return {r: stacked[:, :, i, :] for i, r in enumerate(regions)}

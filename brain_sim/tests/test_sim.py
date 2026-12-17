@@ -20,7 +20,7 @@ from brain_sim.core import (DROP_GROUPS, DROP_NODES, DROP_REGIONS,
                             build_sim_graph)
 from brain_sim.model import BrainRNN
 from brain_sim.run import record_trial
-from brain_sim.tasks import N_ITEMS, TaskBattery
+from brain_sim.tasks import N_ITEMS, TaskBattery, accuracy
 
 UNITS = 32
 SEED = 0
@@ -174,7 +174,7 @@ def test_item_identity_is_decodable_from_pfc_at_init(sim, seed):
     model.eval()
     battery = TaskBattery()
     gen = torch.Generator().manual_seed(1000 + seed)
-    batch = battery.sample(256, tasks=["now"], generator=gen)
+    batch = battery.sample(256, tasks=["now"], generator=gen, catch_fraction=0.0)
 
     with torch.no_grad():
         traces = model.region_rates(batch.visual, batch.auditory, ["PFC_L"])["PFC_L"]
@@ -232,12 +232,15 @@ def test_trial_structure_matches_the_brief():
     battery = TaskBattery()
     batch = battery.sample(48, generator=torch.Generator().manual_seed(2))
     T = battery.timing
+    assert (T.delay_min, T.delay_max) == (4, 30), "delays must be drawn from 4-30"
     for i, ev in enumerate(batch.events):
         delay = int(batch.delay[i])
         assert T.delay_min <= delay <= T.delay_max
         assert ev["item_off"] - ev["item_on"] == T.item == 6
         assert ev["delay_off"] - ev["delay_on"] == delay
         assert ev["probe_off"] - ev["probe_on"] == T.probe == 6
+        if bool(batch.is_catch[i]):
+            continue                      # checked by the catch-trial tests
         assert ev["go_off"] - ev["go_on"] == T.response == 14
         assert ev["scored_on"] - ev["go_on"] == T.response_unscored == 7
         # scored response window is the last 7 steps
@@ -247,11 +250,70 @@ def test_trial_structure_matches_the_brief():
         assert bool(batch.pre_mask[i, :ev["go_on"]].all())
 
 
+def test_delays_cover_the_whole_four_to_thirty_range():
+    """A uniform draw, not a narrow band dressed up as one."""
+    battery = TaskBattery()
+    batch = battery.sample(600, generator=torch.Generator().manual_seed(21))
+    delays = batch.delay
+    assert int(delays.min()) <= 5, f"shortest delay drawn was {int(delays.min())}"
+    assert int(delays.max()) >= 29, f"longest delay drawn was {int(delays.max())}"
+    assert 15.0 < float(delays.float().mean()) < 19.0, "draw is not uniform on 4-30"
+
+
+def test_catch_trials_have_no_go_and_demand_silence_throughout():
+    from brain_sim.tasks import GO_CHANNEL, SILENT
+    battery = TaskBattery()
+    batch = battery.sample(200, generator=torch.Generator().manual_seed(22))
+    n_catch = int(batch.is_catch.sum())
+    assert 0.10 * 200 <= n_catch <= 0.20 * 200, f"{n_catch}/200 catch trials"
+
+    for i, ev in enumerate(batch.events):
+        if not bool(batch.is_catch[i]):
+            continue
+        assert ev["go_on"] == -1 and ev["scored_on"] == -1
+        # the "go" channel never fires
+        assert float(batch.auditory[i, :, GO_CHANNEL].sum()) == 0.0
+        # SILENT is the target for every step, and every step is scored
+        assert bool((batch.target[i, :ev["go_off"]] == SILENT).all())
+        assert bool(batch.pre_mask[i, :ev["go_off"]].all())
+        assert int(batch.post_mask[i].sum()) == 0, "catch trials have no answer"
+        assert int(batch.answer[i]) == SILENT
+
+
+def test_catch_trials_are_scored_by_staying_silent():
+    """catch_success must reward silence and punish a single spoken step."""
+    from brain_sim.tasks import SILENT, catch_success
+    battery = TaskBattery()
+    batch = battery.sample(32, generator=torch.Generator().manual_seed(23))
+    n_catch = int(batch.is_catch.sum())
+    assert n_catch > 0
+
+    silent = torch.full((batch.batch_size, batch.steps, 9), -5.0)
+    silent[:, :, SILENT] = 5.0
+    assert float(catch_success(silent, batch).mean()) == 1.0
+
+    spoke = silent.clone()
+    spoke[:, 3, SILENT] = -5.0          # one step of speech, on every trial
+    spoke[:, 3, 0] = 5.0
+    assert float(catch_success(spoke, batch).mean()) == 0.0
+
+
+def test_accuracy_ignores_catch_trials():
+    battery = TaskBattery()
+    batch = battery.sample(32, generator=torch.Generator().manual_seed(24))
+    perfect = torch.zeros(batch.batch_size, batch.steps, 9)
+    for i in range(batch.batch_size):
+        perfect[i, :, int(batch.answer[i])] = 10.0
+    acc = accuracy(perfect, batch)
+    assert float(acc[batch.is_catch].sum()) == 0.0, "catch trials must not score"
+    assert float(acc[~batch.is_catch].mean()) == 1.0
+
+
 def test_now_keeps_the_item_visible_and_recall_does_not():
     battery = TaskBattery()
     gen = torch.Generator().manual_seed(4)
-    now = battery.sample(8, tasks=["now"], generator=gen)
-    recall = battery.sample(8, tasks=["recall"], generator=gen)
+    now = battery.sample(8, tasks=["now"], generator=gen, catch_fraction=0.0)
+    recall = battery.sample(8, tasks=["recall"], generator=gen, catch_fraction=0.0)
     for i, ev in enumerate(now.events):
         assert now.visual[i, ev["go_on"]:ev["go_off"]].sum() > 0, \
             "now: item should stay visible while answering"
@@ -263,7 +325,8 @@ def test_now_keeps_the_item_visible_and_recall_does_not():
 
 def test_match_presents_a_second_item_in_the_probe_window():
     battery = TaskBattery()
-    batch = battery.sample(32, tasks=["match"], generator=torch.Generator().manual_seed(6))
+    batch = battery.sample(32, tasks=["match"], generator=torch.Generator().manual_seed(6),
+                           catch_fraction=0.0)
     seen_same, seen_diff = False, False
     for i, ev in enumerate(batch.events):
         probe = batch.visual[i, ev["probe_on"]:ev["probe_off"]]
@@ -282,7 +345,8 @@ def test_auditory_carries_cue_and_go_only():
     battery = TaskBattery()
     for task in TASKS:
         batch = battery.sample(4, tasks=[task],
-                               generator=torch.Generator().manual_seed(8))
+                               generator=torch.Generator().manual_seed(8),
+                               catch_fraction=0.0)
         for i, ev in enumerate(batch.events):
             aud = batch.auditory[i]
             assert aud[:ev["go_off"], CUE_CHANNEL[task]].all(), "cue must be on"
@@ -306,3 +370,74 @@ def test_no_dense_region_by_region_matrix(model):
         assert p.numel() < budget / 4, f"{name} looks like a dense NxN matrix"
     assert model.W_tract.shape == (model.n_edges, u, u)
     assert model.W_rec.shape == (n, u, u)
+
+
+# ── curriculum schedule (attempt 2 of the match fix) ─────────────────────────
+def test_curriculum_widens_the_delay_range_and_ends_at_the_full_one():
+    from brain_sim.run import curriculum_timing
+    final = TaskBattery().timing
+    first = curriculum_timing(1, 1000, final)
+    mid = curriculum_timing(250, 1000, final)
+    end = curriculum_timing(500, 1000, final)
+    late = curriculum_timing(900, 1000, final)
+
+    assert first.delay_min == final.delay_min, "the short end must never move"
+    assert first.delay_max < mid.delay_max < end.delay_max, "range must widen"
+    assert end.delay_max == final.delay_max, "must reach the full range"
+    assert late.delay_max == final.delay_max, "and stay there"
+
+
+# ── adaptation (attempt 3 of the match fix) ──────────────────────────────────
+def test_adaptation_reduces_the_response_of_a_recently_active_unit(sim):
+    """
+    The mechanism has to actually adapt: driven with a constant input, a network
+    with adaptation must end up quieter than the same network without it.
+    """
+    torch.manual_seed(SEED)
+    plain = BrainRNN(sim, units=UNITS, seed=SEED, adaptation=False)
+    adapt = BrainRNN(sim, units=UNITS, seed=SEED, adaptation=True)
+    adapt.load_state_dict(plain.state_dict(), strict=False)
+    plain.noise = adapt.noise = 0.0          # deterministic comparison
+    plain.eval(), adapt.eval()
+
+    battery = TaskBattery()
+    batch = battery.sample(4, tasks=["now"], generator=torch.Generator().manual_seed(31),
+                           catch_fraction=0.0)
+    with torch.no_grad():
+        _, rec_plain = plain(batch.visual, batch.auditory, record=True)
+        _, rec_adapt = adapt(batch.visual, batch.auditory, record=True)
+
+    tail_plain = torch.tensor(rec_plain.rates)[-10:].mean()
+    tail_adapt = torch.tensor(rec_adapt.rates)[-10:].mean()
+    assert tail_adapt < tail_plain, (
+        f"adaptation did not quieten the network "
+        f"(plain {tail_plain:.4f} vs adapted {tail_adapt:.4f})"
+    )
+    assert float(adapt.adapt_gain().min()) >= 0.0, "adaptation must never excite"
+
+
+def test_adaptation_off_by_default_changes_nothing(sim):
+    torch.manual_seed(SEED)
+    m = BrainRNN(sim, units=UNITS, seed=SEED)
+    assert m.adaptation is False
+    battery = TaskBattery()
+    batch = battery.sample(2, generator=torch.Generator().manual_seed(32))
+    with torch.no_grad():
+        out = m(batch.visual, batch.auditory)
+    assert out.shape == (2, batch.steps, 9)
+
+
+# ── the decoding diagnosis itself ────────────────────────────────────────────
+def test_probe_time_decoding_reports_all_three_regions(sim, model):
+    """
+    Cheap structural check on the diagnosis (not on its numbers): it must report
+    item 1, item 2 and same/different for each of the three regions, decoded
+    from held-out trials.
+    """
+    from brain_sim.diagnose import PROBE_REGIONS, probe_time_decoding
+    rows = probe_time_decoding(model, trials=64, seed=33)
+    assert [r["region"] for r in rows] == list(PROBE_REGIONS)
+    for row in rows:
+        assert row["units"] == 2 * UNITS, "both hemispheres should be decoded"
+        for key in ("item1", "item2", "same"):
+            assert 0.0 <= row[key] <= 1.0

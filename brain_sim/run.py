@@ -20,9 +20,10 @@ import torch
 import torch.nn.functional as F
 
 from .core import build_sim_graph, SimGraph
+from .diagnose import print_decoding_table, probe_time_decoding
 from .model import BrainRNN
-from .tasks import (N_CLASSES, TASKS, TaskBattery, TaskTiming, accuracy,
-                    silence_rate)
+from .tasks import (CATCH_FRACTION, N_CLASSES, TASKS, TaskBattery, TaskTiming,
+                    accuracy, catch_success, silence_rate)
 
 RUN_DIR = os.path.join(os.path.dirname(__file__), "_runs")
 
@@ -80,6 +81,7 @@ def save_checkpoint(path: str, model: BrainRNN, seed: int, meta: Dict) -> None:
         "alpha": model.alpha,
         "noise": model.noise,
         "seed": seed,
+        "adaptation": bool(model.adaptation),
         "regions": list(model.sim.regions),
         "meta": meta,
     }, path)
@@ -91,7 +93,8 @@ def load_checkpoint(path: str, sim: Optional[SimGraph] = None):
     if list(sim.regions) != list(ckpt["regions"]):
         raise RuntimeError("checkpoint was trained on a different sub-network")
     model = BrainRNN(sim, units=ckpt["units"], alpha=ckpt["alpha"],
-                     noise=ckpt["noise"], n_classes=N_CLASSES, seed=ckpt["seed"])
+                     noise=ckpt["noise"], n_classes=N_CLASSES, seed=ckpt["seed"],
+                     adaptation=bool(ckpt.get("adaptation", False)))
     model.load_state_dict(ckpt["state_dict"])
     model.eval()
     return model, ckpt
@@ -100,13 +103,21 @@ def load_checkpoint(path: str, sim: Optional[SimGraph] = None):
 # ── evaluation ───────────────────────────────────────────────────────────────
 @torch.no_grad()
 def evaluate(model: BrainRNN, timing: TaskTiming, trials: int = 256,
-             seed: int = 9_999, batch_size: int = 64) -> Dict[str, float]:
-    """Per-task accuracy on freshly sampled trials."""
+             seed: int = 9_999, batch_size: int = 64,
+             catch_fraction: float = CATCH_FRACTION) -> Dict[str, float]:
+    """
+    Per-task accuracy on freshly sampled trials.
+
+    Accuracy is measured on non-catch trials only; catch trials are scored
+    separately by whether the network stayed silent for the whole trial, and
+    the silence figure covers every scored pre-"go" step of both kinds.
+    """
     model.eval()
-    battery = TaskBattery(timing)
+    battery = TaskBattery(timing, catch_fraction=catch_fraction)
     out: Dict[str, float] = {}
+    all_catch: List[torch.Tensor] = []
     for task in TASKS:
-        hits, n, silence = 0.0, 0, 0.0
+        hits, n_scored, silence_hits, silence_steps = 0.0, 0, 0.0, 0
         gen = torch.Generator().manual_seed(seed + hash(task) % 1000)
         done = 0
         while done < trials:
@@ -114,38 +125,67 @@ def evaluate(model: BrainRNN, timing: TaskTiming, trials: int = 256,
             batch = battery.sample(take, tasks=[task], generator=gen)
             logits = model(batch.visual, batch.auditory)
             hits += accuracy(logits, batch).sum().item()
-            silence += silence_rate(logits, batch).item() * take
-            n += take
+            n_scored += int((~batch.is_catch).sum())
+            pred = logits.argmax(dim=-1)
+            silence_hits += float(((pred == 8) & batch.pre_mask).sum())
+            silence_steps += int(batch.pre_mask.sum())
+            all_catch.append(catch_success(logits, batch))
             done += take
-        out[task] = hits / n
-        out[f"{task}_silence"] = silence / n
+        out[task] = hits / max(n_scored, 1)
+        out[f"{task}_silence"] = silence_hits / max(silence_steps, 1)
+    catch = torch.cat(all_catch) if all_catch else torch.zeros(0)
+    out["catch"] = float(catch.mean()) if catch.numel() else float("nan")
+    out["catch_n"] = float(catch.numel())
     return out
 
 
 def _fmt_eval(name: str, res: Dict[str, float]) -> str:
     cells = "  ".join(f"{t}={res[t]:6.1%}" for t in TASKS)
     sil = "  ".join(f"{t}={res[t + '_silence']:5.1%}" for t in TASKS)
-    return f"  {name:<22} {cells}   | silent-before-go  {sil}"
+    catch = f"catch={res['catch']:5.1%}" if res["catch"] == res["catch"] else "catch=  n/a"
+    return (f"  {name:<22} {cells}   | silent-before-go  {sil}   | "
+            f"{catch} (n={int(res['catch_n'])})")
 
 
 # ── training ─────────────────────────────────────────────────────────────────
+def curriculum_timing(step: int, steps: int, final: TaskTiming,
+                      warmup: float = 0.5) -> TaskTiming:
+    """
+    Delay range for a curriculum run: start at the shortest delays and widen the
+    upper bound linearly until ``warmup`` of training has elapsed, then train on
+    the full range for the rest. The lower bound never moves, so short delays
+    are never dropped and the network cannot forget them.
+    """
+    if warmup <= 0:
+        return final
+    frac = min(1.0, step / max(1.0, steps * warmup))
+    span = final.delay_max - final.delay_min
+    hi = final.delay_min + int(round(frac * span))
+    return final.with_delay(final.delay_min, max(final.delay_min, hi))
+
+
 def train(seed: int = 0, steps: int = 1000, batch_size: int = 64,
           lr: float = 3e-3, grad_clip: float = 1.0, out: Optional[str] = None,
           sim: Optional[SimGraph] = None, log_every: int = 50,
-          tasks: Optional[Sequence[str]] = None) -> BrainRNN:
+          tasks: Optional[Sequence[str]] = None,
+          curriculum: bool = False, adaptation: bool = False) -> BrainRNN:
     sim = sim or build_sim_graph(verbose=True)
     torch.manual_seed(seed)
-    model = BrainRNN(sim, seed=seed)
-    battery = TaskBattery()
+    model = BrainRNN(sim, seed=seed, adaptation=adaptation)
+    final_timing = TaskTiming()
+    battery = TaskBattery(final_timing)
     gen = torch.Generator().manual_seed(seed + 1)
 
     opt = torch.optim.Adam(model.parameters(), lr=lr)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=lr, total_steps=steps)
 
     print(f"[train] seed={seed} steps={steps} batch={batch_size} lr={lr} "
+          f"curriculum={curriculum} adaptation={adaptation} "
           f"params={sum(p.numel() for p in model.parameters()):,}")
     model.train()
     for step in range(1, steps + 1):
+        if curriculum:
+            battery.timing = curriculum_timing(step, steps, final_timing)
         batch = battery.sample(batch_size, tasks=tasks, generator=gen)
         logits = model(batch.visual, batch.auditory)
         parts = trial_loss(logits, batch)
@@ -161,17 +201,20 @@ def train(seed: int = 0, steps: int = 1000, batch_size: int = 64,
             msg = "  ".join(f"{t}={v:5.1%}" for t, v in per.items())
             print(f"  step {step:>4}/{steps}  loss {parts['loss'].item():.4f} "
                   f"(pre {parts['pre'].item():.3f} post {parts['post'].item():.3f}) "
-                  f"lr {sched.get_last_lr()[0]:.2e}  {msg}", flush=True)
+                  f"lr {sched.get_last_lr()[0]:.2e}  "
+                  f"d<={battery.timing.delay_max:<2}  {msg}", flush=True)
 
+    battery.timing = final_timing
     out = out or os.path.join(RUN_DIR, f"seed{seed}.pt")
     save_checkpoint(out, model, seed, {"steps": steps, "batch_size": batch_size,
-                                       "lr": lr})
+                                       "lr": lr, "curriculum": curriculum,
+                                       "adaptation": adaptation})
     print(f"[train] saved {out}")
 
     print("[eval] fresh trials")
-    print(_fmt_eval("delay 6-16 (trained)", evaluate(model, TaskTiming())))
-    print(_fmt_eval("delay 25-30 (long)",
-                    evaluate(model, TaskTiming().with_delay(25, 30))))
+    print(_fmt_eval("delay 4-30 (trained)", evaluate(model, TaskTiming())))
+    print(_fmt_eval("delay 35-45 (unseen)",
+                    evaluate(model, TaskTiming().with_delay(35, 45))))
     return model
 
 
@@ -286,6 +329,10 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     t.add_argument("--batch-size", type=int, default=64)
     t.add_argument("--lr", type=float, default=3e-3)
     t.add_argument("--out", default=None)
+    t.add_argument("--curriculum", action="store_true",
+                   help="short delays first, widening to the full range")
+    t.add_argument("--adaptation", action="store_true",
+                   help="activity-dependent adaptation on every unit")
 
     e = sub.add_parser("eval", help="evaluate a checkpoint on fresh trials")
     e.add_argument("--ckpt", required=True)
@@ -297,6 +344,10 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     l.add_argument("--regions", nargs="*", default=None,
                    help="lesion exactly these regions instead of the panel")
 
+    d = sub.add_parser("decode", help="probe-time decoding diagnosis for match")
+    d.add_argument("--ckpt", required=True)
+    d.add_argument("--trials", type=int, default=512)
+
     r = sub.add_parser("record", help="dump one trial as JSON")
     r.add_argument("--ckpt", required=True)
     r.add_argument("--task", default="recall", choices=list(TASKS))
@@ -307,22 +358,26 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
 
     if a.cmd == "train":
         train(seed=a.seed, steps=a.steps, batch_size=a.batch_size, lr=a.lr,
-              out=a.out)
+              out=a.out, curriculum=a.curriculum, adaptation=a.adaptation)
         return
 
     model, ckpt = load_checkpoint(a.ckpt)
 
     if a.cmd == "eval":
         print(f"[eval] {a.ckpt} (seed {ckpt['seed']})")
-        print(_fmt_eval("delay 6-16 (trained)",
+        print(_fmt_eval("delay 4-30 (trained)",
                         evaluate(model, TaskTiming(), trials=a.trials)))
-        print(_fmt_eval("delay 25-30 (long)",
-                        evaluate(model, TaskTiming().with_delay(25, 30),
+        print(_fmt_eval("delay 35-45 (unseen)",
+                        evaluate(model, TaskTiming().with_delay(35, 45),
                                  trials=a.trials)))
     elif a.cmd == "lesion":
         panel = ({" ".join(a.regions): tuple(a.regions)} if a.regions else None)
         print(f"[lesion] {a.ckpt} (seed {ckpt['seed']}), {a.trials} trials/task")
         print_lesion_table(lesion_sweep(model, trials=a.trials, panel=panel))
+    elif a.cmd == "decode":
+        print(f"[decode] {a.ckpt} (seed {ckpt['seed']}) — match trials, "
+              f"probe window, held-out half of {a.trials} trials")
+        print_decoding_table(probe_time_decoding(model, trials=a.trials))
     elif a.cmd == "record":
         record_trial(model, task=a.task, seed=a.seed, out=a.out)
 

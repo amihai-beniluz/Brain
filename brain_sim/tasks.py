@@ -8,7 +8,7 @@ answer.
 Three tasks share one timeline, so the network cannot read the task off the
 trial structure — only off the auditory cue:
 
-    | item (6) | delay (6-16) | probe (6) | response (14, first 7 unscored) |
+    | item (6) | delay (4-30) | probe (6) | response (14, first 7 unscored) |
 
 ``now``     the item stays visible for the whole trial, answer = its identity.
             No memory needed; this is the control condition.
@@ -17,11 +17,20 @@ trial structure — only off the auditory cue:
 ``match``   a first item is shown, then after the delay a second one appears in
             the probe window; the answer is same / different.
 
+**Catch trials** (15 % of every batch) run the same timeline but the "go" never
+arrives, and the correct behaviour is to stay silent for the whole trial. They
+are what forces the network to actually *wait for the cue*: with a fixed delay
+range and a guaranteed "go", timing the delay is a perfectly good strategy, and
+the network learns it — it then starts answering early as soon as the delay runs
+past anything it saw in training. A trial that never pays off makes that
+strategy expensive.
+
 Answer encoding (a single 9-way head):
 
     classes 0-7  item identity           (``now`` / ``recall``)
     classes 0-1  different / same        (``match``)
-    class  8     SILENT — the required output before "go"
+    class  8     SILENT — the required output before "go", and for the whole of
+                 a catch trial
 
 Sharing classes 0-1 between ``match`` and item identity keeps one head and one
 chance level (1/8 = 12.5 % over the eight answer classes); the auditory cue is
@@ -49,13 +58,15 @@ GO_CHANNEL = 3
 MATCH_DIFFERENT = 0
 MATCH_SAME = 1
 
+CATCH_FRACTION = 0.15
+
 
 @dataclass(frozen=True)
 class TaskTiming:
     """Phase durations in simulation steps."""
     item: int = 6
-    delay_min: int = 6
-    delay_max: int = 16
+    delay_min: int = 4
+    delay_max: int = 30
     probe: int = 6
     response: int = 14
     response_unscored: int = 7
@@ -86,10 +97,11 @@ class TrialBatch:
     pre_mask: torch.Tensor      # (B, T)             bool  — scored before "go"
     post_mask: torch.Tensor     # (B, T)             bool  — scored after "go"
     task: torch.Tensor          # (B,)               long  — index into TASKS
-    answer: torch.Tensor        # (B,)               long  — 0..7
+    answer: torch.Tensor        # (B,)               long  — 0..7, SILENT on catch
     item: torch.Tensor          # (B,)               long  — first item shown
     probe_item: torch.Tensor    # (B,)               long  — -1 when unused
     delay: torch.Tensor         # (B,)               long
+    is_catch: torch.Tensor      # (B,)               bool  — no "go" ever arrives
     events: List[Dict[str, int]]  # per-trial phase boundaries
 
     @property
@@ -108,7 +120,7 @@ class TrialBatch:
             post_mask=move(self.post_mask), task=move(self.task),
             answer=move(self.answer), item=move(self.item),
             probe_item=move(self.probe_item), delay=move(self.delay),
-            events=self.events,
+            is_catch=move(self.is_catch), events=self.events,
         )
 
 
@@ -116,18 +128,25 @@ class TaskBattery:
     """Samples trials for one or more of the three tasks."""
 
     def __init__(self, timing: Optional[TaskTiming] = None,
-                 n_items: int = N_ITEMS):
+                 n_items: int = N_ITEMS,
+                 catch_fraction: float = CATCH_FRACTION):
         self.timing = timing or TaskTiming()
         self.n_items = n_items
+        self.catch_fraction = catch_fraction
 
     # ── trial construction ───────────────────────────────────────────────────
     def sample(self, batch_size: int, tasks: Optional[Sequence[str]] = None,
-               generator: Optional[torch.Generator] = None) -> TrialBatch:
+               generator: Optional[torch.Generator] = None,
+               catch_fraction: Optional[float] = None) -> TrialBatch:
         """
         Draw ``batch_size`` trials, cycling through ``tasks`` so each batch is
-        balanced (a random draw would leave a 64-trial batch lopsided).
+        balanced (a random draw would leave a 64-trial batch lopsided). Catch
+        trials are spread deterministically across the batch for the same
+        reason, and are orthogonal to the task: any task can be a catch trial.
         """
         tasks = list(tasks) if tasks else list(TASKS)
+        catch_fraction = (self.catch_fraction if catch_fraction is None
+                          else catch_fraction)
         t_max = self.timing.max_steps
         B = batch_size
 
@@ -137,18 +156,30 @@ class TaskBattery:
         pre_mask = torch.zeros(B, t_max, dtype=torch.bool)
         post_mask = torch.zeros(B, t_max, dtype=torch.bool)
         task_ids = torch.zeros(B, dtype=torch.long)
-        answers = torch.zeros(B, dtype=torch.long)
+        answers = torch.full((B,), SILENT, dtype=torch.long)
         items = torch.zeros(B, dtype=torch.long)
         probe_items = torch.full((B,), -1, dtype=torch.long)
         delays = torch.zeros(B, dtype=torch.long)
+        catches = torch.zeros(B, dtype=torch.bool)
         events: List[Dict[str, int]] = []
 
         def randint(hi: int) -> int:
             return int(torch.randint(hi, (1,), generator=generator).item())
 
+        # Evenly spaced catch positions, so a batch of 64 at 15 % gets exactly 9.
+        n_catch = int(round(B * catch_fraction))
+        catch_at = set()
+        if n_catch > 0:
+            stride = B / n_catch
+            # Offset by half a stride so that trial 0 is not always a catch
+            # trial — anything that reads events[0] would otherwise see only
+            # catch trials.
+            catch_at = {min(B - 1, int((i + 0.5) * stride)) for i in range(n_catch)}
+
         T = self.timing
         for b in range(B):
             task = tasks[b % len(tasks)]
+            is_catch = b in catch_at
             delay = T.delay_min + randint(T.delay_max - T.delay_min + 1)
             item = randint(self.n_items)
 
@@ -181,32 +212,42 @@ class TaskBattery:
 
             # ── hearing: cue for the whole trial, "go" during the response ───
             auditory[b, item_on:go_off, CUE_CHANNEL[task]] = 1.0
-            auditory[b, go_on:go_off, GO_CHANNEL] = 1.0
+            if not is_catch:
+                auditory[b, go_on:go_off, GO_CHANNEL] = 1.0
 
             # ── targets and scoring windows ──────────────────────────────────
-            target[b, :go_on] = SILENT
-            target[b, go_on:go_off] = answer
-            pre_mask[b, :go_on] = True            # everything before "go"
-            post_mask[b, scored_on:go_off] = True  # last 7 response steps
+            if is_catch:
+                # No "go", no answer: SILENT is correct for the whole trial, and
+                # every step of it is scored by the pre-"go" term.
+                target[b, :go_off] = SILENT
+                pre_mask[b, :go_off] = True
+                answer = SILENT
+            else:
+                target[b, :go_on] = SILENT
+                target[b, go_on:go_off] = answer
+                pre_mask[b, :go_on] = True             # everything before "go"
+                post_mask[b, scored_on:go_off] = True  # last 7 response steps
 
             task_ids[b] = TASK_ID[task]
             answers[b] = answer
             items[b] = item
             probe_items[b] = probe_item
             delays[b] = delay
+            catches[b] = is_catch
             events.append({
                 "item_on": item_on, "item_off": item_off,
                 "delay_on": delay_on, "delay_off": delay_off,
                 "probe_on": probe_on, "probe_off": probe_off,
-                "go_on": go_on, "go_off": go_off,
-                "scored_on": scored_on, "n_steps": go_off,
+                "go_on": -1 if is_catch else go_on, "go_off": go_off,
+                "scored_on": -1 if is_catch else scored_on, "n_steps": go_off,
+                "is_catch": int(is_catch),
             })
 
         return TrialBatch(
             visual=visual, auditory=auditory, target=target,
             pre_mask=pre_mask, post_mask=post_mask, task=task_ids,
             answer=answers, item=items, probe_item=probe_items,
-            delay=delays, events=events,
+            delay=delays, is_catch=catches, events=events,
         )
 
 
@@ -217,15 +258,29 @@ def accuracy(logits: torch.Tensor, batch: TrialBatch) -> torch.Tensor:
     The argmax runs over the eight answer classes only; SILENT is excluded so
     that chance is exactly 1/8 = 12.5 %. Logits are averaged over the scored
     steps before the argmax, which is the decision the loss is shaping.
+
+    Catch trials have no scored window and no answer, so they come back as 0 —
+    score them with :func:`catch_success` instead, and mask them out with
+    ``~batch.is_catch`` when averaging.
     """
     mask = batch.post_mask.unsqueeze(-1).float()            # (B, T, 1)
     mean_logits = (logits * mask).sum(1) / mask.sum(1).clamp(min=1.0)
     pred = mean_logits[:, :N_ITEMS].argmax(dim=-1)
-    return (pred == batch.answer).float()
+    return ((pred == batch.answer) & ~batch.is_catch).float()
 
 
 def silence_rate(logits: torch.Tensor, batch: TrialBatch) -> torch.Tensor:
-    """Fraction of pre-"go" steps where SILENT is the winning class."""
+    """Fraction of scored pre-"go" steps where SILENT is the winning class."""
     pred = logits.argmax(dim=-1)
     correct = (pred == SILENT) & batch.pre_mask
     return correct.sum().float() / batch.pre_mask.sum().clamp(min=1)
+
+
+def catch_success(logits: torch.Tensor, batch: TrialBatch) -> torch.Tensor:
+    """
+    Per-catch-trial success: SILENT must win at *every* step of the trial.
+    Returns one value per catch trial (an empty tensor if the batch has none).
+    """
+    pred = logits.argmax(dim=-1)
+    spoke = ((pred != SILENT) & batch.pre_mask).any(dim=1)
+    return (~spoke[batch.is_catch]).float()
