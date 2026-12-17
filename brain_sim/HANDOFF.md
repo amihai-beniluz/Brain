@@ -1,6 +1,11 @@
 # Handoff — stage 1b (branch `sim-stage-1b`)
 
-Status: **Part A done, Part B unsolved — all three attempts exhausted.**
+Status: **Part A done, Part B unsolved — all four attempts exhausted** (1-3
+plus the user-approved attempt 4). **Attempt 4 failed at delays 35-45**: seed 0
+reaches match 98.0 % at 4-30 but 75.5 % at 35-45 (1024 trials; bar 85 % at
+both). Per the brief, no further fix was tried. Any next step needs the user's
+decision.
+
 Attempt 1 failed, attempt 2 was stopped early by request, attempt 3 ran to
 completion and failed. The proposed response-window decode has since been run
 (see "Response-window decode" below): the comparison is **late, not absent**,
@@ -90,8 +95,11 @@ what is breaking it.
 | 0 | 81.0 % | 68.1 % |
 | 1 | 56.0 % | 53.2 % |
 
-Bar is 85 % on both seeds. Seed 0 got closest of anything tried and still missed
-it, and fell to 68 % on unseen delays; seed 1 barely moved off chance. Part A
+256 trials per task. On 1024 trials (`_runs/a3_eval1024.txt`, run later) seed 0
+is 85.3 % at 4-30 and 70.0 % at 35-45. Those are the better estimates.
+
+Bar is 85 % on both seeds and at both delay ranges. On 1024 trials seed 0 sits
+at the bar at 4-30 and fails at 35-45 (70.0 %); seed 1 barely moved off chance. Part A
 was unaffected — still 100 % on now, recall, silence and catch at both delay
 ranges, both seeds.
 
@@ -138,7 +146,9 @@ Only the rows that move; everything else is within noise of intact.
 | Parietal_Assoc | 76.5 % | 69.1 % | 65.4 % |
 
 Note the intact row reads 87.7 % here against 81.0 % in the headline eval — 96
-trials/task versus 256, i.e. sampling noise. Treat 81.0 % as the figure.
+trials/task versus 256, i.e. sampling noise. The 1024-trial eval
+(`a3_eval1024.txt`) gives 85.3 % at 4-30 and 70.0 % at 35-45. Treat those as
+the figures; 81.0 % and 87.7 % are smaller-sample estimates.
 
 Striatum, GPi, Thal_MD, Thal_VA/VL, hippocampus, amygdala, cerebellar cortex and
 all four neuromodulatory nuclei still cost ≤ 6 % on every task. Unlike stage 1a,
@@ -429,6 +439,62 @@ python -m brain_sim.run eval --ckpt brain_sim/_runs/a4_s0.pt --trials 1024
   likely outcome, and it is a result, not a reason to add steps.
 * Afterwards: `decode --timecourse` at both delay ranges on a4_s0, for HANDOFF.
 
+### Attempt 4 — result: FAILED at 35-45
+
+Ran exactly as registered (`_runs/a4_s0.log`).
+
+| eval | match 4-30 | match 35-45 | now / recall / silence / catch |
+|---|---|---|---|
+| **a4_s0, 1024 trials (decides)** | **98.0 %** | **75.5 %** | 100 % at both (recall 100 %) |
+| a4_s0, 256 trials (printed by `train()`) | 100.0 % | 70.4 % | 100 % at both |
+| a3_s0, 1024 trials (`_runs/a3_eval1024.txt`) | 85.3 % | 70.0 % | 100 % (recall 99.7 % at 35-45) |
+| a3_s0, 256 trials (original headline) | 81.0 % | 68.1 % | 100 % |
+
+* **Verdict: FAIL.** Match at 35-45 is 75.5 % against an 85 % bar. Seed 0 only,
+  so acceptance would not have been met even on a pass.
+* **Like for like (1024 trials):** 4-30 went 85.3 → 98.0 %, but 35-45 only
+  70.0 → 75.5 %. Most of what the extra training bought is specific to the
+  trained delays; the gap between trained and unseen delays grew from 15 to 23
+  points. (a3's 1024-trial figure at 4-30, 85.3 %, is higher than the 81.0 %
+  256-trial headline. a3 still failed, at 35-45.)
+* **Training:** post-go loss started at 0.169 and did not get knocked back
+  (peak 0.232 at step 100, still below a3's 0.243 plateau). It fell to mostly
+  0.007-0.06 over steps 1100-1500 (noisy single batches). The in-batch
+  now/recall columns read 77.3 / 85.7 % at every step and carry no information.
+
+Same/diff in the response window, a4 (a3 in brackets); ridge 0.01 unless noted:
+
+| delays | TA | PFC | Premotor | SMA | M1 | behaviour (held-out, same pass) |
+|---|---|---|---|---|---|---|
+| 4-30 | 96.9 (94.1) | 99.2 (91.4) | 98.8 (84.0) | 98.4 (78.5) | 98.4 (82.0) | 98.4 % |
+| 35-45 | 82.0 (78.1) | 82.8 (73.4); 85.9 at ridge 1 | 84.8 (64.5) | 78.9 (67.2); 83.2 at ridge 1 | 78.1 (65.2) | 70.3 % |
+
+* **At 4-30** nothing is lost from PFC to M1, but everything is at a 98-99 %
+  ceiling, so a small loss would not show. The comparison also forms earlier:
+  TA same/diff is 85 % at probe step 5, inside the probe window. That is an
+  observation, not a mechanism.
+* **At 35-45**, same/diff reaches Premotor intact but is lost between there and
+  the answer: Premotor 84.8 → M1 78.1 → behaviour 70.3 %.
+* **Upstream at 35-45 sits around the bar, not clearly below it:** PFC and
+  Premotor reach 86-88 % at steps 14-19. TA improved only partly (78 → 82 %).
+  The pre-registered expectation ("needs TA to improve") held loosely.
+* **M1 decoder vs behaviour mismatch at 35-45:** the refitted M1 decoder reaches
+  78.1 %, the trained readout's behaviour 70.3 % on the same trials. That is
+  8 points, outside the ±5 band. At 4-30 (and in a3) the two agree. The trained
+  readout is miscalibrated at long delays, by an offset, a drift or a late
+  rise (M1 same/diff climbs 70 → 83 % over steps 13-19); these are not
+  distinguished. `decode --cross-delay` on a4_s0 would tell them apart (no
+  training); it was not run.
+* **Item-1 loss in TA at long delays is unchanged:** over steps 6-19, 98 → 73 %
+  at 35-45 against 99 → 86 % at 4-30 (a3: 100 → 71 vs 99 → 87). D1 found this
+  is what separates 22-30 from 35-45. The continuation did not touch it.
+  Correlational.
+* The lesion map above refers to a3_s0 and was not re-run on a4_s0.
+
+Per the brief, no further fix was tried. Running seed 1, recalibrating the
+readout, or anything else needs the user's decision. Training on delays up to
+45 was explicitly not approved.
+
 ## Attempt 3 — activity-dependent adaptation: what was run
 
 Already implemented and tested, off by default:
@@ -469,7 +535,7 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | now ≥ 95 % | met (100 %, both seeds) |
 | recall ≥ 95 % | met (100 %, both seeds) |
 | silence before "go" ≥ 95 % on delays 35–45 | met (100 %, both seeds) |
-| match ≥ 85 % | **not met** — best 80-81 % (seed 0, attempt 3; 80.1 % on 512 trials, 81.0 % on 256); 64-68 % at delays 35-45; seed 1 56-60 % |
+| match ≥ 85 % (at 4-30 and 35-45, both seeds) | **not met** — s0 attempt 4: 98.0 % at 4-30, **75.5 % at 35-45** (1024 trials), so it fails at 35-45; unreplicated; s1 56-60 % (attempt 3) |
 | existing tests pass | 33 pass (7 existing + 26 in `brain_sim/tests`) |
 | nothing outside `brain_sim/` changes | holds |
 
@@ -488,4 +554,9 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | `a3_timecourse_v2_s0.txt`, `a3_timecourse_v2_s1.txt` | same plus item 2 on different trials and group-residualised (reproduces the above exactly) |
 | `a3_timecourse_long_s0.txt`, `a3_timecourse_long_s1.txt` | v2 time course at delays 35-45 |
 | `a3_crossdelay_s0.txt`, `a3_crossdelay_s1.txt` | lost-vs-drifted: item-1 / same-diff decoders fitted on 4-30, tested on 35-45 |
+| `a3_drift_*`, `a3_premotor_*`, `a1_crossdelay_s0.txt` | diagnostics D1-D3 |
+| `a3_eval1024.txt` | a3_s0 eval on 1024 trials, like-for-like baseline for attempt 4 |
+| `a4_s0.pt`, `a4_s0.log` | attempt 4: a3_s0 continued, 1500 steps, peak lr 5e-4 |
+| `a4_eval1024.txt` | attempt 4 deciding eval |
+| `a4_timecourse_s0.txt`, `a4_timecourse_long_s0.txt` | attempt 4 time course with Premotor/SMA, delays 4-30 and 35-45 |
 | `seed0.pt`, `seed1.pt` | stage-1a checkpoints, old task regime — not comparable |
