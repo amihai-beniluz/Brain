@@ -116,12 +116,17 @@ def evaluate(model: BrainRNN, timing: TaskTiming, trials: int = 256,
     the silence figure covers every scored pre-"go" step of both kinds.
     """
     model.eval()
+    # Deterministic: the step noise uses the global RNG, and the per-task trial
+    # seed used to be ``seed + hash(task) % 1000``, which changes with every
+    # process because Python randomises string hashes. Both made evals
+    # unrepeatable between runs.
+    torch.manual_seed(seed)
     battery = TaskBattery(timing, catch_fraction=catch_fraction)
     out: Dict[str, float] = {}
     all_catch: List[torch.Tensor] = []
     for task in TASKS:
         hits, n_scored, silence_hits, silence_steps = 0.0, 0, 0.0, 0
-        gen = torch.Generator().manual_seed(seed + hash(task) % 1000)
+        gen = torch.Generator().manual_seed(seed + 101 * TASKS.index(task))
         done = 0
         while done < trials:
             take = min(batch_size, trials - done)
@@ -167,13 +172,50 @@ def curriculum_timing(step: int, steps: int, final: TaskTiming,
     return final.with_delay(final.delay_min, max(final.delay_min, hi))
 
 
+def hold_schedule_lambda(steps: int, max_lr: float, warmup: int,
+                         decay_end: int, hold_lr: float, final: int):
+    """
+    LR multiplier (of ``max_lr``) for the "hold" schedule: linear warm-up from
+    max_lr/25 to max_lr over ``warmup`` steps, cosine decay to ``hold_lr`` by
+    ``decay_end``, hold at ``hold_lr`` until ``steps - final``, then cosine
+    anneal to ~0 over the last ``final`` steps. Keeps a moderate learning rate
+    for a long stretch instead of reaching low rates only at the very end.
+    """
+    import math
+    lo = 1 / 25
+    hold = hold_lr / max_lr
+    anneal_start = steps - final
+    if not (0 < warmup < decay_end <= anneal_start < steps):
+        raise ValueError("need 0 < warmup < decay_end <= steps - final < steps")
+
+    def f(i: int) -> float:              # i = number of scheduler steps taken
+        if i < warmup:
+            return lo + (1 - lo) * i / warmup
+        if i < decay_end:
+            t = (i - warmup) / (decay_end - warmup)
+            return hold + (1 - hold) * 0.5 * (1 + math.cos(math.pi * t))
+        if i < anneal_start:
+            return hold
+        t = min(1.0, (i - anneal_start) / final)
+        return hold * 0.5 * (1 + math.cos(math.pi * t))
+    return f
+
+
+# Post-go loss of the shared plateau (match answered at chance between its
+# two candidates); see HANDOFF "Training logs".
+PLATEAU_ENTER = 0.26
+PLATEAU_LEAVE = 0.20
+
+
 def train(seed: int = 0, steps: int = 1000, batch_size: int = 64,
           lr: float = 3e-3, grad_clip: float = 1.0, out: Optional[str] = None,
           sim: Optional[SimGraph] = None, log_every: int = 50,
           tasks: Optional[Sequence[str]] = None,
           curriculum: bool = False, adaptation: bool = False,
           init: Optional[str] = None, data_seed: Optional[int] = None,
-          evaluate_after: bool = True) -> BrainRNN:
+          evaluate_after: bool = True, schedule: str = "onecycle",
+          hold: Optional[Dict[str, float]] = None,
+          checkpoint_every: int = 0) -> BrainRNN:
     """
     Train one seed. With ``init``, continue from that checkpoint instead of a
     fresh network: weights (including adaptation gains) and the adaptation
@@ -181,6 +223,14 @@ def train(seed: int = 0, steps: int = 1000, batch_size: int = 64,
     start fresh (checkpoints store no optimiser state), and the data stream
     defaults to a different seed so the first batches of the original run are
     not replayed.
+
+    ``schedule="hold"`` uses :func:`hold_schedule_lambda` with ``hold``
+    (warmup, decay_end, hold_lr, final). Plateau tracking: an EMA of the
+    post-go loss (weight 0.01 per step) is logged; the first steps where it
+    falls below PLATEAU_ENTER (on the plateau) and then below PLATEAU_LEAVE
+    (left it) are printed as ``[plateau]`` lines and stored in the checkpoint.
+    ``checkpoint_every`` > 0 writes a safety copy to ``<out>.partial.pt``;
+    only the final checkpoint is ever scored.
     """
     sim = sim or build_sim_graph(verbose=True)
     torch.manual_seed(seed)
@@ -200,13 +250,26 @@ def train(seed: int = 0, steps: int = 1000, batch_size: int = 64,
 
     opt = torch.optim.Adam(model.parameters(), lr=lr)
     # steps=0 (load and save only) is allowed; OneCycleLR needs >= 1 step.
-    sched = (torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=lr,
-                                                 total_steps=steps)
-             if steps > 0 else None)
+    if steps <= 0:
+        sched = None
+    elif schedule == "onecycle":
+        sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=lr,
+                                                    total_steps=steps)
+    elif schedule == "hold":
+        h = hold or {}
+        sched = torch.optim.lr_scheduler.LambdaLR(opt, hold_schedule_lambda(
+            steps, lr, int(h["warmup"]), int(h["decay_end"]),
+            float(h["hold_lr"]), int(h["final"])))
+    else:
+        raise ValueError(f"unknown schedule {schedule!r}")
+    out = out or os.path.join(RUN_DIR, f"seed{seed}.pt")
+    post_ema: Optional[float] = None
+    plateau: Dict[str, Optional[int]] = {"entered": None, "left": None}
 
     print(f"[train] seed={seed} steps={steps} batch={batch_size} lr={lr} "
           f"curriculum={curriculum} adaptation={adaptation} "
-          f"init={init} data_seed={data_seed} "
+          f"init={init} data_seed={data_seed} schedule={schedule} "
+          f"hold={hold} "
           f"params={sum(p.numel() for p in model.parameters()):,}")
     model.train()
     for step in range(1, steps + 1):
@@ -220,22 +283,44 @@ def train(seed: int = 0, steps: int = 1000, batch_size: int = 64,
         torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
         opt.step()
         sched.step()
+        post = parts["post"].item()
+        post_ema = post if post_ema is None else 0.99 * post_ema + 0.01 * post
+        if plateau["entered"] is None and step > 200 and post_ema < PLATEAU_ENTER:
+            plateau["entered"] = step
+            print(f"[plateau] seed {seed} on the plateau at step {step} "
+                  f"(post EMA {post_ema:.3f}, lr {sched.get_last_lr()[0]:.2e})",
+                  flush=True)
+        if (plateau["entered"] is not None and plateau["left"] is None
+                and post_ema < PLATEAU_LEAVE):
+            plateau["left"] = step
+            print(f"[plateau] seed {seed} left the plateau at step {step} "
+                  f"(post EMA {post_ema:.3f}, lr {sched.get_last_lr()[0]:.2e})",
+                  flush=True)
+        if checkpoint_every and step % checkpoint_every == 0 and step < steps:
+            save_checkpoint(out + ".partial.pt", model, seed,
+                            {"steps_done": step, "partial": True})
+            model.train()
         if step % log_every == 0 or step == 1:
             acc = accuracy(logits.detach(), batch)
             per = {t: acc[batch.task == i].mean().item()
                    for i, t in enumerate(TASKS) if (batch.task == i).any()}
             msg = "  ".join(f"{t}={v:5.1%}" for t, v in per.items())
             print(f"  step {step:>4}/{steps}  loss {parts['loss'].item():.4f} "
-                  f"(pre {parts['pre'].item():.3f} post {parts['post'].item():.3f}) "
+                  f"(pre {parts['pre'].item():.3f} post {parts['post'].item():.3f} "
+                  f"ema {post_ema:.3f}) "
                   f"lr {sched.get_last_lr()[0]:.2e}  "
                   f"d<={battery.timing.delay_max:<2}  {msg}", flush=True)
 
     battery.timing = final_timing
-    out = out or os.path.join(RUN_DIR, f"seed{seed}.pt")
+    if steps > 0:
+        print(f"[plateau] seed {seed}: entered at step {plateau['entered']}, "
+              f"left at step {plateau['left']}", flush=True)
     save_checkpoint(out, model, seed, {"steps": steps, "batch_size": batch_size,
                                        "lr": lr, "curriculum": curriculum,
                                        "adaptation": adaptation, "init": init,
-                                       "data_seed": data_seed})
+                                       "data_seed": data_seed,
+                                       "schedule": schedule, "hold": hold,
+                                       "plateau": plateau})
     print(f"[train] saved {out}")
     if not evaluate_after:
         return model
@@ -362,6 +447,11 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
                    help="short delays first, widening to the full range")
     t.add_argument("--adaptation", action="store_true",
                    help="activity-dependent adaptation on every unit")
+    t.add_argument("--schedule", default="onecycle", choices=["onecycle", "hold"])
+    t.add_argument("--hold", type=float, nargs=4, default=None,
+                   metavar=("WARMUP", "DECAY_END", "HOLD_LR", "FINAL"),
+                   help="parameters for --schedule hold")
+    t.add_argument("--checkpoint-every", type=int, default=0)
     t.add_argument("--init", default=None,
                    help="continue from this checkpoint (fresh optimiser and "
                         "schedule; adaptation taken from the checkpoint)")
@@ -407,7 +497,10 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     if a.cmd == "train":
         train(seed=a.seed, steps=a.steps, batch_size=a.batch_size, lr=a.lr,
               out=a.out, curriculum=a.curriculum, adaptation=a.adaptation,
-              init=a.init)
+              init=a.init, schedule=a.schedule,
+              hold=(dict(zip(("warmup", "decay_end", "hold_lr", "final"), a.hold))
+                    if a.hold else None),
+              checkpoint_every=a.checkpoint_every)
         return
 
     model, ckpt = load_checkpoint(a.ckpt)

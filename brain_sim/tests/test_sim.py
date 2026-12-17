@@ -467,3 +467,13 @@ def test_train_init_resumes_exact_weights(sim):
     assert sa.keys() == sb.keys()
     for k in sa:
         assert torch.equal(sa[k], sb[k]), k
+
+
+def test_hold_schedule_shape():
+    from brain_sim.run import hold_schedule_lambda
+    f = hold_schedule_lambda(6000, 3e-3, warmup=900, decay_end=2500,
+                             hold_lr=3e-4, final=1000)
+    assert abs(f(0) - 1 / 25) < 1e-9
+    assert abs(f(900) - 1.0) < 1e-9
+    assert abs(f(2500) - 0.1) < 1e-9 and abs(f(4999) - 0.1) < 1e-9
+    assert f(5500) < 0.1 and f(6000) < 1e-9

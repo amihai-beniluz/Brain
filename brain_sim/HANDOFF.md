@@ -495,6 +495,70 @@ Per the brief, no further fix was tried. Running seed 1, recalibrating the
 readout, or anything else needs the user's decision. Training on delays up to
 45 was explicitly not approved.
 
+## Eval reproducibility fix (2026-12-18)
+
+The figures 70.4 % (256-trial eval printed by `train()`), 70.3 % (decode pass)
+and 75.5 % (1024-trial eval) for a4_s0 at 35-45 were **independent samples**,
+not repeats of one measurement. `evaluate()` seeded each task's trials with
+`seed + hash(task) % 1000`, and Python randomises string hashes in every
+process, so every eval run drew different trials. It also never seeded the
+global RNG behind the step noise. The gap (about 5 points, about 2 SE) is
+ordinary sampling noise. The same applies to a3's 81.0 / 80.1 / 85.3 %.
+
+The fix seeds both: `torch.manual_seed(seed)` and `seed + 101 * task_index`.
+The metric and the threshold are unchanged, but the trials differ from the
+old evals, so new numbers won't match the history. Old verdicts stand: they
+are not re-decided. (`evaluate` now reseeds the global RNG, so don't call it
+mid-training.)
+
+## Attempt 5 — retrain both seeds with a longer, holding schedule
+
+Approved by the user: retrain both seeds from scratch with a longer schedule, so
+the learning rate is not near zero when they leave the plateau; log when each
+seed leaves it; same acceptance test.
+
+```bash
+OMP_NUM_THREADS=8 python -m brain_sim.run train --seed 0 --steps 6000 --lr 3e-3 --adaptation \
+    --schedule hold --hold 900 2500 3e-4 1000 --checkpoint-every 500 --out brain_sim/_runs/a5_s0.pt
+# same with --seed 1 --out brain_sim/_runs/a5_s1.pt, run in parallel
+```
+
+**Pre-registered before the run:**
+* **Schedule** (`hold_schedule_lambda`): linear warm-up from 1.2e-4 to 3e-3 over
+  900 steps, cosine down to 3e-4 by step 2500, hold at 3e-4 until step 5000,
+  cosine anneal to 0 over the last 1000. Initialisation, data stream (seed+1)
+  and adaptation are as in attempt 3, so the schedule is the main difference.
+* **Plateau markers** (post-go loss EMA, weight 0.01/step, printed every 50
+  steps with the lr):
+  * *entered*: EMA < 0.26 after step 200 (printed);
+  * *departure onset*: first logged EMA < 0.235 (read from the log);
+  * *left*: EMA < 0.20 (printed).
+
+  Report the step and lr for each, and left − entered as the time spent on the
+  plateau. The 0.20 marker lags the real departure by about 100-250 steps.
+* **Decides:** the deterministic 1024-trial eval per seed. Pass = match ≥ 85 %
+  at 4-30 **and** 35-45 on **both** seeds, with now, recall, silence and catch
+  ≥ 95 %.
+* **No extensions.** A seed still on the plateau at step 5000, or at the end,
+  is the result: no extra steps, no resume from `.partial.pt`, no rerun.
+  Partial checkpoints are safety copies only, never scored and never used to
+  pick a step. Attempt 5 is the last approved attempt; stop and report after it.
+* **What it targets:** the plateau escape (seed 1 never left; seed 0 left only
+  as the lr reached ~0). It does **not** target the measured causes of the
+  35-45 failure: item-1 loss in TA, and the Premotor → M1 → behaviour drop.
+  Attempt 4's full escape took 35-45 only from 70 to 75.5 %. The likely outcome
+  is that seed 1 now learns and both seeds still fail at 35-45. LR alone also
+  may not explain seed 1, which spent steps 2450-3000 at 4e-4 → 0 without
+  leaving.
+* Afterwards: `decode --timecourse` at both delay ranges for each seed.
+
+Before launch, on a4_s0: the deterministic eval twice in separate processes
+(must match), 4096-trial evals on a4_s0 and a3_s0 (better estimates only),
+`decode --cross-delay`, and `lesion --trials 256`. `lesion_sweep` uses delays
+4-30 only, where a4 is at ~98 %, so the map shows what carries the trained
+task, not the 35-45 failure. At 256 trials, differences under about 8 points
+are noise.
+
 ## Attempt 3 — activity-dependent adaptation: what was run
 
 Already implemented and tested, off by default:
