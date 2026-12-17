@@ -139,6 +139,33 @@ to the 12.3 % floor), and TRN and premotor/SMA cost half of it.
 Per the brief: stop and report. Thresholds were not lowered and no fourth idea
 was tried.
 
+### Proposed next step: decode the response window on `a3_s0`
+
+Before anything else is tried, settle whether the comparison is *absent* or
+merely *late*. Seed 0 answers `match` correctly 81 % of the time while
+same/different is at chance in the probe window — those two facts cannot both
+describe the same moment, so the comparison must be forming after the probe.
+
+The diagnostic is cheap and needs no training run: `probe_time_decoding` in
+`brain_sim/diagnose.py` currently averages rates over
+`events["probe_on"]:events["probe_off"]`. Point that slice at the scored
+response window instead (`events["scored_on"]:events["go_off"]`) and re-run it
+on `_runs/a3_s0.pt`.
+
+Two outcomes, both decisive:
+
+* **same/different jumps in the response window** — the comparison exists and is
+  simply late. The problem is then timing and read-out, not representation, and
+  the probe-window diagnosis that motivated attempts 1-3 was measuring the wrong
+  moment all along.
+* **it stays at chance everywhere** — the 81 % is coming from something other
+  than a genuine comparison (for instance item-1 statistics leaking into the
+  answer), and that is worth understanding before any further mechanism is bolted
+  on.
+
+Either way this costs one minute of CPU and should precede any new 45-minute
+training run.
+
 ## Attempt 3 — activity-dependent adaptation: what was run
 
 Already implemented and tested, off by default:
