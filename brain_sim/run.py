@@ -20,7 +20,8 @@ import torch
 import torch.nn.functional as F
 
 from .core import build_sim_graph, SimGraph
-from .diagnose import print_decoding_table, probe_time_decoding
+from .diagnose import (match_timecourse, print_decoding_table,
+                       print_timecourse_report, probe_time_decoding)
 from .model import BrainRNN
 from .tasks import (CATCH_FRACTION, N_CLASSES, TASKS, TaskBattery, TaskTiming,
                     accuracy, catch_success, silence_rate)
@@ -347,6 +348,13 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     d = sub.add_parser("decode", help="probe-time decoding diagnosis for match")
     d.add_argument("--ckpt", required=True)
     d.add_argument("--trials", type=int, default=512)
+    d.add_argument("--window", default="probe", choices=["probe", "response"])
+    d.add_argument("--timecourse", action="store_true",
+                   help="one seeded pass: both windows, step-by-step decode, "
+                        "behaviour on the same trials, shuffled control")
+    d.add_argument("--delay", type=int, nargs=2, default=None,
+                   metavar=("MIN", "MAX"),
+                   help="delay range for --timecourse (default: trained 4-30)")
 
     r = sub.add_parser("record", help="dump one trial as JSON")
     r.add_argument("--ckpt", required=True)
@@ -374,10 +382,17 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         panel = ({" ".join(a.regions): tuple(a.regions)} if a.regions else None)
         print(f"[lesion] {a.ckpt} (seed {ckpt['seed']}), {a.trials} trials/task")
         print_lesion_table(lesion_sweep(model, trials=a.trials, panel=panel))
+    elif a.cmd == "decode" and a.timecourse:
+        print(f"[decode --timecourse] {a.ckpt} (seed {ckpt['seed']}) — match "
+              f"trials, held-out half of {a.trials} trials")
+        timing = TaskTiming().with_delay(*a.delay) if a.delay else None
+        print_timecourse_report(match_timecourse(model, trials=a.trials,
+                                                 timing=timing))
     elif a.cmd == "decode":
         print(f"[decode] {a.ckpt} (seed {ckpt['seed']}) — match trials, "
-              f"probe window, held-out half of {a.trials} trials")
-        print_decoding_table(probe_time_decoding(model, trials=a.trials))
+              f"{a.window} window, held-out half of {a.trials} trials")
+        print_decoding_table(probe_time_decoding(model, trials=a.trials,
+                                                 window=a.window))
     elif a.cmd == "record":
         record_trial(model, task=a.task, seed=a.seed, out=a.out)
 

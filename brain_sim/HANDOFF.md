@@ -2,7 +2,10 @@
 
 Status: **Part A done, Part B unsolved — all three attempts exhausted.**
 Attempt 1 failed, attempt 2 was stopped early by request, attempt 3 ran to
-completion and failed. Nothing is running.
+completion and failed. The proposed response-window decode has since been run
+(see "Response-window decode" below): the comparison is **late, not absent**,
+and seed 0 does encode item 2, late. Follow-up decodes at delays 35-45 put
+seed 0's extra long-delay drop upstream of M1. Nothing is running.
 
 ## Part A — waiting for "go": solved
 
@@ -39,6 +42,12 @@ Baseline, seed 0:
 one — is held essentially perfectly all the way into M1. Item 2, which is on
 screen at that very moment, only reaches 36–46 %. Same/different is at exact
 chance everywhere, so the comparison is never computed at all.
+
+> **Correction (response-window decode):** the probe window (6 steps from probe
+> onset) mostly sampled activity from before item 2 had arrived through the
+> leaky multi-hop graph. Item 2 at ~45 % is also no higher than an item-1-only
+> code would give, since on 52 % of trials item 2 *is* item 1. The
+> over-holding / crowding story below is therefore unsupported.
 
 The network over-holds rather than forgets: the recurrent latch that makes
 `recall` work at 100 % is the same thing crowding out the second stimulus, and
@@ -101,6 +110,9 @@ But it did **not** do the thing it was chosen for. Item 2 is unchanged
 Item 2 sits at 40-46 % in cortex, within noise of attempt 1's 43-47 %. The
 hypothesis — that suppressing the units holding item 1 would let item 2 through
 — is not what happened.
+
+> **Correction:** attempt 3's rationale rested on the probe-window diagnosis,
+> which the response-window decode shows was measuring the wrong moment.
 
 One genuinely informative detail: seed 0 reached 81 % match accuracy while
 same/different was still at chance *in the probe window*. So whatever comparison
@@ -166,6 +178,105 @@ Two outcomes, both decisive:
 Either way this costs one minute of CPU and should precede any new 45-minute
 training run.
 
+## Response-window decode (`_runs/a3_timecourse_s0.txt`, `_s1.txt`)
+
+```bash
+python -m brain_sim.run decode --ckpt brain_sim/_runs/a3_s0.pt --timecourse
+```
+
+`decode --timecourse` (`match_timecourse` in `diagnose.py`) runs one
+noise-seeded pass over 512 match trials and gives: probe- and response-window
+decodes, a step-by-step decode from probe onset, behaviour rebuilt from the
+same pass, a label-shuffled control and a ridge sweep. No training.
+
+**Pipeline check passes.** The answer is a linear read-out of M1 averaged over
+the scored window, so M1 same/diff there must match behaviour: 82.0 % vs
+80.9 % (s0), 55-59 % vs 57.4 % (s1). Shuffled controls are 44-55 %, so the
+noise band is about ±5 points.
+
+| seed | window | same/diff TA / PFC / M1 | behaviour, same trials |
+|---|---|---|---|
+| 0 | probe | 51.6 / 44.9 / 46.9 % | 80.9 % |
+| 0 | response | 94.1 / 91.4 / 82.0 % | |
+| 1 | probe | 50.4 / 46.9 / 48.4 % | 57.4 % |
+| 1 | response | 75.8 / 66.8 / 55.1 % | |
+
+* **The comparison is late, not absent**, in both seeds: same/diff is at chance
+  through the probe and rises from about step 5-6 after probe onset, in
+  Temporal_Assoc first, then PFC, then M1. This is the first of the two outcomes
+  listed above. The probe-window diagnosis behind attempts 1-3 measured the
+  wrong moment, most simply because the signal takes several leaky hops to arrive.
+* **Both seeds lose information between association cortex and M1**: s0 goes
+  94 → 82 %, s1 goes 76 → 55-59 %. s1 is also weaker upstream. In s0,
+  Temporal_Assoc has levelled off at 89-92 % from step 13 and M1 at 82-84 %, so
+  the step-by-step data do not support "s0 just needs more time".
+* The size of the effect is not replicated across seeds (TA 94 vs 76 %), only
+  its direction.
+
+### Follow-up 1 — is item 2 itself encoded? (`_runs/a3_timecourse_v2_s*.txt`)
+
+Plain item-2 decoding is contaminated, because on same trials (52 %) item 2 *is*
+item 1. The main measure is therefore **item 2 on different trials only**
+(`it2|diff`). There an item-1-only code tops out at 1/7 = 14 %. The empirical
+null is about 11-21 %: steps 0-2, before item 2 reaches cortex, and the probe
+window. The v2 run reproduces every number of the first run exactly.
+
+| seed | region | it2\|diff, response window, ridge 0.01 / 1 / 10 | it2-grp, response window (ridge 1) |
+|---|---|---|---|
+| 0 | Temporal_Assoc | 51.2 / **56.9** / 47.2 % | 37.5 % |
+| 0 | PFC | 39.0 / **35.8** / 30.1 % | 26.2 % |
+| 0 | M1 | 20.3 / **18.7** / 15.4 % | 13.7 % |
+| 1 | Temporal_Assoc | 42.3 / **30.9** / 23.6 % | 28.5 % |
+| 1 | PFC | 26.8 / **23.6** / 24.4 % | 21.1 % |
+| 1 | M1 | 17.1 / **17.1** / 18.7 % | 15.6 % |
+
+* **s0 encodes item 2, late**: in Temporal_Assoc it rises from 23 % at step 7
+  to 63 % at step 18. It is weaker in PFC and barely present in M1, which only
+  needs same/diff.
+* **s1 has a weak late item-2 code in TA.** s1 PFC (23.6-26.8 %) is within
+  1-2 SE of its own probe-window control (17-21 %): weak and marginal, not
+  claimed as a code.
+* `it2-grp` decodes item 2 after subtracting the (item 1, same) group means.
+  That leaves same trials at ~12.5 %, so it is a diluted version of `it2|diff`
+  that agrees with it, not independent evidence, and not on the same scale.
+
+### Follow-up 2 — delays 35-45 (`_runs/a3_timecourse_long_s*.txt`)
+
+```bash
+python -m brain_sim.run decode --ckpt brain_sim/_runs/a3_s0.pt --timecourse --delay 35 45
+```
+
+Seed 0, same 512-trial design (behaviour 64.1 % on this pass vs 68.1 % in the
+256-trial eval, about 1 SE apart):
+
+| delays | same/diff TA, ridge 0.01/1/10 | PFC same/diff | M1 same/diff | behaviour (held-out) | TA item 1 at probe onset |
+|---|---|---|---|---|---|
+| 4-30 | 94.1 / 91.0 / 89.5 % | 91.4 % | 82.0 % | 80.9 % | 99 % |
+| 35-45 | 78.1 / 75.4 / 71.5 % | 73.4 % | 65.2 % | 63.3 % | 100 % |
+
+* **The extra drop at long delays is already present in Temporal_Assoc.** The
+  TA → M1 loss is about the same at both delay ranges (94 → 82 % vs 78 → 65 %).
+  So what long delays add is upstream, not in the read-out.
+* Item 1 is fully present in TA at probe onset, so the delay itself does not
+  erase it. **Not settled:** whether the drop comes from item 1 being lost in TA
+  during the comparison steps or from the comparison itself. TA item 1 falls
+  96 → 79 % over steps 6-13 at long delays, against 97 → 89 % at trained delays,
+  over exactly the steps where same/diff forms.
+* Observation only: at long delays TA item 2 is higher (it2|diff 79 % vs 57 %)
+  while TA item 1 decays faster after the probe (100 → 71 % vs 99 → 87 % by
+  step 19). PFC keeps item 1 at 89-94 %.
+* **s0 only, unreplicated.** s1 is at chance behaviourally at 35-45 (49.6 %
+  held-out; TA same/diff 60-64 %, M1 45-50 %), so it neither supports nor
+  contradicts this.
+
+**Open diagnostic (cheap, no training):** train item-1 and same/diff decoders on
+trained-delay activity and test them on long-delay activity. That separates
+"item 1 is lost" from "item 1's code has drifted out of the format the
+comparison learned".
+
+Status is unchanged: match is not met and no fourth attempt has been made. Any
+fix aimed at the read-out or at timing is a new idea and needs the user's decision.
+
 ## Attempt 3 — activity-dependent adaptation: what was run
 
 Already implemented and tested, off by default:
@@ -206,7 +317,7 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | now ≥ 95 % | met (100 %, both seeds) |
 | recall ≥ 95 % | met (100 %, both seeds) |
 | silence before "go" ≥ 95 % on delays 35–45 | met (100 %, both seeds) |
-| match ≥ 85 % | **not met** — best 81.0 % (seed 0, attempt 3); seed 1 56.0 % |
+| match ≥ 85 % | **not met** — best 80-81 % (seed 0, attempt 3; 80.1 % on 512 trials, 81.0 % on 256); 64-68 % at delays 35-45; seed 1 56-60 % |
 | existing tests pass | 32 pass (7 existing + 25 in `brain_sim/tests`) |
 | nothing outside `brain_sim/` changes | holds |
 
@@ -221,4 +332,7 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | `a3_s0.pt`, `a3_s1.pt`, `a3_s*.log` | attempt 3, adaptation, 3000 steps, both seeds |
 | `a3_decode.txt` | probe-time decoding on both attempt-3 checkpoints |
 | `a3_lesion.log` | lesion sweep on the best checkpoint (`a3_s0`) |
+| `a3_timecourse_s0.txt`, `a3_timecourse_s1.txt` | response-window / step-by-step decode, both attempt-3 checkpoints |
+| `a3_timecourse_v2_s0.txt`, `a3_timecourse_v2_s1.txt` | same plus item 2 on different trials and group-residualised (reproduces the above exactly) |
+| `a3_timecourse_long_s0.txt`, `a3_timecourse_long_s1.txt` | v2 time course at delays 35-45 |
 | `seed0.pt`, `seed1.pt` | stage-1a checkpoints, old task regime — not comparable |
