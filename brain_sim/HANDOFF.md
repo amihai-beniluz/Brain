@@ -333,6 +333,27 @@ Before attempt 4, three training-free diagnostics:
 2. a Premotor/SMA decode, to find which link between regions loses same/diff;
 3. the cross-delay decode on `a1_s0.pt` (no adaptation).
 
+**Pre-registered reading (written before any of these were run):**
+
+* **Diagnostic 1:** three pairings, on a3_s0 (primary) and a3_s1 (reported
+  only): 4-21 → 22-30, 4-12 → 13-21, and gap-matched 4-17 → 22-30. The last
+  mirrors 4-30 → 35-45: a 4-delay unseen gap and a 9-delay span. The deciding
+  rows are item 1 in TA and PFC, steps 6-13. "Continuous" needs
+  within − cross_rc ≥ 10 in both, "break" needs < 10 in both, and anything else
+  is "mixed". The gap-matched pair decides; the other two describe. A `within`
+  near the floor makes the bar unreachable: "untestable", not "no drift".
+* **Diagnostic 2:** same/diff in the response window and as the steps 6-13
+  average, read the same way in TA, PFC, Premotor, SMA and M1. M1 is a pipeline
+  check. The tracts are not a simple chain: PFC projects to M1 directly as well
+  as to Premotor and SMA, and TA reaches none of the three directly. A drop at a
+  node is correlational.
+* **Diagnostic 3:** a1_s0 differs from a3_s0 both in lacking adaptation and in
+  never having learned match. "a1 also drifts" would mean drift does not need
+  adaptation, not that drift is unrelated to the failure. A low `within` means
+  untestable.
+* **Attempt 4 stays as approved** whatever these show. A different change
+  suggested by the results goes back to the user.
+
 ## Attempt 3 — activity-dependent adaptation: what was run
 
 Already implemented and tested, off by default:

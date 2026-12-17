@@ -29,6 +29,12 @@ PROBE_REGIONS: Dict[str, Tuple[str, ...]] = {
     "M1": ("M1_L", "M1_R"),
 }
 
+# Optional extra rows: the premotor stage between association cortex and M1.
+PREMOTOR_REGIONS: Dict[str, Tuple[str, ...]] = {
+    "Premotor": ("Premotor_Ctx_L", "Premotor_Ctx_R"),
+    "SMA": ("SMA_L", "SMA_R"),
+}
+
 
 # Event keys bounding each decoding window.
 WINDOWS: Dict[str, Tuple[str, str]] = {
@@ -135,7 +141,8 @@ def regress_out(X: torch.Tensor, y: torch.Tensor, n_classes: int) -> torch.Tenso
 @torch.no_grad()
 def match_timecourse(model: BrainRNN, trials: int = 512, seed: int = 4242,
                      noise_seed: int = 0, timing: TaskTiming = None,
-                     ridges: Sequence[float] = (1e-2, 1.0, 10.0)) -> Dict:
+                     ridges: Sequence[float] = (1e-2, 1.0, 10.0),
+                     regions: Dict[str, Tuple[str, ...]] = None) -> Dict:
     """
     Absent or late? One noise-seeded pass over ``match`` trials, decoded both
     in the probe window and in the scored response window, plus step by step
@@ -158,6 +165,7 @@ def match_timecourse(model: BrainRNN, trials: int = 512, seed: int = 4242,
     """
     from .tasks import accuracy
     model.eval()
+    regions = regions or PROBE_REGIONS
     timing = timing or TaskTiming()
     battery = TaskBattery(timing)
     gen = torch.Generator().manual_seed(seed)
@@ -166,7 +174,7 @@ def match_timecourse(model: BrainRNN, trials: int = 512, seed: int = 4242,
     assert all(ev["scored_on"] >= 0 for ev in batch.events)
 
     wanted: List[str] = []
-    for pair in PROBE_REGIONS.values():
+    for pair in regions.values():
         wanted.extend(r for r in pair if r in model.sim.index)
     for r in model.readout_regions:
         if r not in wanted:
@@ -203,7 +211,7 @@ def match_timecourse(model: BrainRNN, trials: int = 512, seed: int = 4242,
                  "timing": timing}
     for wname, (lo, hi) in windows.items():
         rows = []
-        for name, pair in PROBE_REGIONS.items():
+        for name, pair in regions.items():
             X = feats(pair, lo, hi)
             rows.append({
                 "region": name, "units": X.shape[1],
@@ -221,7 +229,7 @@ def match_timecourse(model: BrainRNN, trials: int = 512, seed: int = 4242,
                     batch.probe_item, N_ITEMS, ridge=1.0),
             })
         out["windows"][wname] = rows
-    for name, pair in PROBE_REGIONS.items():
+    for name, pair in regions.items():
         tc = {"item1": [], "item2": [], "item2_diff": [], "same": []}
         for k in range(span):
             X = feats(pair, lambda ev, k=k: ev["probe_on"] + k,
@@ -326,6 +334,8 @@ def cross_delay_decoding(model: BrainRNN, trials: int = 512, seed: int = 4242,
     assert torch.equal(btr.item, bte.item)
     assert torch.equal(btr.probe_item, bte.probe_item)
 
+    # Only bins inside the fit range: elsewhere they would be empty.
+    bins = [b for b in bins if b[0] >= train_delay[0] and b[1] <= train_delay[1]]
     h = trials // 2
     delays = torch.tensor([ev["delay_off"] - ev["delay_on"]
                            for ev in btr.events])

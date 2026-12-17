@@ -441,3 +441,29 @@ def test_probe_time_decoding_reports_all_three_regions(sim, model):
         assert row["units"] == 2 * UNITS, "both hemispheres should be decoded"
         for key in ("item1", "item2", "same"):
             assert 0.0 <= row[key] <= 1.0
+
+
+def test_train_init_resumes_exact_weights(sim):
+    """
+    ``train(init=...)`` must start from the checkpoint's weights exactly: with
+    zero steps the saved model is identical, parameter for parameter, buffers
+    and adaptation flag included.
+    """
+    from brain_sim.run import load_checkpoint, save_checkpoint, train
+    torch.manual_seed(SEED)
+    src = BrainRNN(sim, units=UNITS, seed=SEED, adaptation=True)
+    with torch.no_grad():
+        for prm in src.parameters():
+            prm.add_(0.01 * torch.randn_like(prm))   # not the fresh init
+    with tempfile.TemporaryDirectory() as d:
+        a, b = os.path.join(d, "a.pt"), os.path.join(d, "b.pt")
+        save_checkpoint(a, src, SEED, {})
+        train(seed=SEED, steps=0, sim=sim, init=a, out=b,
+              evaluate_after=False)
+        m_a, _ = load_checkpoint(a, sim)
+        m_b, ck_b = load_checkpoint(b, sim)
+    assert m_b.adaptation and ck_b["meta"]["init"] == a
+    sa, sb = m_a.state_dict(), m_b.state_dict()
+    assert sa.keys() == sb.keys()
+    for k in sa:
+        assert torch.equal(sa[k], sb[k]), k

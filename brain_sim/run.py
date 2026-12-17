@@ -20,7 +20,8 @@ import torch
 import torch.nn.functional as F
 
 from .core import build_sim_graph, SimGraph
-from .diagnose import (cross_delay_decoding, match_timecourse,
+from .diagnose import (PREMOTOR_REGIONS, PROBE_REGIONS,
+                       cross_delay_decoding, match_timecourse,
                        print_cross_delay_report, print_decoding_table,
                        print_timecourse_report, probe_time_decoding)
 from .model import BrainRNN
@@ -170,19 +171,42 @@ def train(seed: int = 0, steps: int = 1000, batch_size: int = 64,
           lr: float = 3e-3, grad_clip: float = 1.0, out: Optional[str] = None,
           sim: Optional[SimGraph] = None, log_every: int = 50,
           tasks: Optional[Sequence[str]] = None,
-          curriculum: bool = False, adaptation: bool = False) -> BrainRNN:
+          curriculum: bool = False, adaptation: bool = False,
+          init: Optional[str] = None, data_seed: Optional[int] = None,
+          evaluate_after: bool = True) -> BrainRNN:
+    """
+    Train one seed. With ``init``, continue from that checkpoint instead of a
+    fresh network: weights (including adaptation gains) and the adaptation
+    flag come from the checkpoint, the optimiser and the OneCycle schedule
+    start fresh (checkpoints store no optimiser state), and the data stream
+    defaults to a different seed so the first batches of the original run are
+    not replayed.
+    """
     sim = sim or build_sim_graph(verbose=True)
     torch.manual_seed(seed)
-    model = BrainRNN(sim, seed=seed, adaptation=adaptation)
+    if init:
+        model, init_ckpt = load_checkpoint(init, sim)
+        if init_ckpt["seed"] != seed:
+            raise ValueError(f"--init checkpoint has seed {init_ckpt['seed']}, "
+                             f"not {seed}")
+        adaptation = bool(model.adaptation)
+    else:
+        model = BrainRNN(sim, seed=seed, adaptation=adaptation)
     final_timing = TaskTiming()
     battery = TaskBattery(final_timing)
-    gen = torch.Generator().manual_seed(seed + 1)
+    if data_seed is None:
+        data_seed = seed + 1 + (10_000 if init else 0)
+    gen = torch.Generator().manual_seed(data_seed)
 
     opt = torch.optim.Adam(model.parameters(), lr=lr)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=lr, total_steps=steps)
+    # steps=0 (load and save only) is allowed; OneCycleLR needs >= 1 step.
+    sched = (torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=lr,
+                                                 total_steps=steps)
+             if steps > 0 else None)
 
     print(f"[train] seed={seed} steps={steps} batch={batch_size} lr={lr} "
           f"curriculum={curriculum} adaptation={adaptation} "
+          f"init={init} data_seed={data_seed} "
           f"params={sum(p.numel() for p in model.parameters()):,}")
     model.train()
     for step in range(1, steps + 1):
@@ -210,8 +234,11 @@ def train(seed: int = 0, steps: int = 1000, batch_size: int = 64,
     out = out or os.path.join(RUN_DIR, f"seed{seed}.pt")
     save_checkpoint(out, model, seed, {"steps": steps, "batch_size": batch_size,
                                        "lr": lr, "curriculum": curriculum,
-                                       "adaptation": adaptation})
+                                       "adaptation": adaptation, "init": init,
+                                       "data_seed": data_seed})
     print(f"[train] saved {out}")
+    if not evaluate_after:
+        return model
 
     print("[eval] fresh trials")
     print(_fmt_eval("delay 4-30 (trained)", evaluate(model, TaskTiming())))
@@ -335,6 +362,9 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
                    help="short delays first, widening to the full range")
     t.add_argument("--adaptation", action="store_true",
                    help="activity-dependent adaptation on every unit")
+    t.add_argument("--init", default=None,
+                   help="continue from this checkpoint (fresh optimiser and "
+                        "schedule; adaptation taken from the checkpoint)")
 
     e = sub.add_parser("eval", help="evaluate a checkpoint on fresh trials")
     e.add_argument("--ckpt", required=True)
@@ -356,6 +386,12 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     d.add_argument("--cross-delay", action="store_true",
                    help="fit item-1 and same/diff decoders on delays 4-30, "
                         "test on 35-45 (lost vs drifted)")
+    d.add_argument("--with-premotor", action="store_true",
+                   help="add Premotor and SMA rows to --timecourse")
+    d.add_argument("--train-delay", type=int, nargs=2, default=(4, 30),
+                   metavar=("MIN", "MAX"), help="fit range for --cross-delay")
+    d.add_argument("--test-delay", type=int, nargs=2, default=(35, 45),
+                   metavar=("MIN", "MAX"), help="test range for --cross-delay")
     d.add_argument("--delay", type=int, nargs=2, default=None,
                    metavar=("MIN", "MAX"),
                    help="delay range for --timecourse (default: trained 4-30)")
@@ -370,7 +406,8 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
 
     if a.cmd == "train":
         train(seed=a.seed, steps=a.steps, batch_size=a.batch_size, lr=a.lr,
-              out=a.out, curriculum=a.curriculum, adaptation=a.adaptation)
+              out=a.out, curriculum=a.curriculum, adaptation=a.adaptation,
+              init=a.init)
         return
 
     model, ckpt = load_checkpoint(a.ckpt)
@@ -389,13 +426,17 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     elif a.cmd == "decode" and a.cross_delay:
         print(f"[decode --cross-delay] {a.ckpt} (seed {ckpt['seed']}) — "
               f"match trials, {a.trials} per delay range")
-        print_cross_delay_report(cross_delay_decoding(model, trials=a.trials))
+        print_cross_delay_report(cross_delay_decoding(
+            model, trials=a.trials, train_delay=tuple(a.train_delay),
+            test_delay=tuple(a.test_delay)))
     elif a.cmd == "decode" and a.timecourse:
         print(f"[decode --timecourse] {a.ckpt} (seed {ckpt['seed']}) — match "
               f"trials, held-out half of {a.trials} trials")
         timing = TaskTiming().with_delay(*a.delay) if a.delay else None
+        regions = ({**PROBE_REGIONS, **PREMOTOR_REGIONS} if a.with_premotor
+                   else None)
         print_timecourse_report(match_timecourse(model, trials=a.trials,
-                                                 timing=timing))
+                                                 timing=timing, regions=regions))
     elif a.cmd == "decode":
         print(f"[decode] {a.ckpt} (seed {ckpt['seed']}) — match trials, "
               f"{a.window} window, held-out half of {a.trials} trials")
