@@ -98,8 +98,9 @@ what is breaking it.
 256 trials per task. On 1024 trials (`_runs/a3_eval1024.txt`, run later) seed 0
 is 85.3 % at 4-30 and 70.0 % at 35-45. Those are the better estimates.
 
-Bar is 85 % on both seeds and at both delay ranges. On 1024 trials seed 0 sits
-at the bar at 4-30 and fails at 35-45 (70.0 %); seed 1 barely moved off chance. Part A
+Bar is 85 % on both seeds and at both delay ranges. The best estimate (4096
+trials, deterministic eval, `_runs/a3_eval4096.txt`) puts seed 0 at 83.7 % at
+4-30 and 68.4 % at 35-45, below the bar at both; the verdict is unchanged; seed 1 barely moved off chance. Part A
 was unaffected — still 100 % on now, recall, silence and catch at both delay
 ranges, both seeds.
 
@@ -511,6 +512,71 @@ old evals, so new numbers won't match the history. Old verdicts stand: they
 are not re-decided. (`evaluate` now reseeds the global RNG, so don't call it
 mid-training.)
 
+### a4_s0 diagnostics after the fix
+
+**Evals (deterministic).** Two separate processes give identical results
+(`a4_eval1024_det_run1/2.txt`).
+
+| checkpoint | trials | match 4-30 | match 35-45 |
+|---|---|---|---|
+| a4_s0 | 1024 | 99.1 % | 74.0 % |
+| a4_s0 | 4096 | 97.9 % | 75.5 % |
+| a3_s0 | 4096 | 83.7 % | 68.4 % |
+
+* These are better estimates only. Attempt 4's verdict stays on its original
+  1024-trial eval (98.0 / 75.5 %); the two 75.5 % values coincide by chance.
+  Attempt 5 will be compared against these deterministic figures.
+* **The 70 vs 75.5 % question is settled.** The decode pass's 70.3 % (trial
+  seed 4242) is a low draw. The same sampling and noise with trial seeds 1-5
+  gives 75.6 / 73.6 / 75.8 / 75.4 / 77.3 % (mean 75.5 %), and `evaluate()` with
+  catch trials off gives 74.0 % (`a4_decodepass_check.txt`). There is no
+  protocol difference.
+
+**Cross-delay decode on a4_s0** (`a4_crossdelay_s0.txt`; steps 6-13
+pre-registered, ridge 1):
+* Item 1 drifts more than in a3: TA +35.4, PFC +58.6, M1 +58.7, against
+  +24.4 / +40.4 / +44.4. Under the 4-30 decoder, PFC item 1 already falls to
+  88.5 % in the 22-30 bin. Bigger drift goes with *better* behaviour (75.5 vs
+  68.4 %), so drift size does not predict failure on its own.
+* Same/diff format: TA +12.1 meets the bar (it partly drifts in TA). PFC +9.5
+  is below the bar, M1 +3.5.
+* **Readout at 35-45, M1 same/diff.** Steps 13-19 are post hoc: per-step SE is
+  about 3 points, and these are single-step decoders.
+  * *within*: 70, 72, 76, 76, 80, 83, 83;
+  * *cross_rc*: 69, 69, 71, 72, 70, 69, 70;
+  * *cross*: 65, 67, 70, 71, 70, 70, 70.
+
+  Read this way:
+  * There is **no offset** (cross_rc ≈ cross).
+  * The trained-delay decoder levels off at about 70 % from step 15, while the
+    refitted one climbs to 83 % along with PFC's late rise. This late part is
+    in a format the 4-30 code does not read; lateness and drift cannot be
+    separated here.
+  * Averaged over 13-19: within 77.1, cross_rc 70.0, cross 69.0 (+7.1, below
+    the bar). This fits behaviour (70.3 % on that pass) and the refitted
+    response-window decoder (78.1 %). It is a fit, not a test.
+  * **Even a perfect M1 readout would top out at about 77 % at 35-45** (83 % only
+    at the last two steps), so a readout-only fix could not pass the bar.
+
+**Lesion map on a4_s0** (`a4_lesion.log`; delays 4-30 only, intact match 99.1 %;
+256 trials/task, so differences under about 8 points are noise; ~50 % is chance
+on match's two-way choice and ~11 % is complete failure):
+* **Match-specific:** Aud_Cortex and Temporal_Assoc (match 11.1 %, now and recall
+  intact). MGB (23.6 %) and TRN (50.5 %) are mostly match-specific but also cost
+  now/recall 5-16 points.
+* **General input/output paths:** PFC (6.9 %), LGB (49.5 %) and V1 (48.1 %) also
+  wipe out now and recall.
+* Parietal_Assoc: 76.4 %.
+* **Premotor + SMA: no measurable cost at 4-30** (94.0 %, −5.1). In a3 it cost
+  half (38.3 %), so the continuation changed which route carries match. That
+  the direct PFC → M1 path suffices is an untested hypothesis. The map says
+  nothing about Premotor at 35-45, where D2 put the loss.
+* **Dead weight, confirmed:** Striatum, GPi, Thal_MD, Thal_VA/VL, hippocampus,
+  amygdala, cerebellar cortex, VTA and LC cost 0.0 on all three tasks;
+  Nuc_Basalis at most 1.4 and Raphe 2.3 on match. The task uses no basal
+  ganglia, cerebellum, limbic regions or neuromodulators, which weakens the
+  "connectome-constrained" claim.
+
 ## Attempt 5 — retrain both seeds with a longer, holding schedule
 
 Approved by the user: retrain both seeds from scratch with a longer schedule, so
@@ -623,4 +689,8 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | `a4_s0.pt`, `a4_s0.log` | attempt 4: a3_s0 continued, 1500 steps, peak lr 5e-4 |
 | `a4_eval1024.txt` | attempt 4 deciding eval |
 | `a4_timecourse_s0.txt`, `a4_timecourse_long_s0.txt` | attempt 4 time course with Premotor/SMA, delays 4-30 and 35-45 |
+| `a4_eval1024_det_run1.txt`, `_run2.txt` | deterministic eval, two processes, identical |
+| `a4_eval4096.txt`, `a3_eval4096.txt` | 4096-trial deterministic evals (best estimates) |
+| `a4_decodepass_check.txt` | decode-pass behaviour across trial seeds (70.3 % was a low draw) |
+| `a4_crossdelay_s0.txt`, `a4_lesion.log` | a4_s0 cross-delay decode and lesion map |
 | `seed0.pt`, `seed1.pt` | stage-1a checkpoints, old task regime — not comparable |
