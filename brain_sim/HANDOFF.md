@@ -354,6 +354,81 @@ Before attempt 4, three training-free diagnostics:
 * **Attempt 4 stays as approved** whatever these show. A different change
   suggested by the results goes back to the user.
 
+### Diagnostic results
+
+All TA/PFC/M1 rows and behaviour in the premotor files are identical to the
+earlier time-course files.
+
+**D1 — drift inside the trained range** (`_runs/a3_drift_*_s*.txt`). Item 1,
+steps 6-13, within − cross_rc (within level in brackets):
+
+| pairing | s0 TA | s0 PFC | s1 TA | s1 PFC |
+|---|---|---|---|---|
+| **4-17 → 22-30 (gap-matched, decides)** | **+22.1** (98.2) | **+36.6** (99.6) | +17.6 (87.2) | +3.0 (100) |
+| 4-21 → 22-30 | +17.1 (98.2) | +23.9 (99.6) | +15.5 (87.2) | +1.8 (100) |
+| 4-12 → 13-21 | +13.7 (98.2) | +5.0 (99.8) | +10.8 (91.8) | +0.0 (100) |
+| *4-30 → 35-45, for reference* | *+24.4 (87.5)* | *+40.4 (98.9)* | *+28.6 (80.9)* | *+12.5 (99.6)* |
+
+* Pre-registered verdict: s0 is **continuous**: the item-1 code drifts with
+  delay inside the trained range, by about as much as out to 35-45. The
+  baselines differ (fit 4-17 vs 4-30), so "as much" is approximate. s1 is
+  **mixed** (PFC hardly drifts). Same/diff stays under the bar in every pairing.
+* **So drift alone does not explain the long-delay drop.** Drift of equal size
+  goes with same/diff working at 22-30 (TA within 86.1 %) and failing at 35-45
+  (69.7 %). What does separate the two is item-1 *loss* in TA: within 98.2 % at
+  22-30, 87.5 % at 35-45. A trained comparison coping with drift it has seen and
+  extrapolating beyond it is also allowed, but not shown.
+
+**D2 — where same/diff is lost** (`_runs/a3_premotor_*.txt`). The response window
+is the readout: over steps 6-13 Premotor, SMA and M1 are still rising, so a drop
+there is mostly delay. Same/diff, response window:
+
+| run | TA | PFC | Premotor | SMA | M1 (= behaviour) |
+|---|---|---|---|---|---|
+| s0, 4-30 | 94.1 % | 91.4 % | 84.0 % | 78.5 % | 82.0 % |
+| s0, 35-45 | 78.1 % | 73.4 % | 64.5 % | 67.2 % | 65.2 % |
+| s1, 4-30 | 75.8 % | 66.8 % | 51.6 % | 49.2 % | 55.1 % |
+
+Part of same/diff is lost between PFC and the premotor stage, in the same
+direction in all three. That is the best-replicated finding so far, but it is
+modest in s0 (about 7 points against a ±5 band). It is correlational, and not a
+strict chain, since PFC also projects to M1 directly.
+
+**D3 — a1_s0, no adaptation** (`_runs/a1_crossdelay_s0.txt`): TA +11.6 (within
+74.7), PFC +9.0 (within 98.3), so **mixed**. Drift is much smaller in PFC
+without adaptation (+9 vs +40), but TA still drifts. Confounded as noted: a1
+never learned match. a1's PFC item 1 also decays at 35-45 (within 100 → 84 over
+steps 0-19).
+
+## Attempt 4 — continue a3_s0 with the learning rate raised again
+
+Approved by the user. Resume verified: `test_train_init_resumes_exact_weights`,
+and on a3_s0 a 0-step resume gives bit-identical weights and logits.
+
+```bash
+python -m brain_sim.run train --seed 0 --init brain_sim/_runs/a3_s0.pt \
+    --steps 1500 --lr 5e-4 --out brain_sim/_runs/a4_s0.pt > brain_sim/_runs/a4_s0.log
+python -m brain_sim.run eval --ckpt brain_sim/_runs/a4_s0.pt --trials 1024
+```
+
+**Pre-registered before the run:**
+* **Peak learning rate 5e-4**, not 1e-3. In `a3_s0.log`, s0 sat on the 0.243
+  post-loss plateau at rates 1e-3 → 5e-4. It first dipped at about 4e-4 and
+  descended at ≤ 1.5e-4. OneCycle(5e-4) warms up from 2e-5 over 450 steps and
+  then anneals. Fresh Adam (no optimiser state was saved), data seed 10001.
+  1500 steps. Final weights only, no intermediate checkpoints, and the run must
+  not be killed.
+* **Decided by the 1024-trial eval:** match ≥ 85 % at delays 4-30 **and** 35-45,
+  with now, recall, silence and catch ≥ 95 % at both. The 256-trial eval that
+  `train()` prints is reported alongside.
+* **Scope:** seed 0 only. A pass reads "s0 meets the bar, unreplicated;
+  acceptance not met", since the bar is on both seeds. Whether to run s1 is the
+  user's call.
+* **Expectation:** even perfect transfer to M1 reaches only TA's 75-78 % at
+  35-45, so passing there needs TA itself to improve. A fail at 35-45 is the
+  likely outcome, and it is a result, not a reason to add steps.
+* Afterwards: `decode --timecourse` at both delay ranges on a4_s0, for HANDOFF.
+
 ## Attempt 3 — activity-dependent adaptation: what was run
 
 Already implemented and tested, off by default:
@@ -395,7 +470,7 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | recall ≥ 95 % | met (100 %, both seeds) |
 | silence before "go" ≥ 95 % on delays 35–45 | met (100 %, both seeds) |
 | match ≥ 85 % | **not met** — best 80-81 % (seed 0, attempt 3; 80.1 % on 512 trials, 81.0 % on 256); 64-68 % at delays 35-45; seed 1 56-60 % |
-| existing tests pass | 32 pass (7 existing + 25 in `brain_sim/tests`) |
+| existing tests pass | 33 pass (7 existing + 26 in `brain_sim/tests`) |
 | nothing outside `brain_sim/` changes | holds |
 
 ## Artefacts in `brain_sim/_runs/` (git-ignored)
