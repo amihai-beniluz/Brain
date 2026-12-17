@@ -82,9 +82,17 @@ def test_no_ghost_sinks(builder):
 def test_every_node_has_metadata(builder):
     """Catches nodes created only as an implicit edge endpoint (add_edge auto-
     creates missing nodes with an empty attribute dict) rather than through
-    add_node_smart — the exact bug class documented in build_connectivity_patches."""
-    bare = [n for n, a in builder.G.nodes(data=True) if not a]
-    assert bare == [], f"Node(s) with no attributes (never add_node_smart'd): {bare}"
+    add_node_smart — the exact bug class documented in build_connectivity_patches.
+
+    Checking ``not a`` alone is insufficient: assign_anatomical_positions runs
+    unconditionally over every node (ghosts included) before this test and
+    back-fills x/y/z/fx/fy/fz, so a ghost's attribute dict is never actually
+    empty by the time this assertion runs. Only add_node_smart ever sets
+    ``label``, so its absence is what actually proves a node was never
+    properly defined.
+    """
+    bare = [n for n, a in builder.G.nodes(data=True) if "label" not in a]
+    assert bare == [], f"Node(s) never add_node_smart'd (no label): {bare}"
 
 
 def test_system_connectivity(builder):

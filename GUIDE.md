@@ -1,6 +1,6 @@
 # The CNS Connectome Atlas — A Complete Guide
 
-You built a directed graph of the human central nervous system: 145 anatomical regions, 500+ signed and neurotransmitter-tagged connections, organized into 13 functional systems and 12 large-scale brain networks, all rendered as a navigable, physically-pinned 3D atlas in a single self-contained HTML file. This guide covers how to get the most out of it — as an explorer, a student, and as the developer who'll keep extending it.
+You built a directed graph of the human central nervous system: 150 anatomical regions, 500+ signed and neurotransmitter-tagged connections, organized into 13 functional systems and 12 large-scale brain networks, all rendered as a navigable, physically-pinned 3D atlas in a single self-contained HTML file. This guide covers how to get the most out of it — as an explorer, a student, and as the developer who'll keep extending it.
 
 ---
 
@@ -34,11 +34,11 @@ python -m brain                        # builds the graph, runs every integrity 
 This prints a full build log — pathway construction, bilateral-symmetry enforcement, connectivity audits, per-system wiring reports — and ends with:
 
 ```
-[+] 3D Atlas 'cns_complete_atlas.html' written (266 nodes, 511 edges).
+[+] 3D Atlas 'cns_complete_atlas.html' written (271 nodes, 521 edges).
 [+] Success! The atlas has been generated: cns_complete_atlas.html
 ```
 
-Open that file in any modern browser. It needs an internet connection once, to pull `d3` and `3d-force-graph` from the unpkg CDN — everything else (all node data, all 511 edges, every description) is embedded directly in the file. You can email it, put it on a USB stick, or host it anywhere; it's one HTML file, nothing else required.
+Open that file in any modern browser. It needs an internet connection once, to pull `d3` and `3d-force-graph` from the unpkg CDN — everything else (all node data, all 521 edges, every description) is embedded directly in the file. You can email it, put it on a USB stick, or host it anywhere; it's one HTML file, nothing else required.
 
 If you're developing rather than just viewing, also run:
 
@@ -80,7 +80,7 @@ Every connection also carries three pieces of real neurophysiology, visible on h
 | Clear focus | Click empty space, or hit "Show all / reset" |
 | Return to the framed overview | "⟲ Reset View" button (bottom-center) |
 
-All 266 nodes are **pinned** — physics cannot move them, and you cannot drag them. Their positions are real, MNI-inspired anatomical coordinates (scaled for visibility), not a force-directed layout guess. When you see V1 sitting posterior to the parietal cortex, that's actual anatomy, not a graph-drawing artifact.
+All 271 nodes are **pinned** — physics cannot move them, and you cannot drag them. Their positions are real, MNI-inspired anatomical coordinates (scaled for visibility), not a force-directed layout guess. When you see V1 sitting posterior to the parietal cortex, that's actual anatomy, not a graph-drawing artifact.
 
 The initial camera angle is deliberately tilted ~10% downward and pulled back 25% beyond the "perfect" framing, so you get an immediate sense of depth before you start exploring. Reset View always returns you to the tight, perfectly-centered framing computed from the live bounding box of all nodes — it recalculates every time, so it stays correct even if you add new regions.
 
@@ -239,6 +239,8 @@ If you ever see `[X]`, `[WARN]`, or `[GHOST SINK]` in the build output for anyth
 
 **Several white-matter tracts and decussation points (Internal Capsule, Medullary Pyramid, Pyramidal Decussation) are modeled as graph nodes, not just edge labels.** This is a conscious tradeoff: it lets the atlas give these landmark structures their own 3D position and hover tooltip, at the cost of technical purity (a strict connectome graph would model only gray-matter synaptic sites as nodes). If you ever see this flagged as an "error" by an external reviewer, it's a modeling choice, not a mistake.
 
+**The ventral posterolateral thalamic nucleus appears as two separate nodes, `VPL` and `Thal_VPL`.** Anatomically these are the same nucleus; the atlas splits it into a touch/proprioception node (`VPL`, fed by the DCML pathway) and a pain/temperature node (`Thal_VPL`, fed by the spinothalamic tract) sitting at nearly identical coordinates. This mirrors how some texts distinguish VPL subdivisions by input modality, but it is a deliberate simplification for keeping each ascending pathway's wiring legible, not two anatomically distinct structures — don't expect to find a real VPL/VPLc split in a dissection.
+
 ---
 
 ## Troubleshooting
@@ -304,4 +306,4 @@ High Focus (Gamma) · Anxiety (Beta) · Normal Awake · Relaxed (Alpha) · Twili
 
 ---
 
-*145 regions. 511 connections. One HTML file. Go explore.*
+*150 regions. 521 connections. One HTML file. Go explore.*
