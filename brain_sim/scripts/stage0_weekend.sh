@@ -18,6 +18,7 @@
 # a one-line reviewer call, HANDOFF written to a scratch copy, no commit, no push.
 
 set -u
+setopt NULL_GLOB      # an unmatched glob expands to nothing (so cleanup rm still runs)
 SCRIPT=${0:A}
 REPO=/Users/Amihai/MyCode/PycharmProjects/Brain
 PY=$HOME/.venvs/brain_sim/bin/python           # durable venv (uv, torch 2.2.2)
