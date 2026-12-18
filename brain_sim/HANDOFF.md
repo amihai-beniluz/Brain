@@ -1,16 +1,18 @@
 # Handoff — stage 1b (branch `sim-stage-1b`)
 
-Status: **Part A done, Part B unsolved — all four attempts exhausted** (1-3
-plus the user-approved attempt 4). **Attempt 4 failed at delays 35-45**: seed 0
-reaches match 98.0 % at 4-30 but 75.5 % at 35-45 (1024 trials; bar 85 % at
-both). Per the brief, no further fix was tried. Any next step needs the user's
-decision.
+Status: **Part A done, Part B unsolved — all approved attempts exhausted**
+(1-3, plus user-approved attempts 4 and 5). **Attempt 5 failed on seed 0 at
+delays 35-45**: both seeds reach match 100 % at 4-30; at 35-45 seed 1 reaches
+93.4 % but seed 0 only 82.4 % (1024 trials; bar 85 % at both ranges on both
+seeds). Attempt 5 was the last approved attempt: nothing further was run. Any
+next step needs the user's decision.
 
 Attempt 1 failed, attempt 2 was stopped early by request, attempt 3 ran to
 completion and failed. The proposed response-window decode has since been run
 (see "Response-window decode" below): the comparison is **late, not absent**,
 and seed 0 does encode item 2, late. Follow-up decodes at delays 35-45 put
 seed 0's extra long-delay drop upstream of M1. Nothing is running.
+See "Attempt 5 — result" for the latest.
 
 ## Part A — waiting for "go": solved
 
@@ -625,6 +627,82 @@ Before launch, on a4_s0: the deterministic eval twice in separate processes
 task, not the 35-45 failure. At 256 trials, differences under about 8 points
 are noise.
 
+## Attempt 5 — result: FAILED (seed 0 at delays 35-45)
+
+**Deciding eval** (deterministic, 1024 trials):
+
+| seed | match 4-30 | match 35-45 | now / recall / silence / catch |
+|---|---|---|---|
+| 0 | 100 % | **82.4 %** | ≥ 99.4 % |
+| 1 | 100 % | 93.4 % | ≥ 99.4 % |
+
+Seed 0 is under the 85 % bar at 35-45, so attempt 5 fails as pre-registered.
+At 1024 trials 82.4 % has a standard error of about 1.2 points, about two
+below the bar. The end-of-training 256-trial eval showed 85.2 % for seed 0. It
+is a noisier sample, within that noise, and does not decide. No larger eval was
+run to re-decide it.
+
+**The pre-registered prediction failed on seed 1.** It said "both seeds still
+fail at 35-45"; seed 1 passes at 93.4 %. So a seed can pass at 35-45 without
+training on long delays. That rests on one seed of two, and it does not show
+that the schedule fixes the 35-45 failure.
+
+**Plateau markers** (post-go loss EMA):
+
+| seed | entered (EMA < 0.26) | onset (first logged EMA < 0.235) | left (EMA < 0.20) | left − entered | steps left after leaving |
+|---|---|---|---|---|---|
+| 0 | 1382, lr 2.44e-3 | 2900, lr 3.0e-4 | 3127, lr 3.0e-4 | 1745 | 2873 |
+| 1 | 1111, lr 2.89e-3 | 1800, lr 1.39e-3 | 1851, lr 1.26e-3 | 740 | 4149 |
+
+The EMA is printed to 3 decimals and reads 0.235 at s0 step 2850 and s1 step
+1750, so onset may be 50 steps earlier on each seed. Seed 1 escaped this time
+(in attempt 3 it never did), but **the hold cannot take credit for both
+escapes**:
+* seed 0 left during the 3e-4 hold, after sitting flat for about 1,500 steps
+  while the lr fell from 2.4e-3 to 3e-4;
+* seed 1 left during the cosine decay (1.26e-3), before the hold began at step
+  2500.
+
+The peak lr (3e-3) and the schedule length also differ from attempt 3, so
+seed 1's escape cannot be pinned on any one part of the schedule.
+
+**Decode** (`a5_timecourse*.txt`; same/diff figures at ridge 0.01, response
+window):
+
+| | TA | PFC | M1 | behaviour (decode pass, held-out) |
+|---|---|---|---|---|
+| s0, 4-30 | 96.1 | 100 | 100 | 100 |
+| s0, 35-45 | 80.5 | 79.3 | 81.2 | 82.4 |
+| s1, 35-45 | 91.0 | 95.7 | 96.9 | 95.7 |
+| a4_s0, 35-45 (reference) | 82.0 | 82.8 | 78.1 | 70.3 |
+
+The 82.4 % in this table comes from the decode pass. It is a separate sample
+from the deciding eval, and the two happen to agree.
+
+* In a5 seed 0 at 35-45, nothing is lost between PFC and M1. Same/diff is
+  already at about 80 % in TA and PFC, so the limit is upstream. Premotor and
+  SMA were not decoded on a5, so the a4 Premotor → M1 finding is neither
+  confirmed nor ruled out here.
+* **The two seeds differ in two ways that move together**, and two seeds cannot
+  separate them:
+  * **Item-1 retention in TA.** Seed 0's item 1 is 95 at probe onset and 78 by
+    step 5; across the probe window it is 89.5 %, against 100 % for seed 1.
+  * **When the comparison forms.** Seed 1's TA same/diff is 69/78/86 at probe
+    steps 3-5 (probe window 72.7 %) while item 1 is still at 100. Seed 0 is
+    58/63 at steps 4-5 (probe window 55.9 %) and reaches about 77-79 only at
+    steps 8-10, by which time its item 1 has fallen to 75-85.
+
+  So seed 1 may pass because it holds item 1, or because it compares before
+  item 1 fades. Both lose item 1 by the end (TA 77 vs 71 at step 19).
+  Training also differs: seed 1 left the plateau at a higher lr and had about
+  4,150 steps after leaving, against about 2,870 for seed 0.
+* No lesion map was run on a5. The dead-weight finding (basal ganglia,
+  cerebellum, limbic and neuromodulatory regions cost nothing) is from a4_s0
+  only.
+
+Attempt 5 was the last approved attempt. Stopped here; no fix was proposed or
+run.
+
 ## Attempt 3 — activity-dependent adaptation: what was run
 
 Already implemented and tested, off by default:
@@ -665,8 +743,8 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | now ≥ 95 % | met (100 %, both seeds) |
 | recall ≥ 95 % | met (100 %, both seeds) |
 | silence before "go" ≥ 95 % on delays 35–45 | met (100 %, both seeds) |
-| match ≥ 85 % (at 4-30 and 35-45, both seeds) | **not met** — s0 attempt 4: 98.0 % at 4-30, **75.5 % at 35-45** (1024 trials), so it fails at 35-45; unreplicated; s1 56-60 % (attempt 3) |
-| existing tests pass | 33 pass (7 existing + 26 in `brain_sim/tests`) |
+| match ≥ 85 % (at 4-30 and 35-45, both seeds) | **not met** — attempt 5 (1024 trials): s0 100 % at 4-30, **82.4 % at 35-45**; s1 100 % / 93.4 % |
+| existing tests pass | 34 pass (pytest run; 33 test functions — 7 in `tests/` + 26 in `brain_sim/tests` — one parametrised over two seeds) |
 | nothing outside `brain_sim/` changes | holds |
 
 ## Artefacts in `brain_sim/_runs/` (git-ignored)
@@ -693,4 +771,8 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | `a4_eval4096.txt`, `a3_eval4096.txt` | 4096-trial deterministic evals (best estimates) |
 | `a4_decodepass_check.txt` | decode-pass behaviour across trial seeds (70.3 % was a low draw) |
 | `a4_crossdelay_s0.txt`, `a4_lesion.log` | a4_s0 cross-delay decode and lesion map |
+| `a5_s0.pt`, `a5_s1.pt`, `a5_s*.log` | attempt 5: from scratch, 6000 steps, hold schedule, both seeds |
+| `a5_s*.pt.partial.pt` | step-5500 safety copies — never scored |
+| `a5_s0_eval1024.txt`, `a5_s1_eval1024.txt` | attempt 5 deciding evals |
+| `a5_timecourse_s*.txt`, `a5_timecourse_long_s*.txt` | attempt 5 time course, delays 4-30 and 35-45 (no Premotor/SMA) |
 | `seed0.pt`, `seed1.pt` | stage-1a checkpoints, old task regime — not comparable |
