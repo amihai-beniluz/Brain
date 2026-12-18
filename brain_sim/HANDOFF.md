@@ -704,6 +704,129 @@ from the deciding eval, and the two happen to agree.
 Attempt 5 was the last approved attempt. Stopped here; no fix was proposed or
 run.
 
+## Cross-delay decode on a6 seeds 2, 5, 6 (pre-registration; diagnostic, no training)
+
+Approved by the user. The question is the one from the attempt-6 result. In
+failing seeds 2 and 6, M1 same/diff at 35-45 is decodable at about 91 %, as in
+passing seed 5, yet behaviour is 7-10 points lower. Is that because the 35-45
+code is in a format the 4-30 code does not read?
+
+```bash
+python -m brain_sim.run decode --ckpt brain_sim/_runs/a6_sS.pt --cross-delay   # S = 2, 5, 6
+```
+
+The same command and defaults as a3/a4: 512 trials per range, ridge 1, the
+pre-registered window of steps 6-13, and the drift bar within − cross_rc ≥ 10.
+
+**Pre-registered reading (readout drift, "RD"):**
+* **Comparator:** behaviour on the *same* trials. The test pass of the
+  cross-delay decode uses the same trials, noise and half split as
+  `decode --timecourse --delay 35 45`: trial seed 4242, noise seed 0, no catch
+  trials. That pass printed held-out behaviour of 82.4 / 89.1 / 79.7 % for
+  seeds 2 / 5 / 6. The 1024-trial eval (82.9 / 90.6 / 82.1) is secondary.
+* **Reproduction check:** the M1 same/diff `within` row must equal the M1 same
+  row of `a6_timecourse_long_sS.txt` exactly. If not, stop and report.
+* **Primary measure:** M1 same/diff averaged over steps 13-19 (the scored
+  response window). It is taken unrounded from the returned dict, by a
+  driver script, not from the printed whole-percent rows.
+  * **`within` is already known** from the time-course rows: about 92 / 90 /
+    90 for seeds 2 / 5 / 6. So the test reduces to one unknown, `cross`
+    (fitted on 4-30, the closest proxy for what the trained readout reads).
+  * Written as a prediction, RD says `cross` ≈ behaviour, about 82 / 89 / 80.
+* **RD supported** for a failing seed (2 or 6) if both hold:
+  * within − cross ≥ 5 points (a loose bar: about 1.7 SE for a 7-step average
+    of correlated single-step decoders);
+  * |cross − behaviour| ≤ 5.
+* **Shift or format** (for a seed where RD is supported):
+  * "offset" if `cross_rc` comes back to within 5 points of `within`;
+  * "format" if it does not.
+* **Control, seed 5:** it needs within − cross < 5 **and**
+  |cross − behaviour| ≤ 5. If its `cross` is more than 5 below its behaviour,
+  a decoder fitted on 4-30 is not a valid stand-in for the trained readout.
+  RD is then **untestable**, whatever seeds 2 and 6 show.
+* **Error check** (the readout picks among 8 classes, while the decoders are
+  binary). On the same held-out trials, split each seed's errors into a
+  same/different swap or an answer in classes 2-7. If more than half of a
+  failing seed's errors are in classes 2-7, RD is **moot** for that seed.
+* **Outcomes:**
+  * RD supported on both failing seeds and the control passes: "the failing
+    seeds' shortfall is readout drift (offset/format)" (correlational, three
+    seeds);
+  * on one failing seed only: "mixed";
+  * on neither: "not readout drift; the decode/behaviour gap is unexplained";
+  * the control fails within − cross < 5 (seed 5 drifts too): RD cannot
+    explain pass versus fail;
+  * the control fails the behaviour match: "untestable".
+* The standard 6-13 output (item 1, same/diff, drift bar) is reported as
+  secondary and descriptive.
+* No other seeds and no other options. Nothing is fitted to behaviour.
+  Driver: `_runs/a6_crossdelay.py`. It reuses `cross_delay_decoding` and
+  rebuilds behaviour exactly as `match_timecourse` does. The model and the
+  library code are unchanged.
+
+## Plateau-timing hypothesis (pre-registration only — NOT run, needs approval)
+
+**Hypothesis (PT):** with the attempt-5 recipe, a seed passes at 35-45 when it
+leaves the plateau before the lr hold begins (step 2500, lr ≥ 3e-4 and still
+decaying). Seeds that leave during the 3e-4 hold reach 100 % at 4-30 but stay
+at about 80-83 % at 35-45. This was found post hoc in attempt 6:
+* both passers left at steps 1851 and 1655;
+* all four other learners left at steps 3031-3945;
+* exact one-sided p = 1/15 on those seeds.
+
+It is therefore **not** tested by them. A test needs new data.
+
+**Prediction:** among learners, early leavers pass at 35-45 more often than
+late leavers.
+
+**Definitions:**
+* *learner*: match at 4-30 ≥ 85 % on the 1024-trial eval;
+* *early*: the `[plateau] left` step < 2500;
+* *late*: the left step ≥ 2500;
+* *pass*: the full acceptance rule.
+
+Seeds that never leave the plateau are excluded and counted separately. Learners
+without a `left` marker are flagged in the report:
+* one that never entered the plateau counts as "early" (it never sat on it
+  during the hold);
+* one that entered but never logged `left` counts as "late" (it was still on
+  the plateau at the hold). The `left` marker lags the real departure by about 100-250
+steps, so a seed that departs at about 2350 counts as "late". That is
+accepted because it is fixed in advance.
+
+**Test (confirmatory, new seeds only):**
+* Seeds 7-16 (10 seeds), exactly the attempt-5 recipe (as in
+  `attempt6.sh`). Seeds 0-6 are not pooled, because they generated the
+  hypothesis.
+* One-sided Fisher exact test on the 2×2 table early/late × pass/fail.
+* **Bar: p < 0.05.**
+* **Uninformative** if, given the observed margins (number of early and late
+  learners and total passes), even the most favourable table cannot reach
+  p < 0.05. For example, with 2 early and 2 late learners the smallest
+  possible p is 1/6. No seeds are added in that case.
+* **Power:** if seeds 7-16 look like seeds 0-6 (about 9 learners, about 3
+  early), only a near-perfect split passes: 3/3 against 0/6 gives p ≈ 0.012,
+  3/3 against 1/6 gives 0.048, and 2/3 against 0/6 gives 0.083, which fails.
+  Ten seeds (about 12 hours) can confirm PT only if the split is almost
+  perfect.
+* **Falsified if** p ≥ 0.05 and the pass rate among early leavers is no
+  higher than among late leavers.
+* **"Not confirmed (direction consistent)"** if p ≥ 0.05 but early leavers
+  pass more often. No seeds are added in that case either.
+* Secondary: Spearman of the left step against 35-45 match among learners,
+  descriptive.
+* The pass rate over the 10 seeds is reported as well (reliability of the
+  recipe).
+
+**Limits:**
+* This is observational. A seed's escape step is not assigned, so a positive
+  result would still not show that timing *causes* the pass. A third factor
+  could set both, for example a fast-learning initialisation.
+* A causal test would have to manipulate timing, for example by holding the lr
+  higher. That changes the recipe, making it a fix, and is out of scope here.
+* Cost: about 6 hours on this machine (5 seeds in parallel took 5 h 50 m),
+  so about 12 hours for 10 seeds.
+
 ## Attempt 6 — result: the recipe passes on 2 of 7 seeds
 
 All five runs reached step 6000 with exit 0, with no crashes and no reruns.
