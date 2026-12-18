@@ -13,7 +13,99 @@ completion and failed. The proposed response-window decode has since been run
 (see "Response-window decode" below): the comparison is **late, not absent**,
 and seed 0 does encode item 2, late. Follow-up decodes at delays 35-45 put
 seed 0's extra long-delay drop upstream of M1. Nothing is running.
-See "Attempt 5 — result" for the latest.
+See "Stage 1b conclusions" (below) and "Cross-delay decode — result" for the latest.
+
+## Stage 1b conclusions (2026-12-18)
+
+**Established** (measured directly, pre-registered or replicated across seeds):
+* **Part A is solved** (since attempt 1): silence before "go" and on catch
+  trials ≥ 99 % at delays 4-30 and 35-45 on every checkpoint evaluated.
+* **No attempt meets the match bar.**
+  * Attempts 1 and 3-6 failed it; attempt 2 was stopped.
+  * The best recipe (attempt 5: from scratch, 6000 steps, hold schedule,
+    adaptation on) passes on **2 of 7 seeds** (1024-trial evals).
+* **Two difficulties, not one:**
+  * **Leaving the training plateau.** s4 stays at 64 % at 4-30 and s3 reaches
+    only 85.2 %.
+  * **Generalising to the unseen 35-45.** 5 of 7 seeds reach 100 % at 4-30,
+    but only 2 reach 85 % at 35-45.
+* **Training has a plateau** at post-go loss ≈ 0.243, where match is at chance
+  between its two candidates.
+  * Every seed entered it.
+  * Between the entered marker (EMA < 0.26) and the left marker (EMA < 0.20)
+    lie 200-2,330 steps. The left marker lags the real departure by about
+    100-250 steps.
+  * Some seeds never left within their step budget: a1 s0/s1, a3 s1, a6 s4.
+* **Attempt 1's conclusion is refuted.** It said "more steps cannot create a
+  comparison the architecture never forms". The same architecture forms it
+  (a4 s0 at 98 % on 4-30, a5 s1 at 93.4 % on 35-45). Its evidence, a
+  probe-window decode, reads near chance even in a3_s0 at 81 % behaviour, so
+  "the representation did not move" was a wrong-window reading.
+* **The comparison is not absent.** The early "absent" reading came from
+  decoding the probe window. Same/diff is completed after the probe, starting
+  at about probe step 3-6. Some seeds are already above chance within the
+  probe window (a5 s1 72.7 %, a4 s0 85 % at step 5, a6 seeds about 60 %).
+* **Item 1 drifts across delay ranges** in every seed measured, passing seed 5
+  included. Drift alone does not cause the 35-45 failure.
+* **35-45 errors are same/different swaps**, never item answers (seeds 2, 5,
+  6).
+* **On trained delays, a5_s0, a5_s1 and a4_s0 run the task through a small
+  sub-network:** sensory relays, sensory cortices, TA, PFC, TRN, and partly
+  Parietal.
+  * Thalamic MD and VA/VL, basal ganglia, cerebellum, hippocampus, amygdala
+    and all four neuromodulatory nuclei cost nothing.
+  * Premotor+SMA costs nothing in those three but cost half the match score
+    in a3_s0, so the route changes across checkpoints.
+  * The "connectome-constrained" claim is weak in practice.
+* **Evaluation is deterministic** since the hash fix. Before it, repeated
+  evals were independent samples.
+
+**Suggestive only** (few seeds, correlational, marginal or post hoc):
+* **Readout drift (type undetermined)** accounts for the gap between decode
+  and behaviour in failing seeds 2 and 6. Seed 5 shows neither the gap nor the
+  drift. It rests on three seeds, seed 2 marginal: a lag in seed 2, a steady
+  gap in seed 6.
+* **Early comparison (C)** correlates with 35-45 (rho 0.93, n = 6), but it
+  depends on seed 3, which only just cleared the inclusion gate, and it does
+  not separate passing seed 5 from failing seeds 2 and 6.
+* **Plateau timing (PT):**
+  * Both passing seeds left the plateau before the lr hold; all four other
+    learners left during it.
+  * Found post hoc (p = 1/15).
+  * Pre-registered, not run; a test with 10 new seeds can confirm only a
+    near-perfect split.
+* **Attempt 1 was probably still on the plateau** (post-go loss 0.243-0.251
+  to step 3000). No response-window decode was run on a1, and every later
+  escape also had adaptation. So whether more steps alone would have escaped
+  is unknown.
+* **Where the shortfall sits differs by seed:**
+  * upstream for a5 s0 (TA ≈ PFC ≈ M1 ≈ behaviour ≈ 80 %);
+  * for a4 s0, partly between PFC/premotor and M1, plus a gap between M1 and
+    behaviour (decode 78.1 vs behaviour 70.3 on that pass; a late component
+    with no offset);
+  * after M1's state for a6 s2 and s6.
+
+  There is no single bottleneck.
+
+**Failed or unresolved:**
+* **Item-1 retention (R)** as the explanation for pass vs fail: untestable.
+  R is at ceiling on 6 of 7 seeds.
+* **Adaptation's contribution:** untested. No run without adaptation used the
+  long schedule.
+* **Attempt 1** (3000 steps): 50.5-53.7 %.
+* **Attempt 2** (curriculum): stopped at step 400; inconclusive.
+* **Attempt 3** (adaptation, OneCycle):
+  * s0 81 / 68 (256 trials); best estimate 83.7 / 68.4 (4096 trials);
+  * s1 56 / 53, never left the plateau.
+* **Attempt 4** (a3_s0 continued, lr raised again): deciding eval 98.0 / 75.5;
+  best estimate 97.9 / 75.5 (4096 trials). Failed at 35-45.
+* **Attempt 5** (hold schedule, 2 seeds): s0 100 / 82.4 failed, s1 100 / 93.4
+  passed.
+* **Attempt 6** (same recipe, seeds 2-6): 1 of 5 passed.
+* **The prediction "both attempt-5 seeds fail at 35-45"** was wrong (seed 1
+  passed).
+* **The attempt-5 reading "the limit is upstream"** does not generalise
+  beyond a5 s0.
 
 ## Part A — waiting for "go": solved
 
@@ -764,6 +856,59 @@ pre-registered window of steps 6-13, and the drift bar within − cross_rc ≥ 1
   rebuilds behaviour exactly as `match_timecourse` does. The model and the
   library code are unchanged.
 
+### Cross-delay decode — result: RD supported on both failing seeds ("offset", marginal)
+
+`_runs/a6_crossdelay_s{2,5,6}.txt` and `a6_crossdelay_summary.txt` (driver
+`a6_crossdelay.py`). The reproduction check passed on all three seeds: the
+`within` rows equal the time-course rows, and the rebuilt held-out behaviour
+equals the decode pass exactly (82.4 / 89.1 / 79.7).
+
+M1 same/diff, steps 13-19, unrounded:
+
+| seed | behaviour | within | cross | cross_rc | within − cross | \|cross − beh\| | within − cross_rc | errors: swap / class 2-7 |
+|---|---|---|---|---|---|---|---|---|
+| 2 (fail) | 82.4 | 92.0 | 86.4 | 88.0 | **+5.5** | 4.0 | +4.0 | 45 / 0 |
+| 6 (fail) | 79.7 | 90.1 | 81.1 | 85.3 | **+8.9** | 1.5 | +4.7 | 52 / 0 |
+| 5 (pass, control) | 89.1 | 89.9 | 88.7 | 89.2 | +1.2 | 0.4 | +0.7 | 28 / 0 |
+
+**Reading, by the pre-registered rules:**
+* **Error check:** every error on all three seeds is a same/different swap,
+  with none in classes 2-7, so RD is not moot.
+* **Seed 6:** RD supported (+8.9, cross within 1.5 of behaviour). "Offset":
+  cross_rc comes back to within 4.7 of within.
+* **Seed 2:** RD supported, but only just (+5.5 against a bar of 5, |cross −
+  beh| 4.0 against 5). "Offset" (4.0).
+* **Control, seed 5:** passes both conditions (+1.2; 0.4).
+* **Outcome by the rules: "the failing seeds' shortfall is readout drift"**,
+  labelled "offset" by the letter of the rule. A decoder fitted on 4-30 reads
+  M1 at 35-45 about as well as the model behaves, and a decoder refitted on
+  35-45 reads 6-9 points more.
+* **The type is not determined.** Re-centring recovers only about ¼ of the
+  gap in seed 2 (1.5 of 5.5) and about ½ in seed 6 (4.2 of 8.9). In seed 2 the
+  offset rule had almost no power: cross was already 5.5 from within.
+  Per step (13-19):
+
+  | | within | cross | cross_rc |
+  |---|---|---|---|
+  | s2 | 91 92 92 92 92 92 93 | 77 82 86 87 91 91 91 | 81 86 88 90 91 91 89 |
+  | s6 | 88 89 91 92 91 89 89 | 80 80 80 82 82 82 82 | 86 86 86 86 85 84 84 |
+
+  * **Seed 2: a lag.** Cross catches up with within by step 17. This is like
+    a4's late component, not a constant offset.
+  * **Seed 6: a steady gap of about 8 points.** Re-centring recovers about
+    half of it.
+* **Caveats:**
+  * Three seeds, correlational; seed 2 clears its RD bars by 0.5 and 1.0.
+  * cross_rc re-centres with the 35-45 mean, which a fixed readout does not
+    see. It describes the mechanism; it is not a proposed fix.
+  * Seed 5 shows neither the gap nor the drift, and nothing here says why.
+
+Secondary, steps 6-13 (descriptive):
+* Item 1 drifts strongly in all three seeds, the passing seed included (TA
+  +29 to +42, PFC +34 to +60, M1 +33 to +42). So item-1 drift does not
+  separate pass from fail, as D1 already found for a3.
+* Same/diff never reaches the 10-point drift bar (+1.5 to +6.2).
+
 ## Plateau-timing hypothesis (pre-registration only — NOT run, needs approval)
 
 **Hypothesis (PT):** with the attempt-5 recipe, a seed passes at 35-45 when it
@@ -790,9 +935,11 @@ without a `left` marker are flagged in the report:
 * one that never entered the plateau counts as "early" (it never sat on it
   during the hold);
 * one that entered but never logged `left` counts as "late" (it was still on
-  the plateau at the hold). The `left` marker lags the real departure by about 100-250
-steps, so a seed that departs at about 2350 counts as "late". That is
-accepted because it is fixed in advance.
+  the plateau at the hold).
+
+The `left` marker lags the real departure by about 100-250 steps, so a seed
+that departs at about 2350 counts as "late". That is accepted because it is
+fixed in advance.
 
 **Test (confirmatory, new seeds only):**
 * Seeds 7-16 (10 seeds), exactly the attempt-5 recipe (as in
@@ -1079,4 +1226,5 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | `a6_s*_eval1024.txt` | attempt 6 deciding evals |
 | `a6_timecourse_s*.txt`, `a6_timecourse_long_s*.txt` | attempt 6 time course, delays 4-30 and 35-45 |
 | `attempt6.sh`, `attempt6_analyse.py`, `a6_analysis.txt` | driver, pre-registered analysis (Spearman, average ranks, exact permutation p), its output |
+| `a6_crossdelay.py`, `a6_crossdelay_s{2,5,6}.txt`, `a6_crossdelay_summary.txt` | pre-registered cross-delay decode (RD) and its summary |
 | `seed0.pt`, `seed1.pt` | stage-1a checkpoints, old task regime — not comparable |
