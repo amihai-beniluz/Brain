@@ -1368,3 +1368,136 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | `attempt6.sh`, `attempt6_analyse.py`, `a6_analysis.txt` | driver, pre-registered analysis (Spearman, average ranks, exact permutation p), its output |
 | `a6_crossdelay.py`, `a6_crossdelay_s{2,5,6}.txt`, `a6_crossdelay_summary.txt` | pre-registered cross-delay decode (RD) and its summary |
 | `seed0.pt`, `seed1.pt` | stage-1a checkpoints, old task regime — not comparable |
+
+## Stage 0 — result (automated, 2026-12-18 20:52; not yet checked by a session)
+
+Written by `brain_sim/scripts/stage0_weekend.sh`. Raw files in `_runs/stage0/`.
+
+Driver log:
+```
+[driver] start seeds=0 1 2 3 4 5 6 steps=6000 threads=2 commit=558e02b 2026-12-18 12:00:02
+[driver] seed 5 train attempt 1 exit 0 2026-12-18 20:37:57
+[driver] seed 2 train attempt 1 exit 0 2026-12-18 20:39:24
+[driver] seed 4 train attempt 1 exit 0 2026-12-18 20:39:28
+[driver] seed 3 train attempt 1 exit 0 2026-12-18 20:39:33
+[driver] seed 6 train attempt 1 exit 0 2026-12-18 20:39:59
+[driver] seed 0 train attempt 1 exit 0 2026-12-18 20:40:33
+[driver] seed 1 train attempt 1 exit 0 2026-12-18 20:40:34
+[driver] seed 5 done 2026-12-18 20:49:31
+[driver] seed 2 done 2026-12-18 20:50:38
+[driver] seed 4 done 2026-12-18 20:50:44
+[driver] seed 3 done 2026-12-18 20:50:46
+[driver] seed 6 done 2026-12-18 20:50:55
+[driver] seed 0 done 2026-12-18 20:51:05
+[driver] seed 1 done 2026-12-18 20:51:05
+[driver] all seeds finished 2026-12-18 20:51:05
+[driver] analysis written 2026-12-18 20:51:05
+[driver] review written 2026-12-18 20:52:23
+```
+
+Pre-registered analysis (`stage0_analyse.py`):
+```
+seed | ATLAS 4-30 35-45 min(oth) pass plateau(ent/left) | SHUFFLED 4-30 35-45 min(oth) pass plateau(ent/left)
+   0 | 100.0  82.4     99.4   no  1382/3127  | 100.0  97.0    100.0  yes   729/1587  |
+   1 | 100.0  93.4    100.0  yes  1111/1851  |  99.9  69.6      0.0   no  3635/3924  |
+   2 | 100.0  82.9    100.0   no  1614/3945  | 100.0  92.6    100.0  yes   509/550   |
+   3 |  85.2  80.3    100.0   no  1594/3031  | 100.0  83.6     99.4   no  1154/2596  |
+   4 |  64.2  54.3    100.0   no  1190/None  | 100.0  98.6    100.0  yes   671/783   |
+   5 | 100.0  90.6    100.0  yes  1455/1655  | 100.0  85.9    100.0  yes   522/568   |
+   6 | 100.0  82.1    100.0   no  1231/3557  | 100.0  99.8    100.0  yes   895/1122  |
+
+pass rate: atlas 2/7, shuffled 5/7 (descriptive)
+left the plateau: atlas 6/7, shuffled 7/7 (descriptive)
+
+PRIMARY (unpaired, exact two-sided Mann-Whitney 7 vs 7, alpha 0.025 each; effect = median(atlas) - median(shuffled), bootstrap 95 % CI):
+  match 4-30 : median atlas 100.0, shuffled 100.0; effect +0.0 [95% CI -14.8, +0.0]  U=20.0  p=0.4615  -> no detectable difference (prediction not refuted)
+  match 35-45: median atlas  82.4, shuffled  92.6; effect -10.2 [95% CI -17.4, +4.7]  U=11.0  p=0.0973  -> no detectable difference (prediction not refuted)
+
+LESION concentration (panel entries with cost >= 8.0 points; 256 trials, delays 4-30):
+seed | atlas: any-task  match | shuffled: any-task  match
+   0 |              8      8 |             11     10 |
+   1 |              8      8 |             12     12 |
+   2 |              9      7 |              8      6 |
+   3 |              8      8 |             11      9 |
+   4 |              8      8 |             13     11 |
+   5 |              8      8 |              7      6 |
+   6 |              8      8 |             11      9 |
+
+zero-cost entries (all three costs < 2 points), by arm:
+  atlas: Thal_MD (7/7), Striatum (7/7), GPi (7/7), Hippocampus (7/7), Amygdala (7/7), Cerebellar cortex (7/7), VTA (dopamine) (7/7), Raphe (serotonin) (7/7), Locus_Coeruleus (NE) (7/7), Thal_VA + Thal_VL (6/7), Premotor + SMA (5/7), Nuc_Basalis (ACh) (5/7)
+  shuf : GPi (7/7), Raphe (serotonin) (7/7), Nuc_Basalis (ACh) (7/7), Parietal_Assoc (6/7), VTA (dopamine) (6/7), Thal_VA + Thal_VL (5/7), Amygdala (5/7), Thal_MD (5/7), Locus_Coeruleus (NE) (4/7), Cerebellar cortex (3/7), Temporal_Assoc (3/7), Hippocampus (3/7), Premotor + SMA (2/7), Striatum (1/7)
+```
+
+### Reviewer (automated)
+
+# Stage 0 review: atlas vs shuffled wiring
+
+## 1. Verdict
+
+**`escalate`**
+
+**Trigger: the stop rule.** Stage 0 had one approved attempt and it has been used. The pre-registration says Stage 0 "then stops for written conclusions" (HANDOFF lines 127 and 133-134). This is not a sign of a failed run. The run is clean and the pre-registered verdicts were applied as written. The user now decides how to close the stage.
+
+**What I checked against the raw files:**
+- **Run:** all 7 seeds exited 0 on the first attempt, with no crashes or retries (`driver.log`). All seven logs show the same recipe and 328,997 parameters, as in the atlas arm.
+- **Evals:** every figure in the analysis table matches the 1024-trial files. The atlas re-evaluations reproduce the originals exactly.
+- **Primary test:** I recomputed both U values and the medians by hand, and they match. I did not recompute the p-values or bootstrap intervals, because I cannot run code. The verdict code matches the registered rule.
+
+| measure | atlas median | shuffled median | effect [95 % CI] | p | verdict |
+|---|---|---|---|---|---|
+| match 4-30 | 100.0 | 100.0 | 0.0 [-14.8, 0.0] | 0.46 | no detectable difference |
+| match 35-45 | 82.4 | 92.6 | -10.2 [-17.4, +4.7] | 0.097 | no detectable difference |
+
+- **Lesion counts:** recounted from the raw logs for all 7 shuffled seeds and spot-checked for the atlas. They match.
+
+## 2. Issues
+
+1. **The path-length confound is understated in the pre-registration.**
+   - HANDOFF line 121 says no structural bias towards the shuffle is known, and line 61 calls path lengths "close to the atlas". `graph_metrics.txt` does not support that:
+     - The shortest input→M1 path is 3 hops in 6 of 7 shuffles, against 4 in the atlas.
+     - Mean hops from the inputs are 3.35-3.79 in all 7 shuffles, against 4.11.
+   - This plausibly favours the shuffle, because stage 1b found that the comparison forms late.
+   - The evidence that it explains the scores is weak. Seed 3, the only shuffle with a 4-hop minimum, scores 83.6 %. But seed 6 (mean 4.38) scores 99.8 %, while seed 1 (also 4.38) scores 69.6 %.
+   - **To settle it:** correct the bias statement in the result section. Separating path length from wiring would need a path-matched shuffle, which is new training and the user's decision.
+
+2. **"No detectable difference" must not become "the wiring doesn't matter", or "shuffled is better".**
+   - The 35-45 interval allows anything from a 17-point shuffled advantage to a 5-point atlas advantage.
+   - The 4-30 test had almost no room to detect anything: 5 of 7 atlas seeds and 6 of 7 shuffled seeds sit at 100.0 %.
+   - The pass rates (5/7 vs 2/7) are descriptive. By my calculation, a two-sided Fisher test gives p ≈ 0.29.
+   - The allowed wording is "prediction not refuted".
+
+3. **The second half of the prediction looks wrong, and the analysis does not say so.**
+   - The prediction was a "similar number of panel groups". Any-task counts are 8-9 in the atlas but 11, 12, 8, 11, 13, 7 and 11 in the shuffles (median 11).
+   - Five of seven shuffles therefore spread the work over more groups. No bar was set, so this is descriptive.
+   - Striatum costs nothing in 7/7 atlas seeds but in only 1/7 shuffles. Hippocampus and cerebellar cortex go from 7/7 to 3/7.
+   - So the idleness of these regions is not simply because the task is too easy for them. It depends on where the atlas places them. That is worth stating.
+   - It does not show that they perform a biological function. In a shuffled graph the region name means little.
+   - GPi and Raphe cost nothing in all 14 networks, and nucleus basalis and VTA in nearly all. They are dead weight under either wiring.
+
+4. **Shuffled seed 1 failed in a new way that the summary hides behind "0.0".**
+   - It stays silent on 0 % of catch trials at both delay ranges. Before "go" at 35-45 it is silent only about 49 % of the time on now and recall (`shuf_s1_eval1024.txt`).
+   - This is the Part A failure, answering without waiting for "go". No atlas seed with this recipe shows it.
+   - Its 99.9 % match at 4-30 still counts in the primary test, as registered, but it is not a solved task.
+   - Its plateau marker misleads. "Entered at 3635" is really the descent from a different, higher stall: smoothed post-go loss of about 0.40-0.44 from roughly step 900 to 3400.
+
+5. **Plateau timing is tempting here and must not be counted as confirmation.**
+   - The five shuffled seeds that left before step 2500 all passed. The two that left later (2596 and 3924) both failed.
+   - This fits the open plateau-timing hypothesis, but that test is registered for atlas seeds 7-16 only. Seed 1 also failed on silence, a separate fault.
+   - Report it as an observation. Do not pool it.
+
+6. **Limits on what the lesion maps and evals can explain.**
+   - Lesion maps cover delays 4-30 only, so they say nothing about the 35-45 gap.
+   - No shuffled checkpoint has been decoded, so nothing shows why some shuffles generalise better.
+   - A `decode --timecourse` at both ranges needs no training. It would show whether the comparison forms earlier in the shuffles, as the path-length account predicts. It is outside the registered plan, so it should be pre-registered and approved first. It should also come before any new training on this question.
+
+7. **Scope of the claim.** The result concerns this atlas graph after pruning, with 36 input/output edges frozen, 32 units per region, these three tasks and a recipe tuned on the atlas. Validation of the atlas against real data is still deferred, so this is not a result about real brain wiring.
+
+## סיכום
+
+הניסוי הסתיים בלי תקלות: אימנו שבע רשתות שבהן החיבורים הפנימיים בין אזורי המוח עורבבו באקראי, והשווינו אותן לשבע הרשתות עם החיווט של האטלס. לא נמצא יתרון לחיווט של האטלס: בהמתנות ארוכות שלא היו באימון, הרשתות המעורבבות הצליחו במשימת ההשוואה בכ-93% (חציון) לעומת כ-82% באטלס. הפער הזה עדיין יכול להיות מקרי, ולכן אסור להסיק שהחיווט לא חשוב או שהמעורבב טוב יותר.
+
+יש שתי הסתייגויות. ברשתות המעורבבות הדרך מהחושים לתנועה קצרה מעט יותר, וייתכן שזה עזר להן. בנוסף, אחת מהן לא למדה לחכות לאות "עכשיו", ולכן נכשלה אף שידעה את התשובות.
+
+ממצא מעניין הוא שאזורים שלא תרמו דבר באטלס, כמו הסטריאטום, ההיפוקמפוס והמוחון, נכנסו לעבודה בחלק מהרשתות המעורבבות. כלומר, חוסר הפעילות שלהם קשור למקום שלהם בחיווט, ולא רק לכך שהמשימות קלות.
+
+הניסיון היחיד שאושר לשלב 0 נוצל, ולכן עוצרים כאן וההחלטה שלך. אני ממליץ לסגור את השלב במסקנה "לא נמצא יתרון לאטלס, והשאלה לא הוכרעה". לפני כל אימון נוסף בשאלה הזו, כדאי לשקול בדיקה בלי אימון: האם ברשתות המעורבבות ההשוואה נוצרת מוקדם יותר.
