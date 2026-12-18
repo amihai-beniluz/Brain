@@ -1,11 +1,12 @@
 # Handoff — stage 1b (branch `sim-stage-1b`)
 
 Status: **Part A done, Part B unsolved — all approved attempts exhausted**
-(1-3, plus user-approved attempts 4 and 5). **Attempt 5 failed on seed 0 at
-delays 35-45**: both seeds reach match 100 % at 4-30; at 35-45 seed 1 reaches
-93.4 % but seed 0 only 82.4 % (1024 trials; bar 85 % at both ranges on both
-seeds). Attempt 5 was the last approved attempt: nothing further was run. Any
-next step needs the user's decision.
+(1-3, plus user-approved attempts 4, 5 and 6). **The attempt-5 recipe passes
+on 2 of 7 seeds** (attempt 6 re-ran it on seeds 2-6; 1 of 5 passed). Most
+learners reach 100 % at delays 4-30 and 80-83 % at 35-45 (bar 85 %). Seed 4
+never left the plateau. Attempt 6 was the last approved attempt: nothing
+further was run. Any next step needs the user's decision. See "Attempt 6 —
+result".
 
 Attempt 1 failed, attempt 2 was stopped early by request, attempt 3 ran to
 completion and failed. The proposed response-window decode has since been run
@@ -703,6 +704,105 @@ from the deciding eval, and the two happen to agree.
 Attempt 5 was the last approved attempt. Stopped here; no fix was proposed or
 run.
 
+## Attempt 6 — result: the recipe passes on 2 of 7 seeds
+
+All five runs reached step 6000 with exit 0, with no crashes and no reruns.
+They ran in parallel (OMP 3) under `caffeinate -i`, 04:10-10:03.
+
+**Deciding eval** (1024 trials) and plateau markers (`a6_analysis.txt`):
+
+| seed | match 4-30 | match 35-45 | other tasks | pass | plateau entered / onset / left (step@lr) |
+|---|---|---|---|---|---|
+| 0 (a5) | 100 | 82.4 | ≥ 99.4 | no | 1382@2.4e-3 / 2900@3e-4 / 3127@3e-4 |
+| 1 (a5) | 100 | 93.4 | 100 | **yes** | 1111@2.9e-3 / 1800@1.4e-3 / 1851@1.26e-3 |
+| 2 | 100 | 82.9 | 100 | no | 1614@1.9e-3 / 3850@3e-4 / 3945@3e-4 |
+| 3 | 85.2 | 80.3 | 100 | no | 1594@1.9e-3 / 2700@3e-4 / 3031@3e-4 |
+| 4 | 64.2 | 54.3 | 100 | no | 1190@2.8e-3 / never / never |
+| 5 | 100 | 90.6 | 100 | **yes** | 1455@2.3e-3 / 1600@1.9e-3 / 1655@1.77e-3 |
+| 6 | 100 | 82.1 | 100 | no | 1231@2.7e-3 / 3450@3e-4 / 3557@3e-4 |
+
+**Pass rate: 1/5 on seeds 2-6, 2/7 on seeds 0-6.** The recipe is not
+reliable, and it is not declared a success on any subset.
+
+**Explanation test** (pre-registered; n = 6 seeds with 4-30 ≥ 85):
+
+| measure | rho vs 35-45 | p (exact) | bar at n = 6 | n = 7, all seeds |
+|---|---|---|---|---|
+| R: TA item 1, probe window | +0.21 | 0.73 | 0.89 | +0.26 |
+| C: TA same/diff, probe window | +0.93 | 0.017 | 0.89 | +0.95 |
+
+The prediction was "not separated". The literal outcome is that C correlates
+and R does not. Read with these caveats; all of it is correlational:
+* **C clears the bar by the letter, but it is fragile.**
+  * It is carried by seed 1 at the top (C 72.7) and seed 3 at the bottom.
+  * Seed 3 enters the test at 85.2 % against an 85 % gate. Without it n = 5,
+    the bar is 1.0, and C (rho ≈ 0.87) fails.
+  * C does not separate passing seed 5 (59.8) from failing seeds 2 (59.8) and
+    6 (59.4). All three form the comparison at step 6.
+  * At 256 held-out trials the decode standard error is about 3 points, so
+    the C ordering among seeds 0, 2, 3, 5 and 6 (53-60) is mostly noise.
+* **R is at ceiling** (97-100 on 6 of 7 seeds), so its test is
+  **uninformative**, not evidence against R.
+* **The dissociation rule fires on seed 4 by the letter**: fade 20, formation
+  11, fail, which would point to C. But seed 4 never left the plateau and
+  fails at 4-30 too. The rule's text did not exclude non-learners; that was an
+  oversight in the pre-registration. It is uninformative and not counted.
+
+**Decode and behaviour disagree on the failing a6 seeds.** This is the
+strongest finding, and it undercuts any upstream-timing account, C included.
+Response-window same/diff (ridge 0.01) at 35-45 against behaviour on the
+decode pass (held-out half):
+
+| seed | TA | PFC | M1 | behaviour |
+|---|---|---|---|---|
+| 2 | 88.7 | 89.8 | 91.4 | 82.4 |
+| 6 | 90.2 | 92.2 | 90.6 | 79.7 |
+| 5 (pass) | 90.2 | 93.0 | 91.4 | 89.1 |
+| 3 | 82.0 | 89.5 | 84.0 | 81.6 |
+| a5 s0 | 80.5 | 79.3 | 81.2 | 82.4 |
+| a5 s1 (pass) | 91.0 | 95.7 | 96.9 | 95.7 |
+
+* In seeds 2 and 6 the comparison is as decodable in M1 as in passing seed 5,
+  yet behaviour is 7-10 points lower. Their shortfall lies at or after M1's
+  output, not upstream.
+* For a5 s0, decode and behaviour agreed, which is why the attempt-5 section
+  says "the limit is upstream". That does not carry over.
+* A likely reading: the decoder, fitted on 35-45 trials, finds a code the
+  readout (fitted on 4-30) does not use. That is drift across delay ranges.
+  A cross-delay decode on seeds 2, 5 and 6 would test it (no training). It is
+  not run: it needs the user's approval.
+
+**Post-hoc observation (not pre-registered, not a test):**
+* Both passing seeds left the plateau during the cosine decay, before the 3e-4
+  hold, at steps 1851 and 1655 (lr 1.26e-3 and 1.77e-3).
+* All four other learners left during the hold, at steps 3031-3945, and score
+  80-83.
+* Even as a perfect split (2/2 against 0/4) its exact one-sided p is only
+  1/15 ≈ 0.07.
+* Seed 3, the earliest hold-time leaver, scores the worst, so this is not a
+  clean dose-response in training after the escape.
+
+**Lesion map on a5_s0 and a5_s1** (`a5_lesion_s*.log`; 256 trials, delays 4-30
+only, so it says nothing about the 35-45 gap; differences under about 8 points
+are noise):
+* **Cost nothing on both seeds** (≤ 2 points):
+  * Premotor+SMA, Thal_MD and Thal_VA/VL;
+  * striatum, GPi, hippocampus, amygdala and cerebellar cortex;
+  * all four neuromodulatory nuclei.
+* **Carry match:**
+  * LGB, V1, MGB and Aud_Cortex;
+  * TA (80-86), PFC (88-97) and TRN (about 41);
+  * Parietal: 11 on s0, barely above noise; 52 on s1, a real between-seed
+    difference.
+* On trained delays the task runs through the sensory relays, sensory
+  cortices, TA, PFC, TRN and partly Parietal. The rest of the 92-region graph
+  does no measurable work, so the "connectome-constrained" claim is
+  correspondingly weak.
+* Premotor+SMA costs 0 on both seeds. At least on trained delays, the a4
+  "Premotor → M1" account does not describe a pathway the model relies on.
+
+Attempt 6 was the last approved attempt. Stopped here.
+
 ## Attempt 6 — reliability of the attempt-5 recipe (pre-registration)
 
 Approved by the user: train seeds 2, 3, 4, 5 and 6 with exactly the attempt-5
@@ -818,7 +918,7 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | now ≥ 95 % | met (100 %, both seeds) |
 | recall ≥ 95 % | met (100 %, both seeds) |
 | silence before "go" ≥ 95 % on delays 35–45 | met (100 %, both seeds) |
-| match ≥ 85 % (at 4-30 and 35-45, both seeds) | **not met** — attempt 5 (1024 trials): s0 100 % at 4-30, **82.4 % at 35-45**; s1 100 % / 93.4 % |
+| match ≥ 85 % (at 4-30 and 35-45, every seed) | **not met** — attempt-5 recipe passes on **2/7 seeds** (1024 trials, 4-30 / 35-45): s0 100/82.4, s1 100/93.4, s2 100/82.9, s3 85.2/80.3, s4 64.2/54.3, s5 100/90.6, s6 100/82.1 |
 | existing tests pass | 34 pass (pytest run; 33 test functions — 7 in `tests/` + 26 in `brain_sim/tests` — one parametrised over two seeds) |
 | nothing outside `brain_sim/` changes | holds |
 
@@ -850,4 +950,10 @@ stop and report. Do not lower the thresholds and do not invent a fourth idea.
 | `a5_s*.pt.partial.pt` | step-5500 safety copies — never scored |
 | `a5_s0_eval1024.txt`, `a5_s1_eval1024.txt` | attempt 5 deciding evals |
 | `a5_timecourse_s*.txt`, `a5_timecourse_long_s*.txt` | attempt 5 time course, delays 4-30 and 35-45 (no Premotor/SMA) |
+| `a5_lesion_s0.log`, `a5_lesion_s1.log` | lesion map on both a5 seeds, 256 trials, delays 4-30 |
+| `a6_s{2..6}.pt`, `a6_s*.log`, `a6_driver.log` | attempt 6: attempt-5 recipe on seeds 2-6; driver log (no crashes) |
+| `a6_s*.pt.partial.pt` | step-5500 safety copies — never scored |
+| `a6_s*_eval1024.txt` | attempt 6 deciding evals |
+| `a6_timecourse_s*.txt`, `a6_timecourse_long_s*.txt` | attempt 6 time course, delays 4-30 and 35-45 |
+| `attempt6.sh`, `attempt6_analyse.py`, `a6_analysis.txt` | driver, pre-registered analysis (Spearman, average ranks, exact permutation p), its output |
 | `seed0.pt`, `seed1.pt` | stage-1a checkpoints, old task regime — not comparable |
