@@ -1501,3 +1501,140 @@ zero-cost entries (all three costs < 2 points), by arm:
 ממצא מעניין הוא שאזורים שלא תרמו דבר באטלס, כמו הסטריאטום, ההיפוקמפוס והמוחון, נכנסו לעבודה בחלק מהרשתות המעורבבות. כלומר, חוסר הפעילות שלהם קשור למקום שלהם בחיווט, ולא רק לכך שהמשימות קלות.
 
 הניסיון היחיד שאושר לשלב 0 נוצל, ולכן עוצרים כאן וההחלטה שלך. אני ממליץ לסגור את השלב במסקנה "לא נמצא יתרון לאטלס, והשאלה לא הוכרעה". לפני כל אימון נוסף בשאלה הזו, כדאי לשקול בדיקה בלי אימון: האם ברשתות המעורבבות ההשוואה נוצרת מוקדם יותר.
+
+## Stage 0 — result, checked by a session (2026-12-18)
+
+The automated section above was checked against the raw files in
+`_runs/stage0/`: the driver log, all 14 evals at 1024 trials, the lesion logs,
+the training logs and `graph_metrics.txt`. A second reviewer pass re-derived
+U, the exact p at 35-45 (167/3432 one-sided, so 0.0973 two-sided) and the
+Fisher p. The bootstrap intervals were not recomputed.
+
+The run was clean: every seed exited 0 on its first attempt, with no retries
+and no crashes. The one approved attempt is used, so Stage 0 stops here for
+the user's written conclusions.
+
+**Pre-registered verdict:** no detectable difference on either measure. The
+prediction is **not refuted**.
+
+| measure | atlas median | shuffled median | effect [95 % CI] | p (exact MW) |
+|---|---|---|---|---|
+| match 4-30 | 100.0 | 100.0 | 0.0 [-14.8, 0.0] | 0.46 |
+| match 35-45 | 82.4 | 92.6 | -10.2 [-17.4, +4.7] | 0.097 |
+
+**Limits on the wording:**
+* "Not refuted" does not mean "the wiring doesn't matter", and it does not
+  mean "shuffled is better".
+* The 35-45 interval runs from a 17-point shuffled advantage to a 5-point
+  atlas advantage.
+* The 4-30 measure had almost no room to show a difference: 5 of 7 atlas
+  seeds and 6 of 7 shuffled seeds score 100.0 %.
+* The full pass rates (shuffled 5/7, atlas 2/7) are descriptive. A two-sided
+  Fisher test gives p = 0.29. The count is also fragile: shuffled seed 5
+  passes at 85.9 % against the 85 % bar, with a standard error of about 1.1
+  points.
+
+**Learning speed (secondary measure, "how many leave the plateau, and when").**
+This is the largest descriptive difference between the arms.
+
+| arm | step at which each seed left the plateau | median |
+|---|---|---|
+| shuffled | 550, 568, 783, 1122, 1587, 2596, 3924 | 1122 |
+| atlas | 1655, 1851, 3031, 3127, 3557, 3945, never (seed 4) | — |
+
+* **Three shuffles (seeds 2, 4 and 5) never sat on a plateau.** Their markers
+  are artefacts of a fast, smooth descent. For example, seed 2's post-go loss
+  falls 0.257 → 0.205 → 0.139 → 0.031 over steps 400-550, and its EMA crosses
+  both thresholds within 41 steps.
+* **This runs against the stated bias.** The recipe was tuned on the atlas,
+  yet the shuffles learned faster.
+* **The 35-45 lead is confounded with it.** The shuffled arm's lead at 35-45
+  cannot be separated from its early escape, made while the learning rate was
+  still high. This is a correlation only.
+
+**Plateau timing (an observation, not a test):**
+* The five shuffles that left before step 2500 all passed. The two that left
+  later (2596 and 3924) failed.
+* This is not the contrast the open plateau-timing hypothesis is about,
+  because three of the five early seeds never plateaued at all.
+* That test is registered for atlas seeds 7-16 only, so these seeds are not
+  pooled into it. Seed 1 also failed on silence, which is a separate fault.
+
+**Path length (correcting the bias statement in part).** The
+pre-registration lists no structural bias towards the shuffle. The table it
+quotes (`mean in->M1`) is accurate, but it shows only part of the picture.
+By column of `graph_metrics.txt`:
+
+| column | atlas | shuffles | relation |
+|---|---|---|---|
+| `min in->M1` | 4 | 3 in 6 of 7 (4 in seed 3) | **shorter** |
+| `hops from in` (input to all regions) | 4.11 | 3.35-3.79 | **shorter in every shuffle** |
+| `mean in->M1` | 4.50 | 3.88-4.50 | **overlaps** (seeds 2 and 3 equal the atlas) |
+| `hops to M1` | 2.86 | 2.47-2.93 | **overlaps** |
+| reciprocity | 0.267 | 0.062-0.107 | **far lower** |
+
+Within the shuffled arm, scores do not follow path length:
+* On `hops from in`, seed 1 is among the shortest (3.38) and fails at
+  69.6 %. Seed 6 is among the longest (3.77) and scores 99.8 %. That is the
+  opposite of what a path-length advantage predicts.
+* Seed 3, the only shuffle with a 4-hop minimum, scores 83.6 %.
+* Seed 2 matches the atlas on `mean in->M1` and scores 92.6 %.
+
+So shorter paths are a named possible bias, with no support inside the arm.
+Separating them from wiring would need a path-matched shuffle, which means new
+training and is the user's decision. The pre-registration text above is left
+as it was registered.
+
+**Lesions (descriptive; no bar was set):**
+* **Groups carrying the task.** In 5 of 7 shuffles more groups carry the task
+  than in any atlas seed: any-task counts are 11, 12, 11, 13 and 11, against
+  8-9 in the atlas. Seeds 2 (8) and 5 (7) are inside or below the atlas
+  range.
+* **Idle regions:**
+  * Striatum is idle (all costs < 2 points) in 7/7 atlas seeds, against
+    1/7 shuffles. Raw logs: it costs ≥ 8 points in 5 of 7 shuffles.
+  * Hippocampus and cerebellar cortex are idle in 7/7 atlas seeds, against
+    3/7 shuffles. Each costs ≥ 8 points in 4 of 7 shuffles.
+* **The counts are threshold-sensitive.** "Idle" means under 2 points while
+  noise reaches about 8. For example, shuffled seed 5's Striatum (−6.0)
+  counts as "not idle" but is noise.
+* **Reading.** Where the atlas places these regions, not only easy tasks,
+  seems to keep them idle. In a shuffled graph a region's name carries no
+  biological meaning, so this is not evidence for a biological function.
+* **Idle under both wirings:** GPi and Raphe (14/14), nucleus basalis and VTA
+  (nearly all).
+* **Delays covered:** the lesion maps cover delays 4-30 only, so they say
+  nothing about the 35-45 gap.
+
+**Shuffled seed 1 is a new failure.** It scores 99.9 % on match 4-30, which
+counts in the primary test as registered. But it never learned to wait for
+"go", even at the trained delays:
+* catch trials: 0 % at both delay ranges;
+* silent before "go" at 4-30: 79.7 % on now trials and 78.5 % on recall
+  trials;
+* silent before "go" at 35-45: about 49 % on both;
+* pre-go loss: about 0.21-0.34 for the whole run (atlas runs reached 0.000).
+
+The Stage 1b statement "Part A is solved" holds for atlas checkpoints only.
+Seed 1's plateau marker ("entered" at 3635) is really the descent from a
+different, higher stall: post-go EMA of about 0.44 → 0.40 from roughly step
+900 to 3400.
+
+**Scope:**
+* The result is for:
+  * this pruned atlas graph, with 36 input/output edges frozen;
+  * 32 units per region;
+  * three tasks;
+  * a recipe tuned on the atlas.
+* Atlas validation is still deferred, so this says nothing about real brain
+  wiring.
+* No shuffled checkpoint has been decoded.
+
+**Open for the user:**
+1. Close Stage 0 as "no atlas advantage found; not decided".
+2. Optional diagnostic, no training: `decode --timecourse` on the shuffled
+   checkpoints at both delay ranges. It needs a pre-registration and approval
+   first. It should be read alongside the scored response window, not only
+   the probe window.
+3. A path-matched shuffle, or a learning-speed-matched comparison, needs new
+   training, so it is the user's decision.
