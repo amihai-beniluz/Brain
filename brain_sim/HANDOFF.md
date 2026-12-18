@@ -703,6 +703,81 @@ from the deciding eval, and the two happen to agree.
 Attempt 5 was the last approved attempt. Stopped here; no fix was proposed or
 run.
 
+## Attempt 6 — reliability of the attempt-5 recipe (pre-registration)
+
+Approved by the user: train seeds 2, 3, 4, 5 and 6 with exactly the attempt-5
+recipe, overnight, with no fixes and no new ideas. The purpose is to measure
+how reliable the recipe is.
+
+```bash
+caffeinate -i ... python -m brain_sim.run train --seed S --steps 6000 --lr 3e-3 --adaptation \
+    --schedule hold --hold 900 2500 3e-4 1000 --checkpoint-every 500 --out brain_sim/_runs/a6_sS.pt
+```
+
+**Pre-registered before the run:**
+* **Decides:** the deterministic 1024-trial eval per seed, with the same
+  thresholds as before: match ≥ 85 % at 4-30 **and** 35-45, and now, recall,
+  silence and catch ≥ 95 %. The headline is the **pass rate**. It is reported
+  over seeds 2-6 (new), and also over seeds 0-6 with seeds 0 and 1 from
+  attempt 5. The recipe is not declared a success on a subset.
+* **Per seed:**
+  * plateau entered / onset (first logged EMA < 0.235) / left, with step and lr;
+  * the 1024-trial eval;
+  * `decode --timecourse` at 4-30 and 35-45.
+* **No extensions, no reruns, no partial scoring,** as in attempt 5. The
+  exception: a crash (a non-zero exit, or an exception) is fixed and that seed
+  is rerun from scratch with the same command. A crash fix must not change the
+  training computation; otherwise stop and report. Any rerun is noted here.
+* **The two explanations** for the seed 0 / seed 1 difference, measured at
+  delays 35-45 from the Temporal_Assoc (TA) rows of
+  `decode --timecourse --delay 35 45`. This is the same command, trial count
+  and options as `a5_timecourse_long_s*.txt` (no `--with-premotor`), because
+  seeds 0 and 1 are pooled into the same test.
+  * **Primary (one continuous number each; these go into the test):**
+    * **(R) item-1 retention**: TA item 1 averaged over the probe window
+      (seed 0 89.5 %, seed 1 100 %);
+    * **(C) early comparison**: TA same/diff averaged over the probe window
+      (seed 0 55.9 %, seed 1 72.7 %).
+  * **Secondary (descriptive only):**
+    * fade step = first of two consecutive steps 0-19 with TA item 1 < 90 %
+      (20 if never);
+    * formation step = first of two consecutive steps with TA same/diff ≥ 75 %
+      (20 if never).
+  * **Test:** the Spearman correlation of each primary measure with the 35-45
+    match score from the 1024-trial eval, using average ranks for ties.
+    * It runs only over seeds that pass match ≥ 85 % at 4-30, so that a seed
+      that never learned cannot create both correlations by itself. An
+      all-seed version is reported as secondary.
+    * If fewer than 5 seeds qualify, the test is reported as uninformative.
+    * With n = 7 only |rho| ≥ 0.79 counts (two-sided p ≈ 0.05; the bar is
+      lower for larger n, about 0.89 at n = 6, 1.0 at n = 5).
+  * **Dissociation rule** (secondary step measures):
+    * a seed that keeps item 1 (fade 20) but forms the comparison late
+      (≥ 8): if it passes 35-45 (≥ 85 %), that supports R; if it fails, that
+      supports C;
+    * a seed that forms early (≤ 5) but loses item 1 early (≤ 5): if it
+      passes, that supports C; if it fails, that supports R.
+
+    If both primary measures correlate and no seed dissociates, the result is
+    "not separated". No attempt-5 seed dissociates (by the robust rules, seed 1
+    fades at 14 and forms at 4; seed 0 fades at 1 and forms at 8), so
+    "not separated" is the likely outcome. Any result is correlational, not
+    causal.
+* **Lesion map** on a5_s0 and a5_s1 (`lesion --trials 256`, delays 4-30 only;
+  differences under about 8 points are noise). No training.
+  Both seeds are at 100 % at 4-30, so the map shows only what carries the
+  trained delays. It cannot explain the 35-45 difference between seed 0 and
+  seed 1. Dead-weight regions are reported as for a4. A lesion run at 35-45
+  would be a new idea and is out of scope.
+* **Stop rule:** attempt 6 is the last approved attempt. When it ends, stop and
+  report, whatever the pass rate: no "one more seed".
+* **Resources:** 16 cores, 16 GB. The five seeds run in parallel with
+  OMP_NUM_THREADS=3, after a memory check about a minute in. If memory is
+  short, they run in sequence instead. Eval and decode jobs for seeds that have finished
+  compete with seeds still training; that only stretches wall time. The Mac
+  stays on its charger, because `caffeinate -i` does not stop lid-closed sleep
+  on battery. On a crash rerun, the old `.partial.pt` is deleted first.
+
 ## Attempt 3 — activity-dependent adaptation: what was run
 
 Already implemented and tested, off by default:
