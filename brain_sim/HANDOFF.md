@@ -18,6 +18,143 @@ and seed 0 does encode item 2, late. Follow-up decodes at delays 35-45 put
 seed 0's extra long-delay drop upstream of M1. Nothing is running.
 See "Stage 1b conclusions" (below) and "Cross-delay decode — result" for the latest.
 
+## Stage 0 — atlas vs shuffled wiring (pre-registration, 2026-12-18)
+
+Branch `sim-stage-0`. ROADMAP stage 0: the shuffled-wiring control. User
+decisions of 2026-12-18 are included: interior-only shuffle, an unpaired
+Mann-Whitney test, one attempt, atlas validation deferred.
+
+**Question.** Does the atlas wiring matter for what this model learns? Stage
+1b found that on trained delays about 8 of the 20 lesion-panel groups carry
+the task, and the same 9 cost nothing on every atlas seed. That raises the
+possibility that the specific connectome does no work.
+
+**The control** (`shuffle_sim_graph`, core.py; `train --shuffle-wiring`):
+* **Frozen:** all 36 edges into or out of LGB, MGB and M1 are kept exactly as
+  in the atlas, so how the senses enter and how M1 is driven do not change.
+* **Shuffled:** the 189 interior edges only.
+  * Directed double-edge swaps `a→b, c→d ⇒ a→d, c→b`, only between interior
+    edges of the same sign. These can only create interior edges.
+  * 10 swaps per interior edge (1,890), with the full count enforced.
+* **Kept:**
+  * each region's in- and out-degree per sign class;
+  * each edge's source transmitter;
+  * the edge count and so the weight count;
+  * the 92 regions.
+* **Rules:** no self-loops or duplicate edges. The atlas pruning rule must
+  still hold (every region on an LGB/MGB→M1 path), or the shuffle is redrawn.
+* **Seeds:** wiring seed = training seed. Weight init and data stream are
+  seeded as for the atlas model with the same seed.
+* **How much changes:** 21-32 of the 189 interior atlas edges survive per seed.
+* **Tests:** 10 test this (44 tests pass), including frozen edges identical,
+  degrees per sign, no duplicates, determinism, weight count, and checkpoint
+  reload.
+
+**Known structural differences** (`_runs/stage0/graph_metrics.txt`;
+descriptive, not pass/fail):
+
+| wiring | min hops LGB/MGB→M1 | mean hops input→M1 | reciprocity |
+|---|---|---|---|
+| atlas | 4 | 4.50 | 0.267 |
+| shuffles 0-6 | 3-4 | 3.88-4.50 | 0.062-0.107 |
+
+With frozen terminal edges there is no direct sensory → M1 shortcut, and path
+lengths are close to the atlas. The shuffle still removes most of the
+reciprocal pairs that the atlas's symmetry enforcement built in.
+
+**Arms:**
+* **Atlas:** a5_s0, a5_s1, a6_s2-a6_s6.
+  * These are existing runs with the attempt-5 recipe.
+  * Their 1024-trial evals reproduce exactly under the current code
+    (`_runs/stage0/atlas_recheck/`).
+  * Lesion maps at 256 trials: `a5_lesion_s*.log`, `a6_lesion_s*.log`.
+* **Shuffled:** seeds 0-6, the identical recipe plus `--shuffle-wiring`:
+  `train --seed S --steps 6000 --lr 3e-3 --adaptation --schedule hold --hold 900 2500 3e-4 1000 --checkpoint-every 500 --shuffle-wiring`.
+  * Each seed then gets `eval --trials 1024` and `lesion --trials 256`.
+  * Seeds 0-6 avoid the seeds 7-16 reserved for the open plateau-timing test.
+* **Hardware differs** (7 processes × 2 threads; the atlas arm ran 2 × 8 and
+  5 × 3). This changes only floating-point order.
+
+**Prediction: no atlas advantage.**
+* The shuffled arm reaches match accuracy at 4-30 and 35-45 similar to the
+  atlas arm.
+* Its lesion cost is concentrated in a similar number of panel groups.
+* The reasoning: most atlas regions already do no measurable work, and the
+  inputs, the outputs and their connections are unchanged.
+
+**Primary test:** two measures, Bonferroni α = 0.025 each.
+* The measures are **match at 4-30** and **match at 35-45**, from the
+  1024-trial evals.
+* **Exact two-sided Mann-Whitney, 7 atlas vs 7 shuffled, unpaired.** Pairing
+  by seed number is arbitrary: the twins' weights land on different
+  connections.
+* **Effect size:** median(atlas) − median(shuffled), with a bootstrap 95 % CI
+  (10,000 resamples of each arm independently, percentile method, fixed seed).
+  It is always reported.
+
+**Bars and verdicts**, for each measure:
+* **"atlas better"** if p < 0.025 and the effect is > 0;
+* **"shuffled better"** if p < 0.025 and the effect is < 0;
+* otherwise **"no detectable difference"**;
+* **"uninformative"** if either arm has fewer than 7 seeds (crashes).
+
+**Power:** the smallest possible p is 2/3432 ≈ 0.0006, so a difference can be
+detected without unanimity. Ties lower the power. Five atlas seeds sit at
+exactly 100.0 % at 4-30, so a shuffled arm that is also mostly at 100 % cannot
+differ there. The test can only refute "no atlas advantage". "No detectable
+difference" leaves the prediction **not refuted**, never "supported"; the
+effect and its CI show how large a difference is still compatible.
+
+**Secondary** (descriptive only, no bar):
+* pass rate under the full acceptance rule (atlas 2/7);
+* how many seeds leave the plateau, and when;
+* lesion concentration: the number of panel groups whose lesion costs ≥ 8
+  points on any task, and on match.
+  * Region names mean little for interior regions of a shuffled graph, so
+    concentration is compared, not region identity.
+  * Atlas: 8-9 on any task, 7-8 on match, on all 7 seeds.
+* the graph measures above.
+
+**Known biases:**
+* **Towards the atlas:** the recipe was tuned over six attempts on the atlas
+  network only.
+* **Towards the shuffle:** none structural is known after freezing. It has
+  less reciprocity, whose direction of effect is unknown.
+
+Neither is corrected. Both are stated in the result.
+
+**Attempts and stop rule:**
+* **One approved attempt** for stage 0 (user decision).
+* **Crashes:** a seed whose training exits non-zero is retried **once** from
+  scratch, and this is logged. A seed that crashes twice is reported as
+  crashed. A later session fixes only the crash and reruns that seed. Nothing
+  else is rerun or extended.
+* No partial checkpoint is scored.
+* Whatever the result, Stage 0 then stops for written conclusions before
+  stage 1.
+* **Atlas validation against real data:** deferred until after stage 0 (user
+  decision).
+
+**Unattended pipeline** (`brain_sim/scripts/stage0_weekend.sh`, under
+`caffeinate -i -s` (on mains power, lid open), durable venv
+`~/.venvs/brain_sim`):
+* train → eval → lesion → `stage0_analyse.py`;
+* a read-only reviewer (`claude -p --agent reviewer`, tools Read/Grep/Glob);
+* an automated, clearly marked section appended to HANDOFF;
+* commit of HANDOFF.md only, and a push to `origin sim-stage-0` only.
+
+It refuses to run off that branch or with any uncommitted, staged or
+untracked change under `brain_sim/`. A passphrase prompt makes the push fail
+instead of hanging. Do not edit the script while it runs.
+
+**Expected duration:** about 10-11 hours. The measured rate is 6.0 s/step
+per process with 7 processes at 2 threads each (`_runs/stage0/bench_concurrent.txt`).
+Benchmark (s/step, batch 64, one process alone, 3 / 8 threads; the default
+stays 32 units):
+* 32 units: 0.98 / 0.84;
+* 64 units: 2.65 / 2.38;
+* 128 units: 8.51 / 7.14.
+
 ## Stage 1b conclusions (2026-12-18)
 
 **Established** (measured directly, pre-registered or replicated across seeds):

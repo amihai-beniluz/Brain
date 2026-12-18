@@ -517,9 +517,10 @@ def test_shuffle_has_no_self_loops_or_duplicates(shuffled):
 
 
 def test_shuffle_actually_rewires(sim, shuffled):
+    """Only the 36 frozen edges at LGB/MGB/M1 plus a few interior ones survive."""
     atlas = {(e.src, e.dst) for e in sim.edges}
     kept = sum((e.src, e.dst) in atlas for e in shuffled.edges)
-    assert kept < 0.25 * sim.n_edges, f"{kept} atlas edges survived"
+    assert kept < 36 + 0.25 * (sim.n_edges - 36), f"{kept} atlas edges survived"
 
 
 def test_shuffle_keeps_inputs_readout_and_the_on_path_rule(shuffled):
@@ -560,3 +561,21 @@ def test_shuffled_checkpoint_reloads_on_its_own_wiring(sim):
     assert [e.key for e in m2.sim.edges] != [e.key for e in sim.edges]
     for k, v in m.state_dict().items():
         assert torch.equal(v, m2.state_dict()[k]), k
+
+
+def test_shuffle_freezes_every_edge_at_inputs_and_readout(sim, shuffled):
+    from brain_sim.core import TERMINAL_REGIONS
+    assert TERMINAL_REGIONS == {"LGB_L", "LGB_R", "MGB_L", "MGB_R", "M1_L", "M1_R"}
+    touch = lambda g: sorted((e.src, e.dst, e.sign) for e in g.edges
+                             if e.src in TERMINAL_REGIONS or e.dst in TERMINAL_REGIONS)
+    assert touch(shuffled) == touch(sim)
+    assert len(touch(sim)) > 0
+
+
+def test_shuffle_rewires_the_interior(sim, shuffled):
+    from brain_sim.core import TERMINAL_REGIONS
+    inner = lambda g: {(e.src, e.dst) for e in g.edges
+                       if e.src not in TERMINAL_REGIONS and e.dst not in TERMINAL_REGIONS}
+    a, b = inner(sim), inner(shuffled)
+    assert len(a) == len(b)
+    assert len(a & b) < 0.25 * len(a), f"{len(a & b)} of {len(a)} interior edges survived"

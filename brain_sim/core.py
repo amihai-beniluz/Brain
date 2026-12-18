@@ -250,8 +250,13 @@ def on_input_to_m1_path(graph: nx.DiGraph) -> bool:
     return set(graph.nodes()) <= (down & up)
 
 
+TERMINAL_REGIONS = frozenset(VISUAL_INPUT_REGIONS + AUDITORY_INPUT_REGIONS
+                             + READOUT_REGIONS)
+
+
 def shuffle_sim_graph(sim: SimGraph, seed: int, swaps_per_edge: int = 10,
-                      max_restarts: int = 100) -> SimGraph:
+                      max_restarts: int = 100,
+                      frozen: frozenset = TERMINAL_REGIONS) -> SimGraph:
     """
     Degree- and sign-preserving random rewiring of ``sim`` (shuffled-wiring
     control).
@@ -264,8 +269,11 @@ def shuffle_sim_graph(sim: SimGraph, seed: int, swaps_per_edge: int = 10,
     would create a self-loop or a duplicate edge are rejected. Each edge keeps
     its neurotransmitter and label (they travel with its sign).
 
-    Regions, their order and the input (LGB, MGB) and readout (M1) regions are
-    unchanged. The result must satisfy the same rule the atlas pruning
+    Every edge into or out of a ``frozen`` region (default: the input relays
+    LGB, MGB and the readout M1) is kept exactly as in the atlas; only the
+    interior edges are swapped, and a swap of two interior edges only creates
+    interior edges, so how the senses enter and how M1 is driven are
+    unchanged. Regions and their order are unchanged. The result must satisfy the same rule the atlas pruning
     enforces: every region on a directed LGB/MGB -> M1 path. A draw that fails
     it is discarded and the swap chain restarts (sub-seed ``seed*1000+k``), as
     is a draw that completed fewer than ``swaps_per_edge * n_edges`` swaps;
@@ -279,13 +287,15 @@ def shuffle_sim_graph(sim: SimGraph, seed: int, swaps_per_edge: int = 10,
         edges = [[s, d, e] for s, d, e in base]
         present = {(s, d) for s, d, _ in edges}
         by_sign: Dict[int, List[int]] = {}
-        for i, (_, _, e) in enumerate(edges):
-            by_sign.setdefault(e.sign, []).append(i)
-        target = swaps_per_edge * len(edges)
+        movable = [i for i, (s_, d_, _) in enumerate(edges)
+                   if s_ not in frozen and d_ not in frozen]
+        for i in movable:
+            by_sign.setdefault(edges[i][2].sign, []).append(i)
+        target = swaps_per_edge * len(movable)
         done = tries = 0
         while done < target and tries < 50 * target:
             tries += 1
-            i = rng.randrange(len(edges))
+            i = movable[rng.randrange(len(movable))]
             pool = by_sign[edges[i][2].sign]
             j = pool[rng.randrange(len(pool))]
             a, b = edges[i][0], edges[i][1]
@@ -304,6 +314,7 @@ def shuffle_sim_graph(sim: SimGraph, seed: int, swaps_per_edge: int = 10,
         if done < target or not on_input_to_m1_path(H):
             continue        # too few swaps, or the on-path rule broke: redraw
         H.graph.update({"wiring": "shuffled", "wiring_seed": seed,
+                        "frozen": sorted(frozen),
                         "restarts": k, "swaps": done})
         new_edges = [SimEdge(src=s_, dst=d_, sign=e.sign, atlas_sign=e.atlas_sign,
                              neurotransmitter=e.neurotransmitter, label=e.label)
