@@ -477,3 +477,86 @@ def test_hold_schedule_shape():
     assert abs(f(900) - 1.0) < 1e-9
     assert abs(f(2500) - 0.1) < 1e-9 and abs(f(4999) - 0.1) < 1e-9
     assert f(5500) < 0.1 and f(6000) < 1e-9
+
+
+# ── stage 0: shuffled-wiring control ────────────────────────────────────────
+def _degrees_by_sign(g):
+    from collections import Counter
+    out, inn = Counter(), Counter()
+    for e in g.edges:
+        out[(e.src, e.sign)] += 1
+        inn[(e.dst, e.sign)] += 1
+    return out, inn
+
+
+@pytest.fixture(scope="module")
+def shuffled(sim):
+    from brain_sim.core import shuffle_sim_graph
+    return shuffle_sim_graph(sim, seed=3)
+
+
+def test_shuffle_keeps_regions_edge_count_and_sign_counts(sim, shuffled):
+    assert shuffled.regions == sim.regions
+    assert shuffled.n_edges == sim.n_edges == shuffled.graph.number_of_edges()
+    for s in (-1, 0, 1):
+        assert (sum(e.sign == s for e in shuffled.edges)
+                == sum(e.sign == s for e in sim.edges))
+
+
+def test_shuffle_keeps_every_regions_in_and_out_degree_per_sign(sim, shuffled):
+    assert _degrees_by_sign(shuffled) == _degrees_by_sign(sim)
+    for r in sim.regions:
+        assert shuffled.graph.in_degree(r) == sim.graph.in_degree(r), r
+        assert shuffled.graph.out_degree(r) == sim.graph.out_degree(r), r
+
+
+def test_shuffle_has_no_self_loops_or_duplicates(shuffled):
+    pairs = [(e.src, e.dst) for e in shuffled.edges]
+    assert len(set(pairs)) == len(pairs)
+    assert all(s != d for s, d in pairs)
+
+
+def test_shuffle_actually_rewires(sim, shuffled):
+    atlas = {(e.src, e.dst) for e in sim.edges}
+    kept = sum((e.src, e.dst) in atlas for e in shuffled.edges)
+    assert kept < 0.25 * sim.n_edges, f"{kept} atlas edges survived"
+
+
+def test_shuffle_keeps_inputs_readout_and_the_on_path_rule(shuffled):
+    import networkx as nx
+    from brain_sim.core import on_input_to_m1_path
+    assert on_input_to_m1_path(shuffled.graph)
+    m = BrainRNN(shuffled, units=8, seed=SEED)
+    assert m.visual_regions == ["LGB_L", "LGB_R"]
+    assert m.auditory_regions == ["MGB_L", "MGB_R"]
+    assert m.readout_regions == ["M1_L", "M1_R"]
+
+
+def test_shuffle_is_deterministic_and_seed_dependent(sim, shuffled):
+    from brain_sim.core import shuffle_sim_graph
+    again = shuffle_sim_graph(sim, seed=3)
+    assert [e.key for e in again.edges] == [e.key for e in shuffled.edges]
+    other = shuffle_sim_graph(sim, seed=4)
+    assert [e.key for e in other.edges] != [e.key for e in shuffled.edges]
+
+
+def test_shuffled_model_has_the_same_number_of_weights(sim, shuffled):
+    a = BrainRNN(sim, units=8, seed=SEED)
+    b = BrainRNN(shuffled, units=8, seed=SEED)
+    assert ({k: v.shape for k, v in a.named_parameters()}
+            == {k: v.shape for k, v in b.named_parameters()})
+
+
+def test_shuffled_checkpoint_reloads_on_its_own_wiring(sim):
+    """train(wiring_seed=...) saves the wiring; load_checkpoint rebuilds it."""
+    from brain_sim.run import load_checkpoint, train
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, "s.pt")
+        m = train(seed=5, steps=2, sim=sim, out=out, wiring_seed=5,
+                  evaluate_after=False, log_every=1000)
+        m2, ck = load_checkpoint(out)        # rebuilt from the atlas + seed
+    assert ck["wiring"]["kind"] == "shuffled" and ck["wiring"]["seed"] == 5
+    assert [e.key for e in m2.sim.edges] == [e.key for e in m.sim.edges]
+    assert [e.key for e in m2.sim.edges] != [e.key for e in sim.edges]
+    for k, v in m.state_dict().items():
+        assert torch.equal(v, m2.state_dict()[k]), k

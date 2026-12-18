@@ -19,7 +19,7 @@ from typing import Dict, List, Optional, Sequence
 import torch
 import torch.nn.functional as F
 
-from .core import build_sim_graph, SimGraph
+from .core import build_sim_graph, shuffle_sim_graph, SimGraph
 from .diagnose import (PREMOTOR_REGIONS, PROBE_REGIONS,
                        cross_delay_decoding, match_timecourse,
                        print_cross_delay_report, print_decoding_table,
@@ -86,15 +86,34 @@ def save_checkpoint(path: str, model: BrainRNN, seed: int, meta: Dict) -> None:
         "seed": seed,
         "adaptation": bool(model.adaptation),
         "regions": list(model.sim.regions),
+        "wiring": _wiring_of(model.sim),
         "meta": meta,
     }, path)
 
 
+def _wiring_of(sim: SimGraph) -> Dict:
+    """Which wiring a model was built on: the atlas, or a seeded shuffle."""
+    kind = sim.graph.graph.get("wiring", "atlas")
+    return {"kind": kind, "seed": sim.graph.graph.get("wiring_seed"),
+            "edges": [e.key for e in sim.edges]}
+
+
 def load_checkpoint(path: str, sim: Optional[SimGraph] = None):
+    """
+    Rebuild a checkpoint's network. A shuffled-wiring checkpoint is rebuilt
+    from its wiring seed (``shuffle_sim_graph`` is deterministic) and its edge
+    list must match the stored one; checkpoints without a ``wiring`` entry
+    predate stage 0 and are atlas-wired.
+    """
     ckpt = torch.load(path, map_location="cpu")
+    wiring = ckpt.get("wiring", {"kind": "atlas"})
     sim = sim or build_sim_graph(verbose=False)
+    if wiring["kind"] == "shuffled" and sim.graph.graph.get("wiring") != "shuffled":
+        sim = shuffle_sim_graph(sim, int(wiring["seed"]))
     if list(sim.regions) != list(ckpt["regions"]):
         raise RuntimeError("checkpoint was trained on a different sub-network")
+    if "edges" in wiring and [e.key for e in sim.edges] != wiring["edges"]:
+        raise RuntimeError("checkpoint was trained on a different wiring")
     model = BrainRNN(sim, units=ckpt["units"], alpha=ckpt["alpha"],
                      noise=ckpt["noise"], n_classes=N_CLASSES, seed=ckpt["seed"],
                      adaptation=bool(ckpt.get("adaptation", False)))
@@ -215,7 +234,8 @@ def train(seed: int = 0, steps: int = 1000, batch_size: int = 64,
           init: Optional[str] = None, data_seed: Optional[int] = None,
           evaluate_after: bool = True, schedule: str = "onecycle",
           hold: Optional[Dict[str, float]] = None,
-          checkpoint_every: int = 0) -> BrainRNN:
+          checkpoint_every: int = 0,
+          wiring_seed: Optional[int] = None) -> BrainRNN:
     """
     Train one seed. With ``init``, continue from that checkpoint instead of a
     fresh network: weights (including adaptation gains) and the adaptation
@@ -231,8 +251,17 @@ def train(seed: int = 0, steps: int = 1000, batch_size: int = 64,
     (left it) are printed as ``[plateau]`` lines and stored in the checkpoint.
     ``checkpoint_every`` > 0 writes a safety copy to ``<out>.partial.pt``;
     only the final checkpoint is ever scored.
+
+    ``wiring_seed`` replaces the atlas tracts with a degree- and
+    sign-preserving shuffle (:func:`shuffle_sim_graph`); weights and data
+    streams are seeded exactly as for the atlas model of the same ``seed``.
     """
     sim = sim or build_sim_graph(verbose=True)
+    if wiring_seed is not None and not init:
+        sim = shuffle_sim_graph(sim, wiring_seed)
+        print(f"[wiring] shuffled, wiring seed {wiring_seed} "
+              f"(restarts {sim.graph.graph['restarts']}, "
+              f"swaps {sim.graph.graph['swaps']})")
     torch.manual_seed(seed)
     if init:
         model, init_ckpt = load_checkpoint(init, sim)
@@ -269,7 +298,7 @@ def train(seed: int = 0, steps: int = 1000, batch_size: int = 64,
     print(f"[train] seed={seed} steps={steps} batch={batch_size} lr={lr} "
           f"curriculum={curriculum} adaptation={adaptation} "
           f"init={init} data_seed={data_seed} schedule={schedule} "
-          f"hold={hold} "
+          f"hold={hold} wiring={_wiring_of(model.sim)['kind']} "
           f"params={sum(p.numel() for p in model.parameters()):,}")
     model.train()
     for step in range(1, steps + 1):
@@ -452,6 +481,9 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
                    metavar=("WARMUP", "DECAY_END", "HOLD_LR", "FINAL"),
                    help="parameters for --schedule hold")
     t.add_argument("--checkpoint-every", type=int, default=0)
+    t.add_argument("--shuffle-wiring", action="store_true",
+                   help="shuffled-wiring control: degree- and sign-preserving "
+                        "rewiring of the tracts, wiring seed = --seed")
     t.add_argument("--init", default=None,
                    help="continue from this checkpoint (fresh optimiser and "
                         "schedule; adaptation taken from the checkpoint)")
@@ -500,7 +532,8 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
               init=a.init, schedule=a.schedule,
               hold=(dict(zip(("warmup", "decay_end", "hold_lr", "final"), a.hold))
                     if a.hold else None),
-              checkpoint_every=a.checkpoint_every)
+              checkpoint_every=a.checkpoint_every,
+              wiring_seed=a.seed if a.shuffle_wiring else None)
         return
 
     model, ckpt = load_checkpoint(a.ckpt)

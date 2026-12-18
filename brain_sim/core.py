@@ -237,6 +237,81 @@ def build_sim_graph(verbose: bool = True) -> SimGraph:
     return sim
 
 
+# ── shuffled-wiring control (stage 0) ─────────────────────────────────────────
+def on_input_to_m1_path(graph: nx.DiGraph) -> bool:
+    """True if every node lies on a directed LGB/MGB -> M1 path (the pruning rule)."""
+    sources = [r for r in VISUAL_INPUT_REGIONS + AUDITORY_INPUT_REGIONS if r in graph]
+    targets = [r for r in READOUT_REGIONS if r in graph]
+    down, up = set(sources), set(targets)
+    for s in sources:
+        down |= nx.descendants(graph, s)
+    for t in targets:
+        up |= nx.ancestors(graph, t)
+    return set(graph.nodes()) <= (down & up)
+
+
+def shuffle_sim_graph(sim: SimGraph, seed: int, swaps_per_edge: int = 10,
+                      max_restarts: int = 100) -> SimGraph:
+    """
+    Degree- and sign-preserving random rewiring of ``sim`` (shuffled-wiring
+    control).
+
+    Directed double-edge swaps ``a->b, c->d  =>  a->d, c->b`` are made only
+    between edges of the same simulation sign, so every region keeps its in-
+    and out-degree *per sign class* (excitatory / inhibitory / modulatory).
+    That implies the same total in/out degree, the same number of edges (and
+    so the same number of weights), and the same sign multiset. Swaps that
+    would create a self-loop or a duplicate edge are rejected. Each edge keeps
+    its neurotransmitter and label (they travel with its sign).
+
+    Regions, their order and the input (LGB, MGB) and readout (M1) regions are
+    unchanged. The result must satisfy the same rule the atlas pruning
+    enforces: every region on a directed LGB/MGB -> M1 path. A draw that fails
+    it is discarded and the swap chain restarts (sub-seed ``seed*1000+k``), as
+    is a draw that completed fewer than ``swaps_per_edge * n_edges`` swaps;
+    the number of restarts is stored on the graph (``graph.graph``).
+    Deterministic in ``seed``.
+    """
+    import random
+    base = [(e.src, e.dst, e) for e in sim.edges]
+    for k in range(max_restarts):
+        rng = random.Random(seed * 1000 + k)
+        edges = [[s, d, e] for s, d, e in base]
+        present = {(s, d) for s, d, _ in edges}
+        by_sign: Dict[int, List[int]] = {}
+        for i, (_, _, e) in enumerate(edges):
+            by_sign.setdefault(e.sign, []).append(i)
+        target = swaps_per_edge * len(edges)
+        done = tries = 0
+        while done < target and tries < 50 * target:
+            tries += 1
+            i = rng.randrange(len(edges))
+            pool = by_sign[edges[i][2].sign]
+            j = pool[rng.randrange(len(pool))]
+            a, b = edges[i][0], edges[i][1]
+            c, d = edges[j][0], edges[j][1]
+            if i == j or a == d or c == b or (a, d) in present or (c, b) in present:
+                continue
+            present -= {(a, b), (c, d)}
+            present |= {(a, d), (c, b)}
+            edges[i][1], edges[j][1] = d, b
+            done += 1
+        H = nx.DiGraph()
+        H.add_nodes_from(sim.graph.nodes(data=True))
+        for s_, d_, e in edges:
+            H.add_edge(s_, d_, sign=e.atlas_sign, neurotransmitter=e.neurotransmitter,
+                       label=e.label)
+        if done < target or not on_input_to_m1_path(H):
+            continue        # too few swaps, or the on-path rule broke: redraw
+        H.graph.update({"wiring": "shuffled", "wiring_seed": seed,
+                        "restarts": k, "swaps": done})
+        new_edges = [SimEdge(src=s_, dst=d_, sign=e.sign, atlas_sign=e.atlas_sign,
+                             neurotransmitter=e.neurotransmitter, label=e.label)
+                     for s_, d_, e in sorted(edges, key=lambda t: (t[0], t[1]))]
+        return SimGraph(graph=H, regions=list(sim.regions), edges=new_edges)
+    raise RuntimeError(f"no valid shuffle for seed {seed} in {max_restarts} restarts")
+
+
 if __name__ == "__main__":  # pragma: no cover - manual inspection helper
     g = build_sim_graph()
     print()
