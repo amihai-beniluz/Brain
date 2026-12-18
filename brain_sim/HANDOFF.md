@@ -1,5 +1,8 @@
 # Handoff — stage 1b (branch `sim-stage-1b`)
 
+**Stage 1b is closed (user decision, 2026-12-18).** The plateau-timing
+hypothesis stays pre-registered as an open hypothesis and is not run.
+
 Status: **Part A done, Part B unsolved — all approved attempts exhausted**
 (1-3, plus user-approved attempts 4, 5 and 6). **The attempt-5 recipe passes
 on 2 of 7 seeds** (attempt 6 re-ran it on seeds 2-6; 1 of 5 passed). Most
@@ -909,7 +912,7 @@ Secondary, steps 6-13 (descriptive):
   separate pass from fail, as D1 already found for a3.
 * Same/diff never reaches the 10-point drift bar (+1.5 to +6.2).
 
-## Plateau-timing hypothesis (pre-registration only — NOT run, needs approval)
+## Plateau-timing hypothesis (pre-registered, open — NOT run; Stage 1b closed)
 
 **Hypothesis (PT):** with the attempt-5 recipe, a seed passes at 35-45 when it
 leaves the plateau before the lr hold begins (step 2500, lr ≥ 3e-4 and still
