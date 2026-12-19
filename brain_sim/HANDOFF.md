@@ -1774,3 +1774,82 @@ rule itself and prints the final verdict.
 * `_runs/stage0/fe_{atlas,shuf}_s{S}_{short,long}.txt`: the standard
   time-course reports.
 * `_runs/stage0/fe_summary.txt`: this analysis.
+
+### Stage 0 formation-time check — result (2026-12-19): no "shuffled earlier" verdict
+
+Driver committed before the run (840dfd7). Outputs:
+`_runs/stage0/fe_summary.txt` and 28 reports, `fe_{atlas,shuf}_s{S}_{short,long}.txt`.
+**Reproduction check:** passed, with 14/14 atlas M1 rows identical to the
+Stage 1b reports. The reviewer recomputed all 28 half-rise steps and the U
+values.
+
+**Erratum to the pre-registration** (the registered text above is left as it
+was): the sensitivity test is **6 vs 6**, not "5 vs 5", because one network is
+removed from each arm. Its minimum p is 2/924. The driver ran 6 vs 6
+correctly; only the label was wrong, also in `fe_summary.txt` and the
+driver's print line. No reading changes.
+
+**Registered verdicts** (M1 half-rise step, from probe onset):
+
+| range | atlas median | shuffled median | effect [95 % CI] | p (7 vs 7) | sensitivity 6 vs 6 | verdict |
+|---|---|---|---|---|---|---|
+| 4-30 | 9 | 7 | +2 [0, +4] | 0.042 | +1.5, p 0.14 | no detectable difference |
+| 35-45 | 10 | 7 | +3 [0, +3] | 0.0198 | +2.5, p 0.067 | depends on atlas s4 / shuffled s1 |
+
+* **Neither verdict is "shuffled form earlier".**
+* **Direction.** All four estimates put the shuffles 1.5-3 steps earlier, and
+  every CI reaches 0. So the direction is consistent but not established.
+  * The 35-45 CI of [0, +3] is an artefact of whole-step medians. It does
+    not exclude zero.
+* **Atlas s4 drives the 35-45 primary result.** Its M1 plateau is 55 %, so it
+  ranks slowest because it barely does the task, not because of the value 20.
+  This is why the sensitivity rule exists.
+* **Measurement noise.** Several crossings are within about 1 point of the
+  threshold. As registered, there is no rerun with other trial seeds.
+
+**Descriptive only (not registered; not evidence either way):**
+* **Fractional crossing:** same direction, +1.6 steps at 4-30 and +2.8 at
+  35-45. Its p values are not to be read as "nearly significant".
+* **What M1 timing means differs between arms.** At step 5 (the last probe
+  step, before "go"):
+  * M1 same/diff is at 61-71 % in 4 of 7 shuffles (s2, s4, s5 and s6, in at
+    least one range);
+  * no atlas network exceeds 54 %, with noise of about ±3 points.
+
+  So in several shuffles M1 already carries the answer before "go". The
+  measure is best called "the step at which M1 reaches half of its own final
+  decoding", not a go-triggered latency.
+* **The effect is too large for a pure path-length story.** The
+  pre-registration reasoned that one hop is about one step, but the estimates
+  are 2-3 steps.
+* **Learning speed vs path length:**
+  * Pooled over 14 networks, the rank correlation between M1 half-rise and
+    plateau exit is +0.58 at 4-30 and +0.71 at 35-45. This mostly reflects
+    the gap between the arms, so it cannot separate three accounts: wiring,
+    more training after an earlier exit, and path length.
+  * Within the shuffled arm without s1, half-rise follows plateau exit
+    almost in order: [6, 6, 7, 8, 9, 9] against [550, 1122, 568, 783, 1587,
+    2596].
+  * It does not follow path length:
+    * s2 has the atlas's mean in->M1 (4.50) but rises at 6;
+    * s0 has a 3-hop minimum but rises at 9.
+* **PFC and Temporal_Assoc, within each arm only:**
+  * Atlas: a cascade towards M1 around "go", with Temporal_Assoc (median 6) ≤
+    PFC (7-8) < M1 (9-10).
+  * Shuffles: no cascade. Temporal_Assoc is late (medians 12 and 9), PFC
+    spreads from 4 to 20, and M1 (7) is as early as or earlier than both.
+  * In a shuffled graph region names have no positional meaning. So this
+    shows only that the atlas cascade order is not kept.
+
+**Must not be claimed:**
+* "shuffled networks form the comparison earlier";
+* "this supports the path-length account";
+* "atlas wiring slows the readout";
+* anything about real brain wiring;
+* the fractional crossing or the within-arm correlation as evidence;
+* any change to the Stage 0 verdict, which stays "no atlas advantage found;
+  not decided".
+
+A comparison matched for training since plateau exit would need retraining,
+because only final checkpoints were kept. That is the user's decision, and
+Stage 0 is closed.
