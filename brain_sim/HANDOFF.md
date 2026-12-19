@@ -2486,8 +2486,25 @@ changed.**
   This is below 10, so **H2 bar 1 stays at 12 of 20**.
 * **Groups that carry a task on every checkpoint:** LGB, MGB, V1,
   Aud_Cortex, PFC, Parietal_Assoc, Temporal_Assoc and TRN.
-* **Groups that carry a task on no checkpoint:** Striatum, GPi, Hippocampus,
-  Amygdala, the cerebellar cortex and all four modulator nuclei. This is
-  the Stage 1b / Stage 0 picture, now under the replication rule.
+* **Groups that carry a task on no checkpoint (11):** Premotor + SMA,
+  Thal_MD, Striatum, GPi, Hippocampus, Amygdala, the cerebellar cortex and
+  all four modulator nuclei. (Corrected after review: the first version left
+  out Premotor + SMA and Thal_MD.) Check: 8 + 1 (Thal_VA + Thal_VL, on one
+  checkpoint) + 11 = 20.
+* **H2 bar 2 baseline is 0 of 7.** None of the five bar-2 groups (Striatum,
+  cerebellar cortex, Hippocampus, Amygdala, VTA) carries a task on any
+  checkpoint.
+* **Two checkpoints never learned match well.** Intact match accuracy at the
+  two trial seeds:
+  * a6_s4: 64.2 % / 63.7 %. A lesion can cost at most about 14 points
+    there. Premotor + SMA cost 6.3 and 10.3, which fails the replication
+    rule.
+  * a6_s3: 85.2 % / 86.5 %.
+  
+  On the 5 checkpoints at 100 %, the counts are 8, 8, 9, 8, 8: still max 9,
+  and the bar is still 12.
+* **"1024 trials"** means about 864 scored trials per task (catch trials
+  excluded). The §3 SE estimate of about 1-1.5 points is a little optimistic
+  at that n.
 * Of the 8 groups, 4 are sensory (LGB, MGB, V1, Aud_Cortex). Without them,
   the count is 4-5 (descriptive only, as the reviewer asked for Stage 1).
