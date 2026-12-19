@@ -1968,7 +1968,8 @@ backprop, the "feedback" input is just another context input.
     click;
   * correct if the onset is within ±2 steps and the output is silent before.
 * **Feedback-cued reversal:**
-  * 3 rounds of 8 steps each;
+  * 3 rounds of 8 steps each (**pre-data change, 2026-12-20: 13 steps**, see
+    "User decisions, second set");
   * each round shows one LGB stimulus at direction 0 or 4, at random;
   * **round 1** is answered by the default mapping, which is to respond at
     the stimulus direction, so it can always be answered;
@@ -2219,7 +2220,7 @@ seed by seed: 1890 swaps, and the same edges kept and path values.
   * A tone at go+4 reaches the readout at go+8, one step into the scored
     window.
   * **The choice between the two readings goes back to the user.**
-* **Reversal:**
+* **Reversal** (superseded by the pre-data change to 13-step rounds, below):
   * rounds of 8 steps; the stimulus is on for all 8, fixation is off for the
     last 4, and the last 2 are scored;
   * a 2-step cue comes between rounds 1 and 2;
@@ -2403,8 +2404,8 @@ choice, how experiments handle the same issue:
 **Response latency: why every task has 7 unscored steps, and why reversal
 changed.**
 * **In animals:** answers are scored only after a reaction-time allowance.
-  * Saccades follow the go signal by about 150-250 ms, and the analysis
-    window starts after that.
+  * Saccades follow the go signal by a reaction time of a few hundred ms
+    (no source cited here), and the analysis window starts after that.
   * The allowance exists because real circuits have conduction and synaptic
     delays.
 * **In this model:** the counterpart is the measured 4-step latency from
@@ -2424,8 +2425,10 @@ changed.**
   91:295-327) and saccade countermanding in monkeys (Hanes & Schall 1995,
   Vis. Neurosci. 12:929-937):
   * the stop signal comes at a stop-signal delay **after** the go cue;
-  * the delay is usually set by a staircase, so that about half of stop
-    trials fail;
+  * often, in human studies, the delay is set by a staircase so that about
+    half of stop trials fail (consensus guide: Verbruggen et al. 2019,
+    eLife 8:e46323); monkey countermanding studies such as Hanes & Schall
+    used a set of fixed delays;
   * the measure is the latency of the stop process.
 * **Ours differs on two counts, as stated:**
   * the delay is fixed at 1-4 steps, with no staircase;
@@ -2449,10 +2452,11 @@ changed.**
   two cues mark an interval, and the subject reproduces it after the second
   cue.
 * The produced interval is analysed as a continuous variable: bias and
-  variability that scale with the interval. Experiments do not score a
-  fixed ±window.
-* **Ours** uses a ±2-step window (pre-registered). The per-interval accuracy
-  is reported descriptively as a coarse stand-in.
+  variability that scale with the interval. Productions were rewarded inside
+  a window whose width scaled with the sample interval.
+* **Ours** uses a fixed ±2-step window (pre-registered). It is lenient at an
+  interval of 4 steps (±50 %) and strict at 12 (±17 %). The per-interval
+  accuracy is reported descriptively.
 
 **Yang et al. tasks.**
 * They follow the source (Yang et al. 2019): fixation off as go, rule cues

@@ -98,7 +98,7 @@ STOP_FRACTION = 0.25
 CATCH_FRACTION = 0.15
 
 IMPLEMENTATION_NOTES = """
-* Stop cue: the stop tone starts 1-4 steps after go (fixation off), the
+* Stop cue: the stop tone starts 1-4 steps after go (fixation off)
   and stays on to the end of the trial. This tests "tone present -> stay
   silent", not cancelling an answer already started (user decision A).
 * Reversal (pre-data change, option b): rounds of 13 steps (stimulus on all
