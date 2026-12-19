@@ -2463,3 +2463,31 @@ changed.**
   throughout the trial, and response windows after fixation offset.
 * **Deviations, already stated:** discrete directions, easier DM
   coherences, and timing in steps.
+
+### H2 baseline — result (2026-12-20; no training)
+
+* **Run:** `scripts/stage1_h2_baseline.py` on the 7 Stage 0 atlas
+  checkpoints, 1024 trials at trial seeds 9999 and 123457.
+* **Rule:** a group carries a task only if the cost is ≥ 8 points at both
+  seeds.
+* **Output:** `_runs/stage1/h2base/` (the summary and per-checkpoint JSON).
+
+| checkpoint | groups carrying ≥ 1 task |
+|---|---|
+| a5_s0 | 8/20 |
+| a5_s1 | 8/20 |
+| a6_s2 | 9/20 (adds Thal_VA + Thal_VL, on match) |
+| a6_s3 | 8/20 |
+| a6_s4 | 8/20 |
+| a6_s5 | 8/20 |
+| a6_s6 | 8/20 |
+
+* **Baseline:** the maximum, as fixed before the run, is **9** (median 8).
+  This is below 10, so **H2 bar 1 stays at 12 of 20**.
+* **Groups that carry a task on every checkpoint:** LGB, MGB, V1,
+  Aud_Cortex, PFC, Parietal_Assoc, Temporal_Assoc and TRN.
+* **Groups that carry a task on no checkpoint:** Striatum, GPi, Hippocampus,
+  Amygdala, the cerebellar cortex and all four modulator nuclei. This is
+  the Stage 1b / Stage 0 picture, now under the replication rule.
+* Of the 8 groups, 4 are sensory (LGB, MGB, V1, Aud_Cortex). Without them,
+  the count is 4-5 (descriptive only, as the reviewer asked for Stage 1).
