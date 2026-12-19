@@ -1853,3 +1853,301 @@ driver's print line. No reading changes.
 A comparison matched for training since plateau exit would need retraining,
 because only final checkpoints were kept. That is the user's decision, and
 Stage 0 is closed.
+
+## Stage 1 — task battery (PROPOSED pre-registration, 2026-12-19, rev. 3; not approved, nothing trained)
+
+* **Branch:** `sim-stage-1`, created from `sim-stage-0`. `master` is unchanged.
+* **Revision 2** addresses the reviewer's 13 points on revision 1.
+* **Revision 3** addresses its second pass: the real attempt-5 schedule,
+  per-condition bars, 7 vs 7 as the primary test, a saved feasibility output,
+  lesion compute, and the reversal mapping.
+* **Decisions only the user can make** are marked **[USER]**.
+
+**Question (ROADMAP stage 1).** With a broader battery, do more brain regions
+do measurable work? And does the wiring comparison still show no atlas
+advantage across the full battery, now against the path-length-matched
+shuffle? Stage 1b and Stage 0 found about 8 of 20 lesion groups carrying the
+three working-memory tasks. Basal ganglia, cerebellum, hippocampus, amygdala
+and the modulators cost nothing on every atlas seed.
+
+### 0. Already checked (no training)
+
+**Path-matched shuffle: feasible.** Output: `_runs/stage1/pathmatch_feasibility.txt`,
+with a copy of the script beside it. The script moves into
+`brain_sim/scripts/` with the code. The rule uses the unrounded atlas values:
+* `min in->M1` equals the atlas value (4);
+* |`mean in->M1` − 4.5| ≤ 0.15;
+* |`hops from in` − 4.108696| ≤ 0.15.
+
+Method: a constrained chain that starts from the atlas and proposes the same
+degree- and sign-preserving interior swaps, with the 36 terminal edges frozen.
+A swap is accepted only if both the path rule and the on-path rule still
+hold, until there are 10 accepted swaps per interior edge.
+
+| measure | result |
+|---|---|
+| seeds meeting the rule | 7/7 |
+| plain shuffles (the Stage 0 control) meeting the rule | 0/7 |
+| atlas interior edges kept | 19-25 of 189 (10-13 %) |
+| acceptance rate of valid swaps | about 82 % |
+| `mean in->M1` | 4.38-4.62 |
+| `hops from in` | 3.97-4.08 |
+| `hops to M1` (not matched) | 2.52-2.74, against 2.86 |
+| reciprocity (not matched) | 0.053-0.116, against 0.267 |
+
+* The 87-90 % rewiring shows that the path rule does not keep the network
+  close to the atlas.
+* Reciprocity and `hops to M1` remain differences between the arms, and are
+  named as such.
+
+### 1. What is built (code + tests; needs approval as a feature) — [USER]
+
+**1a. The Yang et al. battery of 20 tasks.** Source: Yang, Joglekar, Song,
+Newsome & Wang 2019, Nat. Neurosci. 22:297-306. It is ported to this model's
+inputs and outputs:
+
+* **Inputs.** They still enter only through the frozen sensory relays.
+  * Modality 1 is an 8-direction ring into LGB, replacing the 8 one-hot
+    items.
+  * Modality 2 is an 8-direction ring into MGB.
+  * Fixation and rule cues (one channel per task, 23 in all) also enter
+    through MGB.
+  * **Known lesion confound:** lesions of MGB or Aud_Cortex hit every task.
+  * **[USER]** Rule cues through MGB (the current convention) or through a
+    separate relay. Recommended: MGB.
+* **Output.** The existing 9-class M1 readout. Classes 0-7 are directions,
+  and class 8 means fixate / no response.
+* **Scoring change (written now).**
+  * For DMS, DNMS, DMC and DNMC and for the stop-cue task, class 8 is a valid
+    answer on non-response trials. Accuracy there takes the argmax over all 9
+    classes.
+  * All other tasks keep today's argmax over classes 0-7.
+  * **Always-silent baselines:** answering class 8 every time scores about
+    50 % on the match family and 25 % on stop-cue. That is why these tasks get
+    per-condition bars in §3.
+* **Timeline, in steps.** Fixation 4, stimulus 1 for 6, then delay 1 of 4-30
+  steps (35-45 held out).
+  * **Two-stimulus tasks** (Dly DM ×5 and the DMS family) add stimulus 2 for
+    6 steps, then a fixed delay 2 of 4 steps. The held-out range applies to
+    delay 1 only.
+  * **Response:** 14 steps; the first 7 are unscored.
+  * **Trial length:** at most 64 steps in training and 79 at held-out delays.
+  * **RT tasks:** fixation stays on, and the stimulus appears after 4-30
+    steps. The 7 steps after stimulus onset are unscored, and the next 7 are
+    scored.
+* **Catch trials:** 15 %. "Go", or in RT tasks the stimulus, never arrives,
+  and the network must stay silent throughout.
+* **DM stimulus strengths** are chosen so that the ideal-observer accuracy
+  under the input noise is ≥ 95 % for each DM task. This is computed and
+  recorded before training, so the 85 % bar is reachable. **This is a
+  deviation from Yang:** the DM tasks are easier than in the original.
+
+**1b. Three added tasks,** with neutral names and a stated mechanism. They
+are aimed at idle regions, but **a positive lesion result would not show the
+biological role.** Stage 0 found that idleness depends on topology. Under
+backprop, the "feedback" input is just another context input.
+* **Interval reproduction:**
+  * two MGB clicks, 4-12 steps apart. Intervals 14-16 are held out and
+    reported descriptively only;
+  * the network outputs class 0, starting that many steps after the second
+    click;
+  * correct if the onset is within ±2 steps and the output is silent before.
+* **Feedback-cued reversal:**
+  * 3 rounds of 8 steps each;
+  * each round shows one LGB stimulus at direction 0 or 4, at random;
+  * **round 1** is answered by the default mapping, which is to respond at
+    the stimulus direction, so it can always be answered;
+  * after round 1, an MGB cue (2 channels: "keep" or "reverse") sets the
+    mapping for rounds 2-3: the same direction for "keep", the opposite
+    (0 ↔ 4) for "reverse";
+  * scored on rounds 2-3, with "keep" and "reverse" trials each ≥ 85 %.
+* **Stop cue:**
+  * a Go trial in which, on 25 % of trials, a stop tone arrives 1-4 steps
+    after the target;
+  * on those trials the correct output is class 8 throughout.
+
+**1c. Path-matched shuffle** (user decision), as in §0:
+`shuffle_sim_graph(..., match_paths=True)`.
+* Tests: the existing 10, plus "every result meets the path rule" and "≥ 75 %
+  of interior edges rewired".
+* If a seed fails the rule, that is reported before training. The rule is
+  not loosened.
+
+**1d. Learning-speed logging:**
+* per-task rolling training accuracy (non-catch trials, scored as in the
+  evaluation) every 50 steps;
+* checkpoint evaluation every 500 steps, 256 trials per task.
+
+### 2. Runs, and a fixed recipe and length
+
+* **Recipe, fixed now.** The real attempt-5 schedule with existing code,
+  stretched to a fixed length of **12,000 steps** for both the pilot and the
+  main run: `--lr 3e-3 --adaptation --schedule hold --hold 900 2500 3e-4 1000
+  --steps 12000`. That gives:
+  * linear warm-up to 3e-3 over 900 steps;
+  * cosine decay to 3e-4 by step 2500;
+  * a hold at 3e-4 to step 11,000;
+  * a cosine anneal over the last 1000 steps.
+
+  Only the hold at the low rate is longer than in attempt 5.
+* **Attempt 1, the pilot:** atlas seed 0 only.
+  * It checks that the battery is learnable (H1 on one seed) and measures
+    s/step at the longest trials.
+  * It is **not** a test, and nothing is compared with it.
+  * It sets nothing: neither the length nor any bar.
+* **Attempt 2, the main run:** 7 atlas seeds (0-6) and 7 path-matched
+  shuffled seeds (0-6), with wiring seed = training seed. The recipe is
+  identical in both arms.
+* **Reserve attempt:** usable only if the pilot fails H1. The user picks one
+  recipe change, and the pilot repeats. That change is tuned on the atlas, so
+  it is a bias towards the atlas.
+* **Compute, upper bound:**
+  * Stage 0 ran at 6 s/step at T = 56 with 7 concurrent jobs. At T = 64 that
+    is about 7 s/step.
+  * 12,000 steps then take about 23 h per batch of 7, and there are 2
+    batches.
+  * Lesions: 21 conditions × 23 tasks × 2 × 1024 trials is about 990k
+    trials per network. At the Stage 0 rate of about 2k trials per minute per
+    process, that is about 8-9 h per network, so about 18 h of wall time for
+    14 networks run 7 at a time.
+  * Checkpoint evaluations add a few hours.
+  * Total about 65-70 h, so about 3 days of wall time, in two or three
+    unattended runs. The dry run times one training step at T = 64/79 and one
+    lesion pass.
+  * **Censoring:** a fixed 12,000-step length censors slow seeds. Steps to
+    criterion is then capped at 12,000.
+
+### 3. Measures and bars (fixed now; they do not move)
+
+**Per-task criterion, on 512 held-out trials at the trained delays:**
+* Go, RT Go, Dly Go, Anti, RT Anti and Dly Anti: **≥ 95 %**, matching the
+  Stage 1b bar for the easy tasks now and recall.
+* All other tasks: **≥ 85 %**.
+* **Per-condition bars:**
+  * stop-cue: go trials ≥ 85 % **and** stop trials ≥ 85 % class 8;
+  * DMS, DNMS, DMC and DNMC: match trials ≥ 85 % **and** non-match trials
+    ≥ 85 %;
+  * feedback-cued reversal: "keep" ≥ 85 % **and** "reverse" ≥ 85 %.
+
+  These per-condition bars are new.
+* For every task, silence before go (fixation-off) must be **≥ 95 %**,
+  which is the Stage 1b value. Catch success must be **≥ 85 %**, which is a
+  new bar: the Stage 1b scorecard had none.
+* **Stated openly:** Stage 1b also required ≥ 85 % at delays 35-45 on every
+  seed. That requirement is **not** part of this criterion. Generalisation is
+  measured separately (H3, primary 2). This is a new and lower learnability
+  bar than Stage 1b's.
+
+**H1, learnability:**
+* **A seed learns the battery if:**
+  * ≥ 18 of the 20 Yang tasks meet the criterion, **and**
+  * all 3 added tasks meet it.
+
+  The added tasks are reported separately.
+* **H1 passes only if all 7 atlas seeds learn the battery.** The pass rate is
+  reported task by task.
+* **Gate:** if fewer than 5 of 7 atlas seeds learn the battery, H2-H4 are
+  descriptive only.
+
+**H2, more regions do work (the main hypothesis):**
+* **Panel:** the current 20 lesion-panel groups.
+* **When a group "carries" a task:** its accuracy cost is ≥ 8 points on
+  1024 trials (trial seed A), **and** ≥ 8 points again on an independent
+  1024-trial set (trial seed B). The bar is replication, not 23 single
+  looks.
+  * At 1024 trials, the paired SE of a cost is about 1-1.5 points, so 8
+    points is about 5-6 SE.
+* **The baseline is recomputed under the same rule before any Stage 1 data.**
+  It is the 7 Stage 0 atlas checkpoints on now, recall and match, and is a
+  lesion diagnostic with no training. The 12-of-20 bar is about 1.5 × that
+  baseline, and is fixed now at 12.
+  * If the recomputed baseline is ≥ 10, the bar becomes "baseline + 4". This
+    is fixed now, and is the only data-dependent element.
+* **Bar 1:** on every atlas seed that learned the battery, ≥ 12 of 20 groups
+  carry at least one task.
+* **Bar 2:** on every such seed, at least one of {Striatum, Cerebellar
+  cortex, Hippocampus, Amygdala, VTA} carries a task. It need not be the same
+  group on every seed; each group is reported per seed.
+* **Pass:** both bars hold, and all 7 atlas seeds learned the battery (H1).
+  Otherwise H2 is reported as not passed, with the full counts.
+* **Delays covered:** lesions are at the trained delays only.
+
+**H3, wiring.** Atlas vs path-matched shuffle, **all 7 vs 7 seeds** (the
+primary test, as in Stage 0).
+* **Reading rule:** a "wiring difference" verdict stands only if the same
+  test, restricted to the seeds that learned the battery, gives p < 0.025
+  with the same sign. Otherwise it is reported as "depends on seeds that did
+  not learn".
+* **Test:** unpaired exact two-sided Mann-Whitney, α 0.025 each, with the
+  median difference and a bootstrap 95 % CI.
+* **Primary 1:** mean accuracy over the 23 tasks at the trained delays. A
+  ceiling is likely, as in Stage 0, and this is stated now.
+* **Primary 2:** mean accuracy at held-out delays 35-45 over the 11 delay
+  tasks: Dly Go, Dly Anti, Dly DM1, Dly DM2, Ctx Dly DM1, Ctx Dly DM2, MultSen
+  Dly DM, DMS, DNMS, DMC and DNMC.
+* **Prediction:** no detectable difference (Stage 0). If p ≥ 0.025, the only
+  allowed wording is "not refuted".
+* **Lesion concentration:** compared between arms descriptively.
+
+**H4, learning speed** (the ROADMAP standard metric). It is a test, and a
+family separate from H3, with α 0.025 per measure.
+* **Steps to criterion:** the first 500-step checkpoint at which the seed
+  meets the H1 learning definition on the 256-trial evaluation. A seed that
+  never does scores 12,000.
+* **Time to half-way** (this replaces "plateau exit", which does not carry
+  over to 23 tasks):
+  * the first step at which the rolling battery-mean training accuracy
+    exceeds the midpoint between its value at step 200 and 85 %;
+  * 200 if it is already ≥ 85 % at step 200;
+  * 12,000 if never.
+* **Descriptive only:** per-task steps to criterion, and per-task plateau
+  exits.
+* **Predictions:**
+  * **No difference** if Stage 0's speed gap came from path length, because
+    the shuffle is now path-matched.
+  * **"Shuffled faster"** would point to another property, for example
+    reciprocity.
+  * **"Atlas faster"** would point to a path-matched advantage for the atlas.
+* This tests the path-length explanation of the Stage 0 observation. It is
+  not a replication of that observation.
+
+### 4. Controls versus the ROADMAP rules — [USER]
+
+* **Shuffled-wiring control:** included, path-matched.
+* **≥ 5 seeds:** 7 per arm.
+* **Without-feature control: deviation.** No model feature is added in this
+  stage. The input/output change (rings, about 25 more MGB channels) is a
+  model change, but the old I/O cannot run the new tasks, so there is no
+  "without" arm. **[USER]** Accept this deviation.
+* **Every seed must pass:** H1 and H2 require 7/7. The 5/7 gate decides only
+  whether H2-H4 are read as tests.
+
+### 5. Attempts and stop rule — [USER]
+
+* **Proposed: 3 attempts:** the pilot, the main run, and the reserve, which
+  is only for a failed pilot.
+* **Crashes:** as in Stage 0. One retry, then a crash-only fix.
+* After the main run, Stage 1 stops for written conclusions, whatever the
+  result.
+
+### 6. Known biases
+
+* **Towards the atlas:**
+  * the recipe and timing come from six attempts on the atlas;
+  * the reserve recipe change would also be tuned on the atlas.
+* **Between the arms:**
+  * reciprocity is lower in the shuffle;
+  * `hops to M1` is 0.1-0.3 shorter.
+* **Not comparable with Stage 1b:** the ring I/O replaces one-hot items, so
+  the numbers cannot be compared.
+* **The added tasks** are our own designs, with uncalibrated difficulty.
+* **MGB carries every cue,** which is the lesion confound in §1a.
+
+### 7. Order of work, each step only after approval
+
+1. Code 1a-1d with tests; the DM ideal-observer table. Then the reviewer.
+2. The H2 baseline under the replication rule: a lesion diagnostic on the
+   Stage 0 atlas checkpoints, with no training.
+3. A dry run: 30 steps per arm, the full pipeline, and s/step at T = 64/79.
+4. The pilot (attempt 1). Then the reviewer, and a report.
+5. The main run (attempt 2), only after the user's go-ahead.
