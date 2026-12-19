@@ -49,6 +49,15 @@ regions that are kept in the graph but do no work.
 N attempts" rules are fixed. Any drift — a threshold quietly restated lower, an
 extra attempt appearing, a metric redefined to be easier — is an escalation.
 
+**Biological basis stated?** Every proposed fix to the model must say which
+of three it is: (1) a mechanism that prevents the problem in a real brain,
+with a source; (2) an artifact of our method (e.g. backprop, rate units) with
+no brain analogue; or (3) an engineering fix with no biological basis,
+labelled as such. Every task design must say how neuroscience experiments
+handle the same issue. A fix or design missing this is `revise`. Check that a
+cited source actually says what it is claimed to say, and that a fix labelled
+(1) is not really (3).
+
 **Should a cheap diagnostic come first?** A one-minute decode that would decide
 between two hypotheses must precede a 45-minute training run. If a long run is
 proposed while a cheap discriminating measurement is still available, say so.
