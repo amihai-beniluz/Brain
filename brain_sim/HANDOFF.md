@@ -2166,3 +2166,131 @@ family separate from H3, with α 0.025 per measure.
 3. A dry run: 30 steps per arm, the full pipeline, and s/step at T = 64/79.
 4. The pilot (attempt 1). Then the reviewer, and a report.
 5. The main run (attempt 2), only after the user's go-ahead.
+
+## Stage 1 — step 1 done: code and tests (2026-12-20; nothing trained)
+
+**Code** on `sim-stage-1-battery`:
+* `battery.py`: the 23-task battery, its scoring, the per-task criterion
+  (`task_passes`, `learns_battery`), and the DM ideal observer;
+* `stage1.py`: training with learning-speed logging, evaluation, lesions,
+  the DM table and a timing benchmark (CLI `python -m brain_sim.stage1`);
+* `core.py`: `shuffle_sim_graph(..., match_paths=True)` and `path_metrics`;
+* `model.py`, `run.py`: I/O sizes are now constructor and checkpoint
+  fields. Old checkpoints load unchanged; a6_s2 was checked.
+  `lesion_sweep` takes a trial seed, which the H2 baseline needs.
+* `scripts/pathmatch_feasibility.py` (moved here) and
+  `scripts/stage1_pilot.sh` (dry and run modes; not run).
+
+**Tests:** 112 pass (44 old, 68 new in `tests/test_battery.py`). The
+library's path-matched shuffle reproduces the §0 feasibility table exactly,
+seed by seed: 1890 swaps, and the same edges kept and path values.
+
+**Details the pre-registration left open, fixed now, before any run:**
+* **Inputs:** MGB has 36 channels, which is 32 more than before (§1a said
+  "about 25"):
+  * ring 8;
+  * fixation 1;
+  * rule cues 23;
+  * click, "keep", "reverse" and stop tone, 1 each.
+  
+  Gaussian input noise of 0.1 is on every channel at every step.
+* **Go:** fixation off. RT tasks keep fixation on, and the stimulus appears
+  at step 4 + (4-30). Non-delayed stimuli stay on to the end of the trial.
+  The Go family, the DMS family and stop cue use modality 1 or 2 at random.
+* **DM:**
+  * the two stimuli are 90-270° apart;
+  * mean strength U(0.8, 1.2), strengths m(1 ± c), with c from
+    {0.06, 0.12, 0.24, 0.48} and a random sign;
+  * Ctx DM: the same two directions in both modalities, with independent
+    coherences;
+  * MultSen DM: the signs agree across the two modalities and the sizes are
+    independent.
+* **Stop cue: interpretation.** §1b says the tone comes "1-4 steps after the
+  target". Here that is read as 1-4 steps after **go** (fixation off), the
+  countermanding convention, so the task demands a reactive stop. Read as
+  after stimulus onset, the tone would come 10 or more steps before go, and
+  the task would become remembering an instruction. The tone stays on to the
+  end of the trial.
+* **Reversal:**
+  * rounds of 8 steps; the stimulus is on for all 8, fixation is off for the
+    last 4, and the last 2 are scored;
+  * a 2-step cue comes between rounds 1 and 2;
+  * the 2 steps after each response window are not scored (the return to
+    fixation);
+  * a trial is correct if both rounds 2 and 3 are correct.
+* **Interval:**
+  * fixation stays on all trial;
+  * click 1 comes at 4 + (4-20) steps;
+  * the answer (class 0) is due one interval after click 2 and is trained to
+    10 steps past that point;
+  * the loss skips the ±2-step band around the due step;
+  * in a catch trial, click 2 never comes;
+  * scoring follows §1b: the first non-SILENT step must be class 0 and within
+    ±2 steps of the due step.
+* **Batches:** 64 trials, cycling through the 23 tasks from a random offset.
+  Catch trials are spread evenly (10 per batch), and padding is to the
+  longest trial.
+* **Criterion (§3):** silence ≥ 95 % and catch ≥ 85 % are checked **per
+  task**. Accuracy uses the logits averaged over the scored window, as
+  before.
+* **Learning speed:**
+  * "rolling" training accuracy = per task, over the preceding 50-step block;
+    the battery mean is the mean over the 23 tasks;
+  * time to half-way therefore has 50-step resolution;
+  * checkpoint evaluations use the fixed evaluation seed 31337, and the
+    global RNG is saved and restored around them. A test checks that the
+    training stream is unchanged.
+* **Wiring seed = training seed;** data seed = seed + 1.
+
+**DM ideal observer** (`stage1 observer`; 20,000 trials per task, seed 0). It
+is a matched filter that sees only the first 6 steps of each stimulus, which
+is a lower bound for the non-delayed DM tasks. The bar is ≥ 95 %; every task
+passes:
+
+| task | accuracy | task | accuracy |
+|---|---|---|---|
+| DM1 | 98.7 % | Dly DM1 | 98.8 % |
+| DM2 | 98.7 % | Dly DM2 | 98.9 % |
+| Ctx DM1 | 98.8 % | Ctx Dly DM1 | 98.9 % |
+| Ctx DM2 | 99.0 % | Ctx Dly DM2 | 98.7 % |
+| MultSen DM | 99.9 % | MultSen Dly DM | 99.9 % |
+
+**Timing.** Measured with forward and backward passes only, no optimiser
+step, nothing saved; batch 64 at T = 64, 2 threads each:
+
+| run | time per step | eval trials per second |
+|---|---|---|
+| 1 process alone | 1.1-1.2 s | 129 |
+| 7 at once | 6.5 s | 32 |
+
+Throughput barely grows with concurrency.
+
+### Pilot plan (attempt 1) — PROPOSED, waiting for the user
+
+1. **Dry run:** `scripts/stage1_pilot.sh dry`. Both arms, 30 steps each,
+   checkpoint evaluations every 10 steps, 16-trial evaluations. It checks the
+   whole pipeline, the logs and the JSON outputs. About 5 minutes. It is not a
+   result.
+2. **Pilot:** `scripts/stage1_pilot.sh run`. Atlas seed 0 alone, the fixed
+   recipe (12,000 steps), then the 512-trial evaluation: trained delays,
+   delays 35-45 and intervals 14-16.
+   * **Estimate:** 12,000 × about 1.2 s is about 4 h. 24 checkpoint
+     evaluations (5,888 trials each) add about 20 min, and the final
+     evaluation about 5 min. **About 4.5 h; upper bound 6 h.**
+   * **Reported:** H1 on seed 0 (the per-task table, per condition,
+     silence, catch), time to half-way, steps to criterion, and the measured
+     time per step.
+   * **Not a test.** Nothing is compared with it, and it sets no bar or
+     length.
+   * **If the pilot fails H1,** the user picks one recipe change, and the
+     pilot repeats (the reserve). A failed main run is a result, not a reason
+     to use the reserve.
+3. **Not part of the pilot:** the H2 baseline (§7 step 2, a no-training
+   lesion diagnostic on the Stage 0 checkpoints, about 1 h) waits for
+   approval. It can run alongside the pilot.
+4. **Main-run estimate, updated with the measured times:**
+   * training: 12,000 × 6.5 s is about 22 h per batch of 7, so about 43 h
+     for 2 batches;
+   * lesions: about 990k trials at 32 trials per second is about 8.6 h per
+     network, so about 17 h for 14 networks;
+   * **total about 62-65 h,** within the §2 estimate.

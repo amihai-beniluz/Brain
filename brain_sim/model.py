@@ -61,6 +61,8 @@ class BrainRNN(nn.Module):
         seed: Optional[int] = None,
         adaptation: bool = False,
         adapt_beta: float = 0.1,
+        n_visual: int = N_VISUAL,
+        n_auditory: int = N_AUDITORY,
     ):
         super().__init__()
         self.sim = sim
@@ -71,6 +73,8 @@ class BrainRNN(nn.Module):
         self.adapt_beta = adapt_beta
         self.n_regions = sim.n_regions
         self.n_edges = sim.n_edges
+        self.n_visual = n_visual
+        self.n_auditory = n_auditory
 
         gen = None
         if seed is not None:
@@ -122,9 +126,9 @@ class BrainRNN(nn.Module):
             sim.indices(self.auditory_regions), dtype=torch.long))
         self.register_buffer("readout_idx", torch.tensor(
             sim.indices(self.readout_regions), dtype=torch.long))
-        self.W_visual = nn.Parameter(randn(len(self.visual_regions), N_VISUAL, units))
+        self.W_visual = nn.Parameter(randn(len(self.visual_regions), n_visual, units))
         self.W_auditory = nn.Parameter(
-            randn(len(self.auditory_regions), N_AUDITORY, units))
+            randn(len(self.auditory_regions), n_auditory, units))
 
         # ── readout: only from M1 ────────────────────────────────────────────
         self.readout = nn.Linear(len(self.readout_regions) * units, n_classes)

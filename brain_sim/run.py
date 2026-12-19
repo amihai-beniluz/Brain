@@ -85,6 +85,8 @@ def save_checkpoint(path: str, model: BrainRNN, seed: int, meta: Dict) -> None:
         "noise": model.noise,
         "seed": seed,
         "adaptation": bool(model.adaptation),
+        "n_classes": model.readout.out_features,
+        "io": {"n_visual": model.n_visual, "n_auditory": model.n_auditory},
         "regions": list(model.sim.regions),
         "wiring": _wiring_of(model.sim),
         "meta": meta,
@@ -94,8 +96,11 @@ def save_checkpoint(path: str, model: BrainRNN, seed: int, meta: Dict) -> None:
 def _wiring_of(sim: SimGraph) -> Dict:
     """Which wiring a model was built on: the atlas, or a seeded shuffle."""
     kind = sim.graph.graph.get("wiring", "atlas")
-    return {"kind": kind, "seed": sim.graph.graph.get("wiring_seed"),
-            "edges": [e.key for e in sim.edges]}
+    out = {"kind": kind, "seed": sim.graph.graph.get("wiring_seed"),
+           "edges": [e.key for e in sim.edges]}
+    if sim.graph.graph.get("match_paths"):
+        out["match_paths"] = True
+    return out
 
 
 def load_checkpoint(path: str, sim: Optional[SimGraph] = None):
@@ -109,14 +114,19 @@ def load_checkpoint(path: str, sim: Optional[SimGraph] = None):
     wiring = ckpt.get("wiring", {"kind": "atlas"})
     sim = sim or build_sim_graph(verbose=False)
     if wiring["kind"] == "shuffled" and sim.graph.graph.get("wiring") != "shuffled":
-        sim = shuffle_sim_graph(sim, int(wiring["seed"]))
+        sim = shuffle_sim_graph(sim, int(wiring["seed"]),
+                                match_paths=bool(wiring.get("match_paths", False)))
     if list(sim.regions) != list(ckpt["regions"]):
         raise RuntimeError("checkpoint was trained on a different sub-network")
     if "edges" in wiring and [e.key for e in sim.edges] != wiring["edges"]:
         raise RuntimeError("checkpoint was trained on a different wiring")
+    io = ckpt.get("io", {})       # absent before stage 1: the one-hot I/O
     model = BrainRNN(sim, units=ckpt["units"], alpha=ckpt["alpha"],
-                     noise=ckpt["noise"], n_classes=N_CLASSES, seed=ckpt["seed"],
-                     adaptation=bool(ckpt.get("adaptation", False)))
+                     noise=ckpt["noise"], n_classes=ckpt.get("n_classes", N_CLASSES),
+                     seed=ckpt["seed"],
+                     adaptation=bool(ckpt.get("adaptation", False)),
+                     **({"n_visual": io["n_visual"], "n_auditory": io["n_auditory"]}
+                        if io else {}))
     model.load_state_dict(ckpt["state_dict"])
     model.eval()
     return model, ckpt
@@ -363,14 +373,14 @@ def train(seed: int = 0, steps: int = 1000, batch_size: int = 64,
 
 # ── lesion sweep ─────────────────────────────────────────────────────────────
 def lesion_sweep(model: BrainRNN, trials: int = 128,
-                 panel: Optional[Dict[str, Sequence[str]]] = None
-                 ) -> List[Dict]:
+                 panel: Optional[Dict[str, Sequence[str]]] = None,
+                 seed: int = 9_999) -> List[Dict]:
     panel = panel or LESION_PANEL
     timing = TaskTiming()
     rows: List[Dict] = []
 
     model.heal()
-    base = evaluate(model, timing, trials=trials)
+    base = evaluate(model, timing, trials=trials, seed=seed)
     rows.append({"name": "intact", "regions": [], **{t: base[t] for t in TASKS}})
 
     for name, regions in panel.items():
@@ -378,7 +388,7 @@ def lesion_sweep(model: BrainRNN, trials: int = 128,
         if not present:
             continue
         model.lesion(*present)
-        res = evaluate(model, timing, trials=trials)
+        res = evaluate(model, timing, trials=trials, seed=seed)
         rows.append({"name": name, "regions": present,
                      **{t: res[t] for t in TASKS},
                      **{f"d_{t}": res[t] - base[t] for t in TASKS}})

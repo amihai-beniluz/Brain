@@ -256,7 +256,9 @@ TERMINAL_REGIONS = frozenset(VISUAL_INPUT_REGIONS + AUDITORY_INPUT_REGIONS
 
 def shuffle_sim_graph(sim: SimGraph, seed: int, swaps_per_edge: int = 10,
                       max_restarts: int = 100,
-                      frozen: frozenset = TERMINAL_REGIONS) -> SimGraph:
+                      frozen: frozenset = TERMINAL_REGIONS,
+                      match_paths: bool = False,
+                      max_proposals: int = 200_000) -> SimGraph:
     """
     Degree- and sign-preserving random rewiring of ``sim`` (shuffled-wiring
     control).
@@ -279,8 +281,14 @@ def shuffle_sim_graph(sim: SimGraph, seed: int, swaps_per_edge: int = 10,
     is a draw that completed fewer than ``swaps_per_edge * n_edges`` swaps;
     the number of restarts is stored on the graph (``graph.graph``).
     Deterministic in ``seed``.
+
+    ``match_paths=True`` (the Stage 1 standard control) instead runs the
+    constrained chain of :func:`_path_matched_shuffle`, which also keeps the
+    atlas path lengths (:func:`meets_path_rule`).
     """
     import random
+    if match_paths:
+        return _path_matched_shuffle(sim, seed, swaps_per_edge, frozen, max_proposals)
     base = [(e.src, e.dst, e) for e in sim.edges]
     for k in range(max_restarts):
         rng = random.Random(seed * 1000 + k)
@@ -321,6 +329,120 @@ def shuffle_sim_graph(sim: SimGraph, seed: int, swaps_per_edge: int = 10,
                      for s_, d_, e in sorted(edges, key=lambda t: (t[0], t[1]))]
         return SimGraph(graph=H, regions=list(sim.regions), edges=new_edges)
     raise RuntimeError(f"no valid shuffle for seed {seed} in {max_restarts} restarts")
+
+
+# ── path-length-matched shuffle (stage 1 standard control) ───────────────────
+PATH_RULE_TOL = 0.15
+
+
+def path_metrics(graph: nx.DiGraph, regions: Sequence[str]) -> Dict[str, float]:
+    """
+    Path-length summary of a wiring, against the input relays and M1:
+
+    ``min`` / ``mean``  shortest path over the 4x2 (LGB/MGB) -> M1 pairs;
+    ``hin``             mean over regions of the hop count from the nearest relay;
+    ``hout``            mean over regions of the hop count to the nearest M1;
+    ``rec``             reciprocity.
+    """
+    import statistics as st
+    srcs = [r for r in VISUAL_INPUT_REGIONS + AUDITORY_INPUT_REGIONS if r in graph]
+    dsts = [r for r in READOUT_REGIONS if r in graph]
+    d_in: Dict[str, int] = {}
+    for s in srcs:
+        for r, d in nx.single_source_shortest_path_length(graph, s).items():
+            d_in[r] = min(d, d_in.get(r, 99))
+    rev = graph.reverse(copy=False)
+    d_out: Dict[str, int] = {}
+    for t in dsts:
+        for r, d in nx.single_source_shortest_path_length(rev, t).items():
+            d_out[r] = min(d, d_out.get(r, 99))
+    pair = []
+    for s in srcs:
+        lengths = nx.single_source_shortest_path_length(graph, s)
+        pair += [lengths.get(t, 99) for t in dsts]
+    return dict(min=min(pair), mean=st.mean(pair),
+                hin=st.mean(d_in[r] for r in regions if r in d_in),
+                hout=st.mean(d_out[r] for r in regions if r in d_out),
+                rec=nx.reciprocity(graph))
+
+
+def meets_path_rule(m: Dict[str, float], atlas: Dict[str, float],
+                    tol: float = PATH_RULE_TOL) -> bool:
+    """The Stage 1 rule: same min in->M1, mean in->M1 and hops-from-in within tol."""
+    return (m["min"] == atlas["min"] and abs(m["mean"] - atlas["mean"]) <= tol
+            and abs(m["hin"] - atlas["hin"]) <= tol)
+
+
+def _path_matched_shuffle(sim: SimGraph, seed: int, swaps_per_edge: int,
+                          frozen: frozenset, max_proposals: int) -> SimGraph:
+    """
+    Constrained chain from the atlas: the same degree- and sign-preserving
+    interior swaps as the plain shuffle, each accepted only if the on-path rule
+    and the path rule (:func:`meets_path_rule`, against the atlas's own
+    unrounded values) still hold, until ``swaps_per_edge`` accepted swaps per
+    interior edge. Same proposal stream as
+    ``scripts/pathmatch_feasibility.py`` (``random.Random(seed)``), so the
+    seeds reproduce its table. No restarts: a seed that does not reach the
+    target raises, and that is reported before training.
+    """
+    import random
+    atlas = path_metrics(sim.graph, sim.regions)
+    rng = random.Random(seed)
+    edges = [[e.src, e.dst, e] for e in sim.edges]
+    present = {(s, d) for s, d, _ in edges}
+    movable = [i for i, (s_, d_, _) in enumerate(edges)
+               if s_ not in frozen and d_ not in frozen]
+    by_sign: Dict[int, List[int]] = {}
+    for i in movable:
+        by_sign.setdefault(edges[i][2].sign, []).append(i)
+    target = swaps_per_edge * len(movable)
+
+    def as_graph() -> nx.DiGraph:
+        g = nx.DiGraph()
+        g.add_nodes_from(sim.regions)
+        g.add_edges_from((s_, d_) for s_, d_, _ in edges)
+        return g
+
+    accepted = proposals = valid = 0
+    while accepted < target and proposals < max_proposals:
+        proposals += 1
+        i = movable[rng.randrange(len(movable))]
+        pool = by_sign[edges[i][2].sign]
+        j = pool[rng.randrange(len(pool))]
+        a, b = edges[i][0], edges[i][1]
+        c, d = edges[j][0], edges[j][1]
+        if i == j or a == d or c == b or (a, d) in present or (c, b) in present:
+            continue
+        valid += 1
+        edges[i][1], edges[j][1] = d, b
+        g = as_graph()
+        if on_input_to_m1_path(g) and meets_path_rule(path_metrics(g, sim.regions), atlas):
+            present -= {(a, b), (c, d)}
+            present |= {(a, d), (c, b)}
+            accepted += 1
+        else:
+            edges[i][1], edges[j][1] = b, d
+    if accepted < target:
+        raise RuntimeError(f"path-matched shuffle, seed {seed}: only {accepted} of "
+                           f"{target} swaps accepted in {max_proposals} proposals")
+    H = nx.DiGraph()
+    H.add_nodes_from(sim.graph.nodes(data=True))
+    for s_, d_, e in edges:
+        H.add_edge(s_, d_, sign=e.atlas_sign, neurotransmitter=e.neurotransmitter,
+                   label=e.label)
+    m = path_metrics(H, sim.regions)
+    assert on_input_to_m1_path(H) and meets_path_rule(m, atlas)
+    atlas_pairs = {(e.src, e.dst) for e in sim.edges}
+    kept = sum((edges[i][0], edges[i][1]) in atlas_pairs for i in movable)
+    H.graph.update({"wiring": "shuffled", "wiring_seed": seed, "match_paths": True,
+                    "frozen": sorted(frozen), "restarts": 0, "swaps": accepted,
+                    "proposals": proposals, "valid_proposals": valid,
+                    "interior_kept": kept, "interior_edges": len(movable),
+                    "path_metrics": m})
+    new_edges = [SimEdge(src=s_, dst=d_, sign=e.sign, atlas_sign=e.atlas_sign,
+                         neurotransmitter=e.neurotransmitter, label=e.label)
+                 for s_, d_, e in sorted(edges, key=lambda t: (t[0], t[1]))]
+    return SimGraph(graph=H, regions=list(sim.regions), edges=new_edges)
 
 
 if __name__ == "__main__":  # pragma: no cover - manual inspection helper
