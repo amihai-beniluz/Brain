@@ -1,5 +1,9 @@
 # Handoff — stage 1b (branch `sim-stage-1b`)
 
+**Stage 0 is closed (user decision, 2026-12-19): "no atlas advantage found;
+not decided".** See "Stage 0 — closed" at the end. The exploratory
+formation-time check is pre-registered there.
+
 **Stage 1b is closed (user decision, 2026-12-18).** The plateau-timing
 hypothesis stays pre-registered as an open hypothesis and is not run.
 
@@ -1638,3 +1642,135 @@ different, higher stall: post-go EMA of about 0.44 → 0.40 from roughly step
    the probe window.
 3. A path-matched shuffle, or a learning-speed-matched comparison, needs new
    training, so it is the user's decision.
+
+## Stage 0 — closed (user decision, 2026-12-19)
+
+**Conclusion: "no atlas advantage found; not decided".** Neither primary test
+detected a difference (match 4-30 p = 0.46; match 35-45 p = 0.097). This is
+not evidence that the wiring does not matter.
+
+**Exploratory observation (not pre-registered).** Shuffled networks left the
+training plateau much earlier:
+* shuffled median at step 1122;
+* the six atlas seeds that left did so between steps 1655 and 3945, and atlas
+  seed 4 never left;
+* three shuffles never sat on a plateau at all.
+
+Plateau exit was a registered secondary measure, but no test or bar was set
+for comparing it between arms. It is recorded as an observation, to be tested
+only in a future pre-registration.
+
+**User decisions carried forward:**
+1. **No retraining for Stage 0.** No path-matched or speed-matched rerun.
+2. **From Stage 1 on, the standard wiring control is a path-length-matched
+   shuffle.** It replaces the plain interior shuffle. Its exact matching rule
+   is part of the Stage 1 pre-registration.
+3. **Learning speed is a standard metric in every stage:** steps to plateau
+   exit and steps to criterion, pre-registered alongside accuracy (ROADMAP).
+4. **The formation-time check below is approved:** a diagnostic with no
+   training.
+
+## Stage 0 — formation-time check (pre-registration, 2026-12-19; exploratory, no training)
+
+Approved by the user. **Question, as the measure can answer it:** does the
+match answer (same/diff) become readable in M1 sooner after "go" in shuffled
+networks? The path-length account predicts it would, because shuffles have
+shorter minimum and input-to-all paths.
+
+This measures **go-to-readout latency, not when the comparison itself
+forms.** In every working atlas seed, M1 rises 2-4 steps after "go" (step 6),
+while upstream regions already rise during the probe. Stage 1b found that the
+comparison becomes readable late in the atlas network, in the response window.
+
+This is **exploratory**. Stage 0 is closed and its verdict does not change
+with this result.
+
+**Driver:** `brain_sim/scripts/stage0_formation.py`. **Only the shuffled half
+is blind.** The atlas M1 rows are in the Stage 1b reports, so the atlas
+half-rise steps can already be computed from them:
+* 4-30: about [9, 8, 9, 8, 14 or 20, 9, 10], median 9;
+* 35-45: about [9, 8, 10, 10, 20, 8, 10], median 10.
+
+The driver calls `diagnose.match_timecourse` exactly as
+`run decode --timecourse [--delay 35 45]` does:
+* 512 match trials, trial seed 4242, noise seed 0, no catch trials;
+* decoders fitted on the first half and scored on the held-out second half;
+* ridge 1;
+* per-step same/diff values read unrounded from the returned dict.
+
+It runs on the 7 atlas checkpoints (`a5_s0`, `a5_s1`, `a6_s2`-`a6_s6`) and the
+7 shuffled checkpoints (`stage0/shuf_s0`-`s6`), at delays 4-30 and 35-45.
+
+**Reproduction check (first):** each atlas M1 same row, rounded, must equal
+the M1 same row of the earlier `a5_/a6_timecourse[_long]_sS.txt` report. If
+any differs, the driver writes only the check and exits; stop and report.
+
+**Primary measure: the M1 half-rise step.**
+* **Definition:** the first step k from probe onset (0-19) at which held-out
+  M1 same/diff decoding reaches 50 + (P − 50)/2 and stays at or above it
+  through step 19.
+* **P:** the seed's own plateau, the mean over the scored window (steps
+  13-19). Using each seed's own plateau separates timing from final accuracy.
+* **Never:** a seed whose P is under 60 %, or that never meets the
+  criterion, scores 20.
+* **Timing reference:** the probe is steps 0-5, "go" comes at 6, scoring
+  starts at 13.
+
+**Test:**
+* For each range, an exact two-sided Mann-Whitney, 7 vs 7, unpaired, with
+  α 0.025 per range.
+* Effect = median(atlas) − median(shuffled), in steps, with a bootstrap 95 %
+  CI (10,000 resamples, seed 20261218).
+* **Outcomes:**
+  * "shuffled form earlier" if p < 0.025 and the effect is > 0;
+  * "atlas form earlier" if p < 0.025 and the effect is < 0;
+  * otherwise "no detectable difference".
+
+**Sensitivity (pre-registered; a reading rule, not a third test):** the
+same test, 5 vs 5, without two networks that fail a competence check known
+before the run.
+* **Atlas s4:** its M1 plateau is about 55 % at 35-45, so it barely does the
+  task.
+* **Shuffled s1:** catch 0 %; it never learned to wait for "go".
+
+The two push the ranks in the same direction ("shuffled earlier"), for
+reasons unrelated to wiring. Rule: "shuffled form earlier" is reported as
+such only if the sensitivity test also gives p < 0.025 with effect > 0.
+Otherwise the result is reported as "depends on atlas s4 / shuffled s1".
+"Atlas form earlier" needs no matching rule, because removing these two
+networks can only make that outcome harder to reach. The driver applies this
+rule itself and prints the final verdict.
+
+**Secondary (descriptive only):**
+* The M1 fractional crossing: linearly interpolated at the same threshold,
+  to cut down ties. It gets the same test, but it is descriptive.
+* PFC and Temporal_Assoc half-rise steps, **read within each arm only.** In a
+  shuffled graph a region's name has no positional meaning, so they are not
+  compared across arms.
+* Spearman ρ over all 14 networks between the M1 half-rise step and the
+  plateau-exit step (atlas seed 4 = 6000).
+
+**Caveats, stated in advance:**
+* **M1 is the readout region,** so its response-window decoding tracks
+  behaviour by construction. Its *timing* is still informative. PFC and
+  Temporal_Assoc are an upstream check within each arm only.
+* **The resolution is about the size of the expected effect.**
+  * Working atlas seeds span steps 8-10.
+  * About half of the crossings are within about 1 point of the threshold.
+  * Single-step decoding on 256 trials is noisy by about ±3 points.
+  * A one-hop shorter path predicts about one step.
+  * So **"no detectable difference" is not evidence against the path-length
+    account.**
+  * The smallest possible p is 2/3432 for 7 vs 7, and 2/252 for 5 vs 5.
+* **Shuffled seed 1 is included in the primary test and excluded in the
+  sensitivity test.** It never learned to wait for "go" (see the checked
+  write-up).
+* **A positive result would not isolate path length.** Learning speed and
+  reciprocity differ between the arms too.
+* **One run.** No other seeds, regions, thresholds or options are tried.
+  Nothing is refitted after the numbers are seen.
+
+**Outputs:**
+* `_runs/stage0/fe_{atlas,shuf}_s{S}_{short,long}.txt`: the standard
+  time-course reports.
+* `_runs/stage0/fe_summary.txt`: this analysis.
