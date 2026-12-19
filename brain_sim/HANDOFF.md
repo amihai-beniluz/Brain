@@ -2366,3 +2366,31 @@ pre-registered convention.
 * Checkpoint evaluations add about 1.2 h per network to the main run, for a
   total of about 65-68 h.
 
+
+### User decisions, 2026-12-20 (second set), and pre-data changes
+
+1. **Reversal: option (b), a pre-data change to the pre-registration.**
+   * Rounds are lengthened so the response has 7 unscored steps, like every
+     other task. Each round has 4 steps with fixation on, then 9 with fixation
+     off: 7 unscored and 2 scored. Rounds are therefore 13 steps, not 8.
+   * **Reason:** an equal timing margin across tasks, so a reversal failure
+     reflects the task and not the timing.
+2. **Stop cue: option (A).** The tone comes 1-4 steps after go.
+   * **Stated plainly:** this tests "tone present → stay silent". It does
+     **not** test cancelling an answer that has already started. The 7
+     steps after go are neither scored nor trained.
+3. **Approved:**
+   * the H2 baseline now;
+   * then, once the fixes pass the timing test and the reviewer, the dry run
+     and the pilot (atlas seed 0), run unattended.
+
+**H2 baseline: statistic fixed before the run.**
+* Script: `scripts/stage1_h2_baseline.py`.
+* Trial seeds: 9999 and 123457, 1024 trials each.
+* Rule: a group carries a task only if the cost is ≥ 8 points at both seeds.
+* Per checkpoint: the number of the 20 groups that carry at least one of
+  now, recall and match.
+* §3 does not say how the 7 checkpoints are combined. **The baseline is the
+  maximum over the 7 checkpoints.** This is the conservative choice: it can
+  only raise the H2 bar, never lower it. Median and per-checkpoint counts are
+  reported too.
