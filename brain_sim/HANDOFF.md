@@ -2394,3 +2394,68 @@ pre-registered convention.
   maximum over the 7 checkpoints.** This is the conservative choice: it can
   only raise the H2 bar, never lower it. Median and per-checkpoint counts are
   reported too.
+
+### How neuroscience experiments handle the same issues (CLAUDE.md rule, 2026-12-20)
+
+Stage 1 adds **no fix to the model**, only tasks. For each task-design
+choice, how experiments handle the same issue:
+
+**Response latency: why every task has 7 unscored steps, and why reversal
+changed.**
+* **In animals:** answers are scored only after a reaction-time allowance.
+  * Saccades follow the go signal by about 150-250 ms, and the analysis
+    window starts after that.
+  * The allowance exists because real circuits have conduction and synaptic
+    delays.
+* **In this model:** the counterpart is the measured 4-step latency from
+  input to readout.
+  * 7 unscored steps cover it in every task, now reversal included
+    (decision b).
+  * With 8-step rounds, reversal had demanded an answer before go could
+    reach the output. No experiment scores that.
+
+**Catch trials (go never comes, so stay silent).**
+* Catch trials are standard in psychophysics and in the stop-signal
+  literature, to measure guessing and anticipation. They are scored as
+  "no response".
+
+**Stop cue (decision A).**
+* **The stop-signal paradigm** (Logan & Cowan 1984, Psychol. Rev.
+  91:295-327) and saccade countermanding in monkeys (Hanes & Schall 1995,
+  Vis. Neurosci. 12:929-937):
+  * the stop signal comes at a stop-signal delay **after** the go cue;
+  * the delay is usually set by a staircase, so that about half of stop
+    trials fail;
+  * the measure is the latency of the stop process.
+* **Ours differs on two counts, as stated:**
+  * the delay is fixed at 1-4 steps, with no staircase;
+  * the answer is not scored during the first 7 steps.
+* So the task tests "tone present → stay silent", not cancelling a started
+  answer.
+
+**Reversal.**
+* **Classic reversal learning** (e.g. Izquierdo, Suda & Murray 2004,
+  J. Neurosci. 24:7540-7548): the animal learns the reversal from reward
+  feedback over many trials.
+* **Cued rule switching:** an explicit cue tells the animal which rule
+  applies (Wallis, Anderson & Miller 2001, Nature 411:953-956, with
+  abstract "same / different" rules in PFC).
+* **Our task is the second kind:** the switch is signalled by a cue within
+  the trial. It is not learned from reward. This was named in §1b ("Under
+  backprop, the 'feedback' input is just another context input").
+
+**Interval reproduction.**
+* **Ready-set-go** (Jazayeri & Shadlen 2010, Nat. Neurosci. 13:1020-1026):
+  two cues mark an interval, and the subject reproduces it after the second
+  cue.
+* The produced interval is analysed as a continuous variable: bias and
+  variability that scale with the interval. Experiments do not score a
+  fixed ±window.
+* **Ours** uses a ±2-step window (pre-registered). The per-interval accuracy
+  is reported descriptively as a coarse stand-in.
+
+**Yang et al. tasks.**
+* They follow the source (Yang et al. 2019): fixation off as go, rule cues
+  throughout the trial, and response windows after fixation offset.
+* **Deviations, already stated:** discrete directions, easier DM
+  coherences, and timing in steps.

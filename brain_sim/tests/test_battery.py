@@ -183,7 +183,9 @@ def test_reversal_rounds_cue_and_mapping():
         for (lo, hi, ans), d in zip(b.windows[i], ev["dirs"][1:]):
             assert ans == ((d + 4) % 8 if rev else d)
         r1 = ev["rounds"][0]
-        assert torch.all(b.target[i, r1 + 4:r1 + 8] == ev["dirs"][0]), "round 1: default"
+        assert torch.all(b.target[i, r1 + 4:r1 + 13] == ev["dirs"][0]), "round 1: default"
+        assert [hi - lo for lo, hi, _ in b.windows[i]] == [2, 2]
+        assert b.windows[i][0][0] == ev["rounds"][1] + 4 + 7, "7 unscored steps"
 
 
 def test_interval_clicks_and_due_step():
@@ -371,10 +373,7 @@ def test_readout_latency_is_four_steps(sim, pm):
         assert int((d > 1e-9).nonzero()[0]) == 10 + LATENCY
 
 
-@pytest.mark.parametrize("task", [t for t in ALL_TASKS if t != "reversal"]
-                         + [pytest.param("reversal", marks=pytest.mark.xfail(
-                             reason="round 1 trained before fixation-off can reach M1; "
-                                    "awaiting the user's choice of fix", strict=True))])
+@pytest.mark.parametrize("task", ALL_TASKS)
 def test_no_answer_is_trained_before_its_go_can_reach_the_readout(task):
     """Every trained answer step comes >= LATENCY steps after the go it depends on."""
     b = sample(task, n=64, catch=0.0)

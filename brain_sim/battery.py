@@ -99,9 +99,11 @@ CATCH_FRACTION = 0.15
 
 IMPLEMENTATION_NOTES = """
 * Stop cue: the stop tone starts 1-4 steps after go (fixation off), the
-  countermanding convention, and stays on to the end of the trial.
-* Reversal: rounds of 8 steps (stimulus on all 8; fixation off for the last
-  4, of which the last 2 are scored); a 2-step cue between rounds 1 and 2;
+  and stays on to the end of the trial. This tests "tone present -> stay
+  silent", not cancelling an answer already started (user decision A).
+* Reversal (pre-data change, option b): rounds of 13 steps (stimulus on all
+  13; fixation off for the last 9: 7 unscored, 2 scored, as in every other
+  task); a 2-step cue between rounds 1 and 2;
   the 2 steps after each response window are not scored (return to fixation).
 * Interval: fixation on all trial; click 1 at 4 + (4-20) steps; the answer
   (class 0) is due one interval after click 2 and is trained to the end of
@@ -131,9 +133,9 @@ class BatteryTiming:
     lead_min: int = 4
     lead_max: int = 20
     interval_tail: int = 10
-    round_len: int = 8
+    round_len: int = 13          # pre-data change (b): 4 fixation + 7 unscored + 2 scored
     round_fix: int = 4
-    round_unscored: int = 2
+    round_unscored: int = 7
     cue_len: int = 2
     input_noise: float = 0.1
 
