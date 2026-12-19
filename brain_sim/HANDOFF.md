@@ -1854,9 +1854,24 @@ A comparison matched for training since plateau exit would need retraining,
 because only final checkpoints were kept. That is the user's decision, and
 Stage 0 is closed.
 
-## Stage 1 — task battery (PROPOSED pre-registration, 2026-12-19, rev. 3; not approved, nothing trained)
+## Stage 1 — task battery (pre-registration, 2026-12-19, rev. 3; user decisions 2026-12-20; step 1 (code) approved, nothing trained)
 
-* **Branch:** `sim-stage-1`, created from `sim-stage-0`. `master` is unchanged.
+**User decisions, 2026-12-20** (they settle every [USER] item below):
+1. **Attempts: 3.** The pilot, the main run, and a reserve that is used only
+   if the pilot fails. **A failed main run is a result, not a reason to use
+   the reserve.**
+2. **No without-feature arm (accepted deviation).** Stage 1 adds tasks, not a
+   model feature, so there is no "without" arm. This deviates from the
+   ROADMAP rule and is recorded here as such.
+3. **Task cues go through MGB.**
+4. **Only step 1 of §7 is approved:** code and tests, with no training.
+   The pilot plan and its time estimate go to the user before any run.
+* **Branch:** the name `sim-stage-1` was already taken by the first brain_sim
+  commit (d0e4e03, from before the roadmap numbering, already on origin). This
+  stage uses `sim-stage-1-battery`, created from `sim-stage-0`.
+
+
+* **Branch:** `sim-stage-1-battery` (see above), created from `sim-stage-0`. `master` is unchanged.
 * **Revision 2** addresses the reviewer's 13 points on revision 1.
 * **Revision 3** addresses its second pass: the real attempt-5 schedule,
   per-condition bars, 7 vs 7 as the primary test, a saved feasibility output,
