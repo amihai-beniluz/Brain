@@ -31,7 +31,7 @@ from .battery import (ADDED_TASKS, ALL_TASKS, DELAY_TASKS, N_AUDITORY,
                       N_CLASSES, N_VISUAL, TASK_INDEX, YANG_TASKS, Battery,
                       BatteryTiming, COND_NAMES, catch_success, ideal_observer,
                       DM_TASKS, IMPLEMENTATION_NOTES, learns_battery,
-                      silent_steps, trial_correct)
+                      responded, silent_steps, trial_correct)
 from .core import SimGraph, build_sim_graph, shuffle_sim_graph
 from .model import BrainRNN
 from .run import (LESION_PANEL, hold_schedule_lambda, load_checkpoint,
@@ -78,6 +78,7 @@ def evaluate_battery(model: BrainRNN, timing: Optional[BatteryTiming] = None,
         hits: List[torch.Tensor] = []
         conds: List[torch.Tensor] = []
         catch: List[torch.Tensor] = []
+        resp: List[torch.Tensor] = []
         sil_w = sil_n = 0.0
         done = 0
         while done < trials:
@@ -89,6 +90,8 @@ def evaluate_battery(model: BrainRNN, timing: Optional[BatteryTiming] = None,
             hits.append(ok[keep])
             conds.append(batch.cond[keep])
             catch.append(catch_success(logits, batch))
+            r = responded(logits, batch)
+            resp.append(r[~r.isnan()])
             w, n = silent_steps(logits, batch)
             sil_w += float(w.sum())
             sil_n += float(n.sum())
@@ -99,6 +102,8 @@ def evaluate_battery(model: BrainRNN, timing: Optional[BatteryTiming] = None,
                "silence": sil_w / max(sil_n, 1.0),
                "catch": float(k.mean()) if k.numel() else float("nan"),
                "catch_n": int(k.numel())}
+        rr = torch.cat(resp)
+        res["response_rate"] = float(rr.mean()) if rr.numel() else float("nan")
         for code, name in COND_NAMES.get(task, {}).items():
             sel = h[c == code]
             res[f"acc_{name}"] = float(sel.mean()) if sel.numel() else float("nan")
@@ -118,7 +123,7 @@ def summarize(per_task: Dict[str, Dict[str, float]]) -> Dict[str, float]:
 
 
 def format_eval(per_task: Dict[str, Dict[str, float]]) -> str:
-    lines = [f"  {'task':<16}{'acc':>7}{'silence':>9}{'catch':>7}   conditions"]
+    lines = [f"  {'task':<16}{'acc':>7}{'silence':>9}{'catch':>7}{'resp':>7}   conditions"]
     for t in ALL_TASKS:
         if t not in per_task:
             continue
@@ -126,7 +131,7 @@ def format_eval(per_task: Dict[str, Dict[str, float]]) -> str:
         conds = "  ".join(f"{name} {r['acc_' + name]:.1%}"
                           for name in COND_NAMES.get(t, {}).values())
         lines.append(f"  {t:<16}{r['acc']:>7.1%}{r['silence']:>9.1%}"
-                     f"{r['catch']:>7.1%}   {conds}")
+                     f"{r['catch']:>7.1%}{r['response_rate']:>7.1%}   {conds}")
     return "\n".join(lines)
 
 
@@ -285,10 +290,12 @@ def lesion_battery(model: BrainRNN, trials: int = 1024, seed: int = EVAL_SEED,
 
 # ── timing benchmark (forward + backward, no optimiser step, nothing saved) ──
 def bench(pathmatched: bool = False, steps: int = 3, batch_size: int = 64,
-          timing: Optional[BatteryTiming] = None) -> Dict[str, float]:
+          timing: Optional[BatteryTiming] = None,
+          held_out: bool = False) -> Dict[str, float]:
     sim = wiring(0, pathmatched)
     model = make_model(sim, 0)
-    timing = timing or BatteryTiming()
+    timing = timing or (BatteryTiming().with_delay(35, 45) if held_out
+                        else BatteryTiming())
     bat = Battery(timing)
     gen = torch.Generator().manual_seed(1)
     # the longest trials: every trial at the maximum delay
@@ -338,6 +345,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     bn = sub.add_parser("bench")
     bn.add_argument("--pathmatched", action="store_true")
     bn.add_argument("--steps", type=int, default=3)
+    bn.add_argument("--held-out", action="store_true", help="delays 35-45 (T up to 79)")
     a = p.parse_args(argv)
 
     if a.cmd == "train":
@@ -381,7 +389,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         with open(a.out, "w") as fh:
             fh.write(text + "\n")
     elif a.cmd == "bench":
-        print(json.dumps(bench(a.pathmatched, a.steps), indent=1))
+        print(json.dumps(bench(a.pathmatched, a.steps, held_out=a.held_out), indent=1))
 
 
 if __name__ == "__main__":

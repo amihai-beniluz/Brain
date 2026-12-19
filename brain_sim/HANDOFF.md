@@ -2207,10 +2207,18 @@ seed by seed: 1890 swaps, and the same edges kept and path values.
     independent.
 * **Stop cue: interpretation.** §1b says the tone comes "1-4 steps after the
   target". Here that is read as 1-4 steps after **go** (fixation off), the
-  countermanding convention, so the task demands a reactive stop. Read as
-  after stimulus onset, the tone would come 10 or more steps before go, and
-  the task would become remembering an instruction. The tone stays on to the
-  end of the trial.
+  countermanding convention. Read as after stimulus onset, the tone would
+  come 10 or more steps before go, and the task would become remembering an
+  instruction. The tone stays on to the end of the trial.
+  * **Correction (reviewer, 2026-12-20):** this reading does **not** demand a
+    reactive stop. The 7 steps after go are neither scored nor trained, so
+    answering and then stopping costs nothing. The tone is still on in the
+    scored window, so the task is in effect "tone present → class 8".
+  * Only the scored window (go+7 to go+14) is class 8. The plan's "class 8
+    throughout" holds only for that window.
+  * A tone at go+4 reaches the readout at go+8, one step into the scored
+    window.
+  * **The choice between the two readings goes back to the user.**
 * **Reversal:**
   * rounds of 8 steps; the stimulus is on for all 8, fixation is off for the
     last 4, and the last 2 are scored;
@@ -2294,3 +2302,67 @@ Throughput barely grows with concurrency.
    * lesions: about 990k trials at 32 trials per second is about 8.6 h per
      network, so about 17 h for 14 networks;
    * **total about 62-65 h,** within the §2 estimate.
+
+### Reviewer on step 1 (2026-12-20): revise. What was done, and what waits for the user
+
+**Measured: input-to-readout latency is 4 steps.** On untrained atlas and
+path-matched models, with noise off, the logits first change 4 steps after
+fixation goes off. This matches the pre-registered `min in->M1` of 4.
+A new test asserts that every trained answer step comes at least 4 steps
+after the go it depends on.
+* 22 of 23 tasks pass this test.
+* **Reversal fails it,** marked as an expected failure until the user decides.
+
+**1. The reversal catch bar cannot be met as built (must be fixed before
+the pilot).**
+* In round 1, fixation goes off at step 8, and the output is trained on
+  steps 10-11. It cannot see fixation-off before step 12.
+* So in round 1 a catch trial cannot be told apart from a normal trial.
+  Reversal catch success would be near 0, against the 85 % bar.
+* Then no seed in either arm could learn the battery (H1 needs all 3 added
+  tasks).
+* The catch definition is not loosened. Options:
+  * **(a)** Keep 3 rounds of 8 steps, with fixation off at round step 1
+    instead of 4, and the last 2 steps scored. That gives 5-6 steps between
+    go and the scored steps (the battery-wide figure is 7).
+  * **(b)** Lengthen the rounds to the battery-wide 7 unscored steps. This
+    changes a pre-registered task.
+* **User decides.**
+
+**2. Order:** §3 and §7 put the H2 baseline (no training, lesions on the 7
+Stage 0 atlas checkpoints, about 1 h) **before any Stage 1 data**. The pilot
+plan above had it run alongside the pilot; that is withdrawn.
+* It runs before the dry run and the pilot, once the user approves. The
+  user approved step 1 only; the reviewer approves the diagnostic.
+* Trial seeds: 1024 trials each at two seeds far apart, not differing by a
+  multiple of 101.
+* Rule: a group carries a task only if the cost is ≥ 8 points on both seeds.
+* Output saved.
+
+**3. Done:** the dry run now also covers:
+* a 16-trial lesion pass on both dry checkpoints;
+* one timed training step at T = 64 and one at T = 79
+  (`bench --held-out`).
+
+**4. Done:** stop-cue wording corrected above. The choice of reading goes to
+the user.
+
+**5. Done:** a descriptive column, `response_rate`. It is the fraction of
+non-catch trials with an answer due where class 8 does not win the scored
+window. It is not a bar: the scoring of the 8 direction classes is the
+pre-registered convention.
+
+**6. Done:** a missing (NaN) per-condition value now fails `task_passes`.
+
+**7. To state when reporting** (no change):
+* 512 evaluation trials include 15 % catch trials, so about 77 catch trials
+  per task. With 69 noisy per-task checks, "H1 7/7" is fragile. This is the
+  same in both arms.
+* The DM tasks will sit near the ceiling.
+* The H2 count is also reported without LGB, MGB, V1 and Aud_Cortex
+  (descriptive only).
+* Interval accuracy is reported per interval (I = 4 is at the latency
+  floor).
+* Checkpoint evaluations add about 1.2 h per network to the main run, for a
+  total of about 65-68 h.
+

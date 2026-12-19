@@ -481,6 +481,22 @@ def trial_correct(logits: torch.Tensor, batch: BatteryBatch) -> torch.Tensor:
     return out
 
 
+def responded(logits: torch.Tensor, batch: BatteryBatch) -> torch.Tensor:
+    """
+    Descriptive (not a bar): per non-catch trial with an answer due, 1 if
+    class 8 does not win the window-averaged logits in any scored window.
+    NaN for trials with no answer due (catch, no-go, stop, interval).
+    """
+    out = torch.full((batch.batch_size,), float("nan"))
+    for b in range(batch.batch_size):
+        wins = [w for w in batch.windows[b] if w[2] != SILENT]
+        if batch.is_catch[b] or not wins:
+            continue
+        out[b] = float(all(int(logits[b, lo:hi].mean(0).argmax()) != SILENT
+                           for lo, hi, _ in wins))
+    return out
+
+
 def silent_steps(logits: torch.Tensor, batch: BatteryBatch) -> Tuple[torch.Tensor, torch.Tensor]:
     """Per trial: (pre-go steps where SILENT wins, pre-go steps)."""
     win = (logits.argmax(-1) == SILENT) & batch.pre_mask
@@ -507,12 +523,14 @@ def task_bar(task: str) -> float:
 
 def task_passes(task: str, res: Dict[str, float]) -> bool:
     """One task's criterion: accuracy bar, per-condition bars, silence, catch."""
-    if res["acc"] < task_bar(task):
+    def ok(v: float, bar: float) -> bool:      # a missing value (NaN) fails
+        return v == v and v >= bar
+    if not ok(res["acc"], task_bar(task)):
         return False
     for name in COND_NAMES.get(task, {}).values():
-        if res[f"acc_{name}"] < 0.85:
+        if not ok(res[f"acc_{name}"], 0.85):
             return False
-    return res["silence"] >= 0.95 and res["catch"] >= 0.85
+    return ok(res["silence"], 0.95) and ok(res["catch"], 0.85)
 
 
 def learns_battery(per_task: Dict[str, Dict[str, float]]) -> Dict:

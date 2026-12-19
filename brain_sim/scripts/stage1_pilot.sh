@@ -38,6 +38,11 @@ EOF
   for arm in atlas pm; do
     OMP_NUM_THREADS=$THREADS $PY -m brain_sim.stage1 eval --ckpt $OUT/${arm}_s0.pt \
       --trials $EVAL_TRIALS --out $OUT/${arm}_s0_eval.json 2>&1 | tee -a "$LOG"
+    OMP_NUM_THREADS=$THREADS $PY -m brain_sim.stage1 lesion --ckpt $OUT/${arm}_s0.pt \
+      --trials 16 --trial-seed 1 --out $OUT/${arm}_s0_lesion.json 2>&1 | tee -a "$LOG"
+  done
+  for flag in "" "--held-out"; do       # one training step at T = 64 and at T = 79
+    OMP_NUM_THREADS=$THREADS $PY -m brain_sim.stage1 bench --steps 1 $flag 2>&1 | tee -a "$LOG"
   done
 else
   OMP_NUM_THREADS=$THREADS $PY -m brain_sim.stage1 train --seed 0 --steps $STEPS \

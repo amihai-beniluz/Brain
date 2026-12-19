@@ -349,3 +349,44 @@ def test_learning_speed_measures():
     ev = lambda s, l: {"step": s, "criterion": {"learned": l}}
     assert steps_to_criterion([ev(500, False), ev(1000, True)]) == 1000
     assert steps_to_criterion([ev(500, False)]) == 12_000
+
+
+# ── input-to-readout latency (reviewer, 2026-12-20) ──────────────────────────
+LATENCY = 4     # min in->M1 hops; measured on untrained atlas and path-matched models
+
+
+def test_readout_latency_is_four_steps(sim, pm):
+    from brain_sim.stage1 import make_model
+    for g in (sim, pm):
+        m = make_model(g, 0)
+        m.noise = 0.0
+        m.eval()
+        v = torch.zeros(1, 30, 8)
+        a = torch.zeros(1, 30, N_AUDITORY)
+        a[0, :, CH_FIX] = 1
+        a2 = a.clone()
+        a2[0, 10:, CH_FIX] = 0
+        with torch.no_grad():
+            d = (m(v, a) - m(v, a2)).abs().amax(-1)[0]
+        assert int((d > 1e-9).nonzero()[0]) == 10 + LATENCY
+
+
+@pytest.mark.parametrize("task", [t for t in ALL_TASKS if t != "reversal"]
+                         + [pytest.param("reversal", marks=pytest.mark.xfail(
+                             reason="round 1 trained before fixation-off can reach M1; "
+                                    "awaiting the user's choice of fix", strict=True))])
+def test_no_answer_is_trained_before_its_go_can_reach_the_readout(task):
+    """Every trained answer step comes >= LATENCY steps after the go it depends on."""
+    b = sample(task, n=64, catch=0.0)
+    for i in range(b.batch_size):
+        fix = b.auditory[i, :, CH_FIX]
+        post = b.post_mask[i].nonzero().flatten().tolist()
+        if task in ("rt_go", "rt_anti"):
+            go = b.events[i]["go"]
+            assert all(t >= go + LATENCY for t in post)
+        elif task == "interval":
+            assert all(t >= b.events[i]["click2"] + LATENCY for t in post)
+        else:
+            for t in post:              # most recent fixation-off before t
+                off = max(k for k in range(1, t + 1) if fix[k - 1] == 1 and fix[k] == 0)
+                assert t >= off + LATENCY, (t, off)
