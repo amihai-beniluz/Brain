@@ -205,9 +205,13 @@ class Battery:
     """Samples trials of the Stage 1 battery."""
 
     def __init__(self, timing: Optional[BatteryTiming] = None,
-                 catch_fraction: float = CATCH_FRACTION):
+                 catch_fraction: float = CATCH_FRACTION, shaping: float = 1.0):
         self.timing = timing or BatteryTiming()
         self.catch_fraction = catch_fraction
+        # Reserve-run shaping (HANDOFF, Stage 1 reserve pre-registration):
+        # 0 = easiest version of the three added tasks, 1 = the full task.
+        # Evaluation always uses 1.
+        self.shaping = shaping
 
     def sample(self, batch_size: int, tasks: Optional[Sequence[str]] = None,
                generator: Optional[torch.Generator] = None,
@@ -272,7 +276,7 @@ class Battery:
         if task in ("interval",):
             return self._interval(catch, randint)
         if task == "reversal":
-            return self._reversal(catch, randint)
+            return self._reversal(catch, randint, uniform)
 
         rt = task in ("rt_go", "rt_anti")
         two = task in TWO_STIMULUS
@@ -320,7 +324,7 @@ class Battery:
             if task == "stop" and not catch:
                 cond = 1 if uniform(0.0, 1.0) < STOP_FRACTION else 0
                 if cond:
-                    k = randint(1, 4)
+                    k = randint(1, 1 + round(3 * self.shaping))
                     aud[go + k:n, CH_STOP] = 1.0
                     respond = False
                     events["stop_at"] = go + k
@@ -395,7 +399,11 @@ class Battery:
 
     def _interval(self, catch: bool, randint) -> Dict:
         T = self.timing
-        I = randint(T.interval_min, T.interval_max)
+        hi = T.interval_max
+        if self.shaping < 1.0:      # shaping: widen from interval_min..+2 to the full range
+            hi = min(T.interval_max, T.interval_min + 2
+                     + round((T.interval_max - T.interval_min - 2) * self.shaping))
+        I = randint(T.interval_min, hi)
         c1 = T.fixation + randint(T.lead_min, T.lead_max)
         c2 = c1 + I
         due = c2 + I
@@ -424,7 +432,9 @@ class Battery:
                     events={"task": "interval", "click1": c1,
                             "click2": -1 if catch else c2, "due": onset, "n": n})
 
-    def _reversal(self, catch: bool, randint) -> Dict:
+    def _reversal(self, catch: bool, randint, uniform) -> Dict:
+        def uniform01() -> float:
+            return uniform(0.0, 1.0)
         T = self.timing
         L, F = T.round_len, T.round_fix
         r1 = T.fixation
@@ -432,12 +442,16 @@ class Battery:
         r2 = cue + T.cue_len
         r3 = r2 + L
         n = r3 + L
-        reverse = randint(0, 1) == 1
+        # shaping: reverse trials introduced gradually (P = 0.5 x shaping), as
+        # reversals follow initial discrimination training in animals
+        reverse = (randint(0, 1) == 1) if self.shaping >= 1.0 else (
+            uniform01() < 0.5 * self.shaping)
         vis = torch.zeros(n, N_VISUAL)
         aud = torch.zeros(n, N_AUDITORY)
         aud[:, CH_RULE + TASK_INDEX["reversal"]] = 1.0
         aud[:, CH_FIX] = 1.0
-        aud[cue:cue + T.cue_len, CH_REVERSE if reverse else CH_KEEP] = 1.0
+        # reserve redesign: the keep/reverse cue stays on from its onset to the end of the trial
+        aud[cue:n, CH_REVERSE if reverse else CH_KEEP] = 1.0
         target = torch.full((n,), SILENT, dtype=torch.long)
         pre = torch.ones(n, dtype=torch.bool)
         post = torch.zeros(n, dtype=torch.bool)

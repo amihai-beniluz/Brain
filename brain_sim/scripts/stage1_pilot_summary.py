@@ -1,4 +1,4 @@
-"""Automated pilot summary: python stage1_pilot_summary.py <run dir> <append-to file>."""
+"""Automated summary: python stage1_pilot_summary.py <run dir> <append-to file> [arm] [heading] [description]."""
 import json
 import os
 import sys
@@ -6,15 +6,18 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from brain_sim.battery import ALL_TASKS, DISPLAY, COND_NAMES
 D, OUT = sys.argv[1], sys.argv[2]
-ev = json.load(open(f"{D}/atlas_s0_eval.json"))
-sp = json.load(open(f"{D}/atlas_s0.speed.json"))
+ARM = sys.argv[3] if len(sys.argv) > 3 else "atlas_s0"
+HEAD = sys.argv[4] if len(sys.argv) > 4 else "Stage 1 pilot (attempt 1) — result (automated; not yet reviewed)"
+DESC = sys.argv[5] if len(sys.argv) > 5 else "Atlas seed 0, the fixed recipe, 12,000 steps."
+ev = json.load(open(f"{D}/{ARM}_eval.json"))
+sp = json.load(open(f"{D}/{ARM}.speed.json"))
 secs = [b["sec"] for b in sp["blocks"]]
 s_per_step = secs[-1] / sp["blocks"][-1]["step"] if secs else float("nan")
 c = ev["criterion"]
-L = ["", "## Stage 1 pilot (attempt 1) — result (automated; not yet reviewed)", "",
-     f"Atlas seed 0, the fixed recipe, 12,000 steps. **Learns the battery: "
+L = ["", f"## {HEAD}", "",
+     f"{DESC} **Learns the battery: "
      f"{c['learned']}** (Yang {c['yang_passed']}/20, added {c['added_passed']}/3). "
-     "Not a test; nothing is compared with it.", "",
+     "", "",
      f"* time to half-way: {sp['time_to_halfway']}; steps to criterion: "
      f"{sp['steps_to_criterion']}",
      f"* training time: {s_per_step:.2f} s/step on average (checkpoint evaluations included)",
@@ -27,7 +30,7 @@ for t in ALL_TASKS:
     r = ev["trained"][t]
     conds = ", ".join(f"{n} {r['acc_' + n]:.1%}" for n in COND_NAMES.get(t, {}).values())
     L.append(f"| {DISPLAY[t]} | {r['acc']:.1%} | {conds or '-'} | {r['silence']:.1%} | "
-             f"{r['catch']:.1%} | {r['response_rate']:.1%} | "
+             f"{r['catch']:.1%} | {'-' if r['response_rate'] != r['response_rate'] else format(r['response_rate'], '.1%')} | "
              f"{'yes' if t in c['passed'] else 'no'} |")
 iv = {**ev["trained"]["interval"], **{k + "_h": v for k, v in ev["interval_14_16"].items()}}
 L += ["", "Interval accuracy by interval (descriptive): " + ", ".join(

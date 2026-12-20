@@ -37,6 +37,11 @@ from .model import BrainRNN
 from .run import (LESION_PANEL, hold_schedule_lambda, load_checkpoint,
                   save_checkpoint, trial_loss, _wiring_of)
 
+# Reserve run (attempt 3; HANDOFF "Stage 1 reserve: pre-registration"):
+# 24,000 steps, shaping of the three added tasks ramped linearly over the
+# first SHAPING_STEPS steps; everything else as RECIPE.
+RESERVE_STEPS = 24_000
+SHAPING_STEPS = 8_000
 RECIPE = dict(steps=12_000, lr=3e-3, batch_size=64, adaptation=True,
               hold=dict(warmup=900, decay_end=2500, hold_lr=3e-4, final=1000))
 EVAL_SEED = 31_337            # checkpoint and final evaluations
@@ -176,7 +181,7 @@ def train_battery(seed: int = 0, pathmatched: bool = False,
                   hold: Optional[Dict] = None, sim: Optional[SimGraph] = None,
                   log_every: int = LOG_EVERY, eval_every: int = EVAL_EVERY,
                   eval_trials: int = EVAL_TRIALS, checkpoint_every: int = 500,
-                  grad_clip: float = 1.0) -> BrainRNN:
+                  grad_clip: float = 1.0, shaping_steps: int = 0) -> BrainRNN:
     hold = dict(hold or RECIPE["hold"])
     sim = wiring(seed, pathmatched, sim)
     if pathmatched:
@@ -200,7 +205,8 @@ def train_battery(seed: int = 0, pathmatched: bool = False,
     meta = {"stage": 1, "seed": seed, "pathmatched": pathmatched, "steps": steps,
             "lr": lr, "batch_size": batch_size, "adaptation": adaptation,
             "schedule": "hold", "hold": hold, "data_seed": data_seed,
-            "eval_seed": EVAL_SEED, "eval_trials": eval_trials}
+            "eval_seed": EVAL_SEED, "eval_trials": eval_trials,
+            "shaping_steps": shaping_steps}
     print(f"[train] {json.dumps(meta)} params="
           f"{sum(p.numel() for p in model.parameters()):,}", flush=True)
 
@@ -211,6 +217,8 @@ def train_battery(seed: int = 0, pathmatched: bool = False,
     t0 = time.time()
     model.train()
     for step in range(1, steps + 1):
+        if shaping_steps:
+            bat.shaping = min(1.0, (step - 1) / shaping_steps)
         batch = bat.sample(batch_size, generator=gen)
         logits = model(batch.visual, batch.auditory)
         parts = trial_loss(logits, batch)
@@ -256,8 +264,8 @@ def train_battery(seed: int = 0, pathmatched: bool = False,
                             {**meta, "steps_done": step, "partial": True})
             model.train()
 
-    speed = {"time_to_halfway": time_to_halfway(blocks),
-             "steps_to_criterion": steps_to_criterion(evals)}
+    speed = {"time_to_halfway": time_to_halfway(blocks, never=steps),
+             "steps_to_criterion": steps_to_criterion(evals, never=steps)}
     print(f"[speed] seed {seed}: {speed}", flush=True)
     with open(speed_path, "w") as fh:
         json.dump({"meta": meta, "blocks": blocks, "evals": evals, **speed}, fh)
@@ -335,6 +343,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     t.add_argument("--pathmatched", action="store_true")
     t.add_argument("--steps", type=int, default=RECIPE["steps"])
     t.add_argument("--out", default=None)
+    t.add_argument("--shaping-steps", type=int, default=0)
     e = sub.add_parser("eval")
     e.add_argument("--ckpt", required=True)
     e.add_argument("--trials", type=int, default=512)
@@ -354,7 +363,8 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     a = p.parse_args(argv)
 
     if a.cmd == "train":
-        train_battery(seed=a.seed, pathmatched=a.pathmatched, steps=a.steps, out=a.out)
+        train_battery(seed=a.seed, pathmatched=a.pathmatched, steps=a.steps, out=a.out,
+                      shaping_steps=a.shaping_steps)
     elif a.cmd == "eval":
         model, ck = load_checkpoint(a.ckpt)
         trained = evaluate_battery(model, trials=a.trials)

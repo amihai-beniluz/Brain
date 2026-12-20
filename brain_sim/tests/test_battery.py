@@ -174,7 +174,9 @@ def test_reversal_rounds_cue_and_mapping():
         rev = ev["reverse"]
         assert b.cond[i] == int(rev)
         cue = b.auditory[i, :, CH_REVERSE if rev else CH_KEEP]
-        assert cue.sum() == 2 and b.auditory[i, :, CH_KEEP if rev else CH_REVERSE].sum() == 0
+        cue_on = ev["rounds"][0] + 13
+        assert cue[:cue_on].sum() == 0 and torch.all(cue[cue_on:] == 1), "cue on to trial end"
+        assert b.auditory[i, :, CH_KEEP if rev else CH_REVERSE].sum() == 0
         assert all(d in (0, 4) for d in ev["dirs"])
         if b.is_catch[i]:
             assert b.windows[i] == []
@@ -405,3 +407,32 @@ def test_interval_tolerance_is_scalar_with_a_one_step_floor():
         band = m[:b.events[i]["n"]].nonzero().flatten().tolist()
         assert band == list(range(due - t, due + t)), "loss skips the tolerance band"
 
+
+
+def _shaped(task, shaping, n=400, seed=0):
+    return Battery(shaping=shaping).sample(n, tasks=[task], catch_fraction=0.0, noise=False,
+                                           generator=torch.Generator().manual_seed(seed))
+
+
+def test_shaping_easy_end():
+    b = _shaped("stop", 0.0)
+    ks = {ev["stop_at"] - ev["go"] for ev in b.events if "stop_at" in ev}
+    assert ks == {1}
+    b = _shaped("interval", 0.0)
+    assert set(b.cond.tolist()) == {4, 5, 6}
+    b = _shaped("reversal", 0.0)
+    assert b.cond.sum() == 0, "no reverse trials at shaping 0"
+    b = _shaped("reversal", 0.5)
+    frac = float(b.cond.float().mean())
+    assert 0.15 < frac < 0.35
+
+
+def test_shaping_full_equals_default():
+    for task in ("stop", "interval", "reversal"):
+        a = _shaped(task, 1.0, n=64, seed=3)
+        d = Battery().sample(64, tasks=[task], catch_fraction=0.0, noise=False,
+                             generator=torch.Generator().manual_seed(3))
+        assert torch.equal(a.auditory, d.auditory) and torch.equal(a.target, d.target)
+    b = _shaped("stop", 1.0, n=2000)
+    assert {ev["stop_at"] - ev["go"] for ev in b.events if "stop_at" in ev} == {1, 2, 3, 4}
+    assert set(_shaped("interval", 1.0, n=2000).cond.tolist()) == set(range(4, 13))

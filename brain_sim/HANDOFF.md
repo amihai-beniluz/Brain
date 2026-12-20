@@ -2610,3 +2610,31 @@ Options for the user (each from the reviewer; none chosen):
 (C) make the added tasks descriptive in H1 (a bar change).
 (D) close Stage 1 with conclusions from the pilot.
 Still open: what happens if the reserve pilot also fails.
+
+## Stage 1 reserve (attempt 3): pre-registration (written before any reserve run)
+
+**User decisions (2026-12-20):** use the reserve with the changes below, all fixed here before any run; the reviewer checks this pre-registration, then the run goes unattended. If the reserve fails: option D, close Stage 1, write up conclusions, and map each failed task to its roadmap stage (interval → Stage 6, cerebellum). No further attempts.
+
+**1. Reversal redesign: the keep/reverse cue stays on from its onset to the end of the trial** (`battery._reversal`; before: a 2-step pulse). Round 1 still precedes the cue and is always "report the stimulus" (the initial block); the cue, once given, stays on through rounds 2-3, as Yang et al.'s rule inputs stay on all trial.
+* *How neuroscience experiments handle it.* In block-design reversal paradigms the contingency holds for a whole block of trials once it has switched (serial reversal learning, e.g. Izquierdo et al. 2004, J. Neurosci. 24:7540), so the animal is never asked to recover the current rule from a single brief event mid-block. In context-dependent decision tasks the context cue is shown throughout the trial (Mante et al. 2013, Nature 503:78: the fixation-point cue indicates the context during the whole trial — wording to verify against the paper), and Yang et al. 2019 give rule inputs on all trial. The original 2-step pulse added a cue-memory demand that those paradigms do not have.
+* *Justification:* the original design did not match the neuroscience task. *Disclosure:* this change was decided after the pilot, whose diagnostics showed reversal at chance with the cue decodable but not combined with the stimulus. It is therefore a post-pilot change on an atlas seed, and it removes the cue-memory part of the task. The path-matched arm (item 5) runs in parallel under the same change to guard against it favouring the atlas.
+* Unchanged: the 2 post-response "return" steps exempt from the silence check (shorter than the 4-step latency; reviewer note, silence was 99.9 % in the pilot, so left as is and recorded here).
+
+**2. Shaping of the three added tasks (training only).** A shaping level c rises linearly from 0 at step 1 to 1 at step 8,000 (`SHAPING_STEPS`) and stays 1 after; every evaluation (checkpoint, final, held-out) uses the full task (c = 1). At c = 1 the trials are identical to the unshaped battery (tested).
+* Stop: stop-tone delay after go drawn from 1 .. 1 + round(3c) steps (c = 0: always 1 step, the earliest and easiest; c = 1: 1-4).
+* Interval: intervals drawn from 4 .. 6 + round(6c) (c = 0: 4-6; c = 1: 4-12).
+* Reversal: P(reverse trial) = 0.5c (c = 0: keep trials only, i.e. initial discrimination; c = 1: 0.5).
+* Yang tasks are not shaped.
+* *How neuroscience experiments handle it.* Animals are trained by shaping, successive approximations from an easy version to the full task (Skinner 1953, *Science and Human Behavior*). Reversal paradigms train the initial discrimination before introducing reversals (e.g. Izquierdo et al. 2004). Stop-signal training in rats introduces stop signals at short delays first and lengthens them (Eagle & Robbins 2003, Behav. Neurosci. 117:1302 — procedure to verify against the paper). In trained RNNs, curricula from easy to hard are the machine-learning analogue (Kepple, Engelken & Rajan 2022, ICLR, "Curriculum learning as a tool to uncover learning principles in the brain").
+* *Basis (CLAUDE.md):* a training procedure with an experimental analogue (shaping), not a brain mechanism; labelled as such.
+* *Effect on H4 (learning speed):* time to half-way is computed from training-accuracy blocks, which during the first 8,000 steps include shaped (easier) added tasks; steps to criterion uses the full-task checkpoint evaluations. Both arms are shaped identically, so comparisons are unaffected, but neither number is comparable with the pilot.
+
+**3. 24,000 steps** (`RESERVE_STEPS`). Hold schedule unchanged in its parameters (warm-up 900, decay to 3e-4 by 2,500, hold until 23,000, final 1,000-step decay); the "never" value for both speed measures is 24,000. *Basis:* (2), the training budget is an artifact of backprop.
+
+**4. Unchanged:** interval task (at c = 1), all bars, H1-H4, catch fraction, noise, timing, the 512-trial evaluation at seed 31337, data seed = seed + 1.
+
+**5. Two arms in parallel:** atlas seed 0 and path-matched shuffled seed 0 (wiring seed 0, the Stage 1 shuffle rule), 3 threads each. **The reserve passes if at least one arm meets H1** (wiring-neutral: the question is whether the recipe can learn the battery; chosen here as the default reading of the user's "so the redesign can't favour the atlas", flagged to the user). Results of both arms are reported side by side; with one seed per arm nothing is compared statistically.
+
+**6. If the reserve fails (neither arm meets H1):** close Stage 1 (option D), no further attempts. Write-up maps each failed task to its roadmap stage (interval → Stage 6, cerebellum; others as the write-up finds).
+
+**Run plan.** `scripts/stage1_reserve_chain.sh` under `caffeinate -dims`: dry run (30 steps per arm, shaping over 20, eval at 16 trials, summary code exercised), then the run (both arms in parallel), the 512-trial evaluation of both, automated summaries appended here, commit of HANDOFF only, push of the stage branch only. Timing: 2 parallel arms at 3 threads ≈ 1.2 s/step each (bench), ≈ 1.35 s/step with checkpoint evaluations → about 9 h, plus about 15 min of evaluation.
