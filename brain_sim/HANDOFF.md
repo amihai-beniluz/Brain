@@ -2549,3 +2549,42 @@ at 10, 17 % at 12. Per-interval accuracy is computed for reporting only
 **Effect:** stricter than ±2 for intervals 4-9, the same for 10-12. No other
 change. `battery.interval_tolerance`, with tests.
 
+
+## Stage 1 pilot (attempt 1) — result (automated; not yet reviewed)
+
+Atlas seed 0, the fixed recipe, 12,000 steps. **Learns the battery: False** (Yang 17/20, added 0/3). Not a test; nothing is compared with it.
+
+* time to half-way: 1100; steps to criterion: 12000
+* training time: 1.34 s/step on average (checkpoint evaluations included)
+* mean over 23 tasks 91.2%; 11 delay tasks at 35-45 92.3%; interval at 14-16 0.7%
+
+| task | acc | conditions | silence | catch | response rate | passes |
+|---|---|---|---|---|---|---|
+| Go | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| RT Go | 99.1% | - | 98.9% | 75.0% | 99.8% | no |
+| Dly Go | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Anti | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| RT Anti | 99.3% | - | 99.0% | 76.3% | 99.8% | no |
+| Dly Anti | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| DM1 | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| DM2 | 98.4% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx DM1 | 99.1% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx DM2 | 97.9% | - | 99.9% | 100.0% | 100.0% | yes |
+| MultSen DM | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly DM1 | 95.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly DM2 | 94.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx Dly DM1 | 92.7% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx Dly DM2 | 90.6% | - | 100.0% | 98.7% | 100.0% | yes |
+| MultSen Dly DM | 98.4% | - | 100.0% | 100.0% | 100.0% | yes |
+| DMS | 99.8% | match 100.0%, nonmatch 99.5% | 100.0% | 100.0% | 100.0% | yes |
+| DNMS | 90.1% | match 97.7%, nonmatch 82.5% | 100.0% | 100.0% | 82.5% | no |
+| DMC | 100.0% | match 100.0%, nonmatch 100.0% | 100.0% | 100.0% | 100.0% | yes |
+| DNMC | 98.2% | match 98.6%, nonmatch 97.7% | 100.0% | 100.0% | 97.7% | yes |
+| Interval | 23.9% | - | 85.7% | 22.4% | nan% | no |
+| Reversal | 24.5% | keep 15.9%, reverse 33.8% | 99.9% | 93.4% | 100.0% | no |
+| Stop cue | 95.6% | go 100.0%, stop 83.0% | 100.0% | 100.0% | 100.0% | no |
+
+Interval accuracy by interval (descriptive): 4 45.2%, 5 44.2%, 6 49.1%, 7 26.3%, 8 16.9%, 9 11.3%, 10 7.7%, 11 11.8%, 12 8.2%, 14 (held out) 0.0%, 15 (held out) 1.9%, 16 (held out) 0.0%
+
+Held-out delays 35-45 (descriptive here): Dly Go 100.0%, Dly Anti 100.0%, Dly DM1 87.4%, Dly DM2 90.6%, Ctx Dly DM1 90.4%, Ctx Dly DM2 83.3%, MultSen Dly DM 97.5%, DMS 98.9%, DNMS 69.7%, DMC 99.8%, DNMC 98.2%
+
