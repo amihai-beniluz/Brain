@@ -2633,7 +2633,7 @@ Still open: what happens if the reserve pilot also fails.
 
 **4. Unchanged:** interval task (at c = 1), all bars, H1-H4, catch fraction, noise, timing, the 512-trial evaluation at seed 31337, data seed = seed + 1.
 
-**5. Two arms in parallel:** atlas seed 0 and path-matched shuffled seed 0 (wiring seed 0, the Stage 1 shuffle rule), 3 threads each. **The reserve passes if the atlas arm meets H1**, the same rule as the pilot; the path-matched arm is reported beside it as a guard against the redesign favouring the atlas, not as a second chance. With one seed per arm nothing is compared statistically. *(Assumption: the user was asked and did not answer; this is the reviewer's recommended option, closest to the brief and stricter than "either arm". The user may change it only before the run finishes; not after any result exists.)*
+**5. Two arms in parallel:** atlas seed 0 and path-matched shuffled seed 0 (wiring seed 0, the Stage 1 shuffle rule), 3 threads each. **The reserve passes if the atlas arm meets H1**, the same rule as the pilot; the path-matched arm is reported beside it as a guard against the redesign favouring the atlas, not as a second chance. With one seed per arm nothing is compared statistically. **Locked by the user (2026-12-20, before launch): the atlas network must pass. This rule cannot be changed after launch.** A pass or fail of the path-matched arm does not change the verdict.
 
 **6. If the reserve fails (the atlas arm does not meet H1):** close Stage 1 (option D), no further attempts. Write-up maps each failed task to its roadmap stage (interval → Stage 6, cerebellum; others as the write-up finds).
 
