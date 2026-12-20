@@ -220,7 +220,9 @@ def test_interval_scoring_onset_window():
                              "windows": b.windows[i:i + 1], "events": b.events[i:i + 1]})
     bb = one()
     T = bb.steps
-    for start, ok in ((due, 1), (due - 2, 1), (due + 2, 1), (due + 3, 0), (due - 3, 0)):
+    tol = bt.interval_tolerance(int(bb.cond[0]))
+    for start, ok in ((due, 1), (due - tol, 1), (due + tol, 1), (due + tol + 1, 0),
+                      (due - tol - 1, 0)):
         cls = [SILENT] * start + [0] * (T - start)
         assert bt.trial_correct(_logits_from(cls), bb)[0] == ok, start
     cls = [SILENT] * (due - 5) + [3] + [SILENT] * 4 + [0] * (T - due)
@@ -389,3 +391,17 @@ def test_no_answer_is_trained_before_its_go_can_reach_the_readout(task):
             for t in post:              # most recent fixation-off before t
                 off = max(k for k in range(1, t + 1) if fix[k - 1] == 1 and fix[k] == 0)
                 assert t >= off + LATENCY, (t, off)
+
+
+def test_interval_tolerance_is_scalar_with_a_one_step_floor():
+    tol = {I: bt.interval_tolerance(I) for I in range(4, 17)}
+    assert [tol[I] for I in range(4, 10)] == [1] * 6
+    assert [tol[I] for I in (10, 11, 12)] == [2, 2, 2]
+    assert [tol[I] for I in (14, 15, 16)] == [2, 3, 3]
+    b = sample("interval", n=200, catch=0.0)
+    for i in range(b.batch_size):
+        due, t = int(b.onset[i]), bt.interval_tolerance(int(b.cond[i]))
+        m = ~(b.pre_mask[i] | b.post_mask[i])
+        band = m[:b.events[i]["n"]].nonzero().flatten().tolist()
+        assert band == list(range(due - t, due + t)), "loss skips the tolerance band"
+

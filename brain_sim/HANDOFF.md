@@ -1967,6 +1967,8 @@ backprop, the "feedback" input is just another context input.
   * the network outputs class 0, starting that many steps after the second
     click;
   * correct if the onset is within ±2 steps and the output is silent before.
+    (**Pre-data change, 2026-12-20:** ±max(1, 0.2 × interval) steps; see
+    "Interval tolerance".)
 * **Feedback-cued reversal:**
   * 3 rounds of 8 steps each (**pre-data change, 2026-12-20: 13 steps**, see
     "User decisions, second set");
@@ -2235,7 +2237,8 @@ seed by seed: 1890 swaps, and the same edges kept and path values.
   * the loss skips the ±2-step band around the due step;
   * in a catch trial, click 2 never comes;
   * scoring follows §1b: the first non-SILENT step must be class 0 and within
-    ±2 steps of the due step.
+    ±2 steps of the due step. (**Superseded** by the pre-data change to a
+    proportional window, below.)
 * **Batches:** 64 trials, cycling through the 23 tasks from a random offset.
   Catch trials are spread evenly (10 per batch), and padding is to the
   longest trial.
@@ -2454,9 +2457,9 @@ changed.**
 * The produced interval is analysed as a continuous variable: bias and
   variability that scale with the interval. Productions were rewarded inside
   a window whose width scaled with the sample interval.
-* **Ours** uses a fixed ±2-step window (pre-registered). It is lenient at an
-  interval of 4 steps (±50 %) and strict at 12 (±17 %). The per-interval
-  accuracy is reported descriptively.
+* **Ours** (pre-data change, below) uses a proportional window,
+  ±max(1, 0.2 × interval) steps. The per-interval accuracy is reported
+  descriptively.
 
 **Yang et al. tasks.**
 * They follow the source (Yang et al. 2019): fixation off as go, rule cues
@@ -2508,3 +2511,36 @@ changed.**
   at that n.
 * Of the 8 groups, 4 are sensory (LGB, MGB, V1, Aud_Cortex). Without them,
   the count is 4-5 (descriptive only, as the reviewer asked for Stage 1).
+
+### Interval tolerance: a pre-data change (user decision, 2026-12-20)
+
+**Change:** the interval-reproduction window is ±k × interval, with a fixed
+**k = 0.2** and a minimum of ±1 step. It replaces the fixed ±2 steps of
+§1b. In whole steps:
+
+| interval | tolerance |
+|---|---|
+| 4-9 | ±1 |
+| 10-12 | ±2 |
+| 14 (held out) | ±2 |
+| 15-16 (held out) | ±3 |
+
+The loss skips the same band around the due step.
+
+**Basis:**
+1. **Jazayeri & Shadlen 2010** (Nat. Neurosci. 13:1020-1026, Methods,
+   "Psychophysical procedures"):
+   * the reward window was scaled with the sample interval, with a
+     proportionality constant k;
+   * k was set by an adaptive one-up/one-down staircase (±0.015 per trial),
+     which gave about 50 % rewarded trials.
+2. **We fix k = 0.2:**
+   * 0.2 is the middle of the human Weber range, 0.1-0.3, that the paper
+     quotes in its Methods;
+   * it is **not** a fitted value; the fitted values are shown only in a
+     figure, which we could not read;
+   * a pre-registered test needs a fixed bar, so a staircase cannot be used.
+
+**Effect:** stricter than ±2 for intervals 4-9, the same for 10-12. No other
+change. `battery.interval_tolerance`, with tests.
+

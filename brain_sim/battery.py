@@ -95,6 +95,16 @@ N_AUDITORY = CH_STOP + 1                  # 36
 COHERENCES = (0.06, 0.12, 0.24, 0.48)     # DM, chosen by ``ideal_observer``
 STRENGTH_RANGE = (0.8, 1.2)
 STOP_FRACTION = 0.25
+# Interval reproduction (pre-data change, 2026-12-20): scalar-timing tolerance
+# +-k x interval, at least +-1 step. Jazayeri & Shadlen 2010 scaled the reward
+# window with the interval (k set by a staircase); k is fixed here at 0.2, the
+# middle of the reported human Weber range, not a fitted value.
+INTERVAL_K = 0.2
+
+
+def interval_tolerance(interval: int) -> int:
+    """Whole steps of tolerance: |onset - due| <= max(1, k * interval)."""
+    return max(1, math.floor(INTERVAL_K * interval + 1e-9))
 CATCH_FRACTION = 0.15
 
 IMPLEMENTATION_NOTES = """
@@ -107,7 +117,9 @@ IMPLEMENTATION_NOTES = """
   the 2 steps after each response window are not scored (return to fixation).
 * Interval: fixation on all trial; click 1 at 4 + (4-20) steps; the answer
   (class 0) is due one interval after click 2 and is trained to the end of
-  the trial (10 steps after the due step); the loss skips +-2 steps around it.
+  the trial (10 steps after the due step); scored correct within
+  +-max(1, 0.2 x interval) steps (scalar timing, pre-data change), and the
+  loss skips that band around the due step.
 * DM: two stimuli 90-270 degrees apart; mean strength U(0.8, 1.2); strengths
   m(1 +- c), c from COHERENCES with a random sign. Ctx DM: the same two
   directions in both modalities, independent coherences. MultSen DM: both
@@ -402,8 +414,9 @@ class Battery:
         else:
             aud[c2, CH_CLICK] = 1.0
             target[due:] = 0
-            pre[:due - 2] = True
-            post[due + 2:] = True
+            tol = interval_tolerance(I)
+            pre[:due - tol] = True
+            post[due + tol:] = True
             onset = due
         return dict(task="interval", catch=catch, cond=I, delay=-1, onset=onset,
                     n=n, vis=vis, aud=aud, target=target, pre=pre, post=post,
@@ -459,7 +472,8 @@ def trial_correct(logits: torch.Tensor, batch: BatteryBatch) -> torch.Tensor:
     Windowed tasks: logits averaged over each scored window, argmax over the 8
     directions (or all 9 classes for the match family and stop cue); every
     window must be right. Interval: the first step whose 9-class argmax is not
-    SILENT must be class 0 and within +-2 steps of the due step.
+    SILENT must be class 0 and within +-max(1, 0.2 x interval) steps of the
+    due step (``interval_tolerance``).
     """
     out = torch.zeros(batch.batch_size)
     interval = TASK_INDEX["interval"]
@@ -472,7 +486,8 @@ def trial_correct(logits: torch.Tensor, batch: BatteryBatch) -> torch.Tensor:
             spoke = (pred != SILENT).nonzero()
             if len(spoke):
                 t = int(spoke[0])
-                out[b] = float(int(pred[t]) == 0 and abs(t - int(batch.onset[b])) <= 2)
+                out[b] = float(int(pred[t]) == 0 and abs(t - int(batch.onset[b]))
+                             <= interval_tolerance(int(batch.cond[b])))
             continue
         ok = True
         for lo, hi, ans in batch.windows[b]:
