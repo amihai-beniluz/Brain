@@ -2541,6 +2541,11 @@ The loss skips the same band around the due step.
      figure, which we could not read;
    * a pre-registered test needs a fixed bar, so a staircase cannot be used.
 
+**Rounding:** the window is rounded **down** to whole steps, with a minimum of
+1, so in practice it is 11-25 % of the interval: 25 % at 4, 11 % at 9, 20 %
+at 10, 17 % at 12. Per-interval accuracy is computed for reporting only
+(`acc_I<n>` in the evaluation); it is not a bar.
+
 **Effect:** stricter than ±2 for intervals 4-9, the same for 10-12. No other
 change. `battery.interval_tolerance`, with tests.
 

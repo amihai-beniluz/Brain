@@ -104,6 +104,11 @@ def evaluate_battery(model: BrainRNN, timing: Optional[BatteryTiming] = None,
                "catch_n": int(k.numel())}
         rr = torch.cat(resp)
         res["response_rate"] = float(rr.mean()) if rr.numel() else float("nan")
+        if task == "interval":          # descriptive only, not a bar
+            for I in sorted(set(c.tolist())):
+                sel = h[c == I]
+                res[f"acc_I{I}"] = float(sel.mean())
+                res[f"n_I{I}"] = int(sel.numel())
         for code, name in COND_NAMES.get(task, {}).items():
             sel = h[c == code]
             res[f"acc_{name}"] = float(sel.mean()) if sel.numel() else float("nan")

@@ -29,6 +29,10 @@ for t in ALL_TASKS:
     L.append(f"| {DISPLAY[t]} | {r['acc']:.1%} | {conds or '-'} | {r['silence']:.1%} | "
              f"{r['catch']:.1%} | {r['response_rate']:.1%} | "
              f"{'yes' if t in c['passed'] else 'no'} |")
+iv = {**ev["trained"]["interval"], **{k + "_h": v for k, v in ev["interval_14_16"].items()}}
+L += ["", "Interval accuracy by interval (descriptive): " + ", ".join(
+      f"{k[5:].rstrip('_h')}{' (held out)' if k.endswith('_h') else ''} {v:.1%}"
+      for k, v in iv.items() if k.startswith("acc_I"))]
 L += ["", "Held-out delays 35-45 (descriptive here): " + ", ".join(
       f"{DISPLAY[t]} {r['acc']:.1%}" for t, r in ev["held_out_35_45"].items()), ""]
 open(OUT, "a").write("\n".join(L) + "\n")
