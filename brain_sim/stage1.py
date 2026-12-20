@@ -243,7 +243,9 @@ def train_battery(seed: int = 0, pathmatched: bool = False,
             os.remove(old)
         print(f"[state] saved step {step} -> {path}", flush=True)
 
-    if resume and _state_files(state_glob):
+    if resume and not _state_files(state_glob):
+        raise FileNotFoundError(f"--resume: no saved state matching {state_glob}*.pt")
+    if resume:
         st = torch.load(_state_files(state_glob)[-1], map_location="cpu", weights_only=False)
         model.load_state_dict(st["model"])
         opt.load_state_dict(st["opt"])
@@ -400,6 +402,8 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     t.add_argument("--state-every", type=int, default=0)
     t.add_argument("--resume", action="store_true")
     t.add_argument("--stop-file", default=None)
+    t.add_argument("--hold", nargs=4, type=float, default=None,
+                   metavar=("WARMUP", "DECAY_END", "HOLD_LR", "FINAL"))
     e = sub.add_parser("eval")
     e.add_argument("--ckpt", required=True)
     e.add_argument("--trials", type=int, default=512)
@@ -421,7 +425,10 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     if a.cmd == "train":
         m = train_battery(seed=a.seed, pathmatched=a.pathmatched, steps=a.steps, out=a.out,
                           shaping_steps=a.shaping_steps, state_every=a.state_every,
-                          resume=a.resume, stop_file=a.stop_file)
+                          resume=a.resume, stop_file=a.stop_file,
+                          hold=(dict(warmup=int(a.hold[0]), decay_end=int(a.hold[1]),
+                                     hold_lr=a.hold[2], final=int(a.hold[3]))
+                                if a.hold else None))
         if m is None:
             sys.exit(75)
     elif a.cmd == "eval":

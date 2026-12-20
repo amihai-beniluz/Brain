@@ -59,7 +59,7 @@ PYEOF
 }
 if [[ $MODE == dry ]]; then
   # the CLI path the real run uses, incl. the STOP file and --resume (3 steps)
-  C="$PY -m brain_sim.stage1 train --seed 0 --steps 3 --shaping-steps 2 --state-every 1 \
+  C="$PY -m brain_sim.stage1 train --seed 0 --steps 3 --shaping-steps 2 --state-every 1 --hold 1 2 3e-4 1 \
      --stop-file $OUT/STOP --out $OUT/cli_check.pt"
   touch $OUT/STOP
   set +e; OMP_NUM_THREADS=$THREADS $C > "$OUT/cli_check.log" 2>&1; rc=$?; set -e
