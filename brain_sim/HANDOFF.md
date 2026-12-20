@@ -2644,3 +2644,81 @@ Still open: what happens if the reserve pilot also fails.
 **Deviation logged:** the brief allowed "one recipe change" for the reserve; the user chose four (reversal cue, shaping, 24k steps, a parallel path-matched arm). Also: even if all three added tasks pass, H1 may fail on the Yang tasks: RT Go / RT Anti catch (D4: 71 / 74 %) is not targeted by any change.
 
 **Infrastructure (not a pre-registration change; user request):** full training state (weights, optimizer, scheduler, step, logs, RNG states; shaping follows from the step) saved every 1,000 steps as `<out>.state.<step>.pt`, last two kept; clean stop by creating `brain_sim/_runs/STOP` (each arm saves its state and exits with code 75); continue with `caffeinate -dims brain_sim/scripts/stage1_reserve_chain.sh resume`. Tested bit-identical (unit test: stop at 5, resume to 8 == uninterrupted; dry run: stop at 20, resume to 30 == uninterrupted 30; CLI STOP file + `--resume` exercised in the dry run).
+
+## Stage 1 reserve (attempt 3) — atlas seed 0 result (automated; not yet reviewed)
+
+Atlas seed 0, reserve recipe (24,000 steps, shaping, reversal cue on to trial end). **Learns the battery: False** (Yang 20/20, added 2/3). 
+
+* time to half-way: 1000; steps to criterion: 24000
+* training time: 1.34 s/step on average (checkpoint evaluations included)
+* mean over 23 tasks 96.1%; 11 delay tasks at 35-45 95.0%; interval at 14-16 0.9%
+
+| task | acc | conditions | silence | catch | response rate | passes |
+|---|---|---|---|---|---|---|
+| Go | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| RT Go | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly Go | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Anti | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| RT Anti | 99.8% | - | 99.9% | 97.4% | 100.0% | yes |
+| Dly Anti | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| DM1 | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| DM2 | 99.8% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx DM1 | 99.1% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx DM2 | 99.3% | - | 100.0% | 100.0% | 100.0% | yes |
+| MultSen DM | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly DM1 | 96.8% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly DM2 | 93.8% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx Dly DM1 | 95.4% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx Dly DM2 | 95.4% | - | 100.0% | 100.0% | 100.0% | yes |
+| MultSen Dly DM | 99.1% | - | 100.0% | 100.0% | 100.0% | yes |
+| DMS | 100.0% | match 100.0%, nonmatch 100.0% | 100.0% | 100.0% | 100.0% | yes |
+| DNMS | 99.8% | match 100.0%, nonmatch 99.5% | 100.0% | 100.0% | 99.5% | yes |
+| DMC | 99.8% | match 100.0%, nonmatch 99.6% | 100.0% | 100.0% | 100.0% | yes |
+| DNMC | 100.0% | match 100.0%, nonmatch 100.0% | 100.0% | 100.0% | 100.0% | yes |
+| Interval | 31.4% | - | 87.7% | 28.9% | - | no |
+| Reversal | 100.0% | keep 100.0%, reverse 100.0% | 100.0% | 98.7% | 100.0% | yes |
+| Stop cue | 100.0% | go 100.0%, stop 100.0% | 100.0% | 100.0% | 100.0% | yes |
+
+Interval accuracy by interval (descriptive): 4 42.9%, 5 74.4%, 6 52.8%, 7 34.2%, 8 16.9%, 9 14.5%, 10 20.5%, 11 23.5%, 12 14.3%, 14 (held out) 0.7%, 15 (held out) 1.3%, 16 (held out) 0.7%
+
+Held-out delays 35-45 (descriptive here): Dly Go 100.0%, Dly Anti 99.8%, Dly DM1 91.3%, Dly DM2 90.6%, Ctx Dly DM1 92.0%, Ctx Dly DM2 86.0%, MultSen Dly DM 95.2%, DMS 99.8%, DNMS 90.6%, DMC 100.0%, DNMC 99.8%
+
+
+## Stage 1 reserve (attempt 3) — path-matched shuffled seed 0 result (automated; not yet reviewed)
+
+Path-matched shuffled wiring seed 0, reserve recipe (24,000 steps, shaping, reversal cue on to trial end). **Learns the battery: False** (Yang 18/20, added 2/3). 
+
+* time to half-way: 1450; steps to criterion: 24000
+* training time: 1.34 s/step on average (checkpoint evaluations included)
+* mean over 23 tasks 93.7%; 11 delay tasks at 35-45 89.3%; interval at 14-16 2.1%
+
+| task | acc | conditions | silence | catch | response rate | passes |
+|---|---|---|---|---|---|---|
+| Go | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| RT Go | 95.2% | - | 99.2% | 80.3% | 100.0% | no |
+| Dly Go | 99.8% | - | 100.0% | 100.0% | 100.0% | yes |
+| Anti | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| RT Anti | 75.7% | - | 99.4% | 88.2% | 99.5% | no |
+| Dly Anti | 99.5% | - | 100.0% | 100.0% | 100.0% | yes |
+| DM1 | 99.8% | - | 100.0% | 100.0% | 100.0% | yes |
+| DM2 | 98.9% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx DM1 | 99.1% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx DM2 | 98.6% | - | 100.0% | 100.0% | 100.0% | yes |
+| MultSen DM | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly DM1 | 95.4% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly DM2 | 90.6% | - | 100.0% | 96.1% | 100.0% | yes |
+| Ctx Dly DM1 | 94.3% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx Dly DM2 | 88.5% | - | 99.9% | 96.1% | 100.0% | yes |
+| MultSen Dly DM | 97.7% | - | 100.0% | 100.0% | 100.0% | yes |
+| DMS | 99.5% | match 100.0%, nonmatch 99.0% | 100.0% | 98.7% | 100.0% | yes |
+| DNMS | 96.3% | match 99.1%, nonmatch 93.5% | 99.9% | 96.1% | 93.5% | yes |
+| DMC | 98.9% | match 98.6%, nonmatch 99.1% | 100.0% | 100.0% | 98.6% | yes |
+| DNMC | 99.1% | match 99.1%, nonmatch 99.1% | 100.0% | 97.4% | 99.1% | yes |
+| Interval | 27.3% | - | 86.5% | 23.7% | - | no |
+| Reversal | 100.0% | keep 100.0%, reverse 100.0% | 100.0% | 100.0% | 100.0% | yes |
+| Stop cue | 100.0% | go 100.0%, stop 100.0% | 100.0% | 100.0% | 100.0% | yes |
+
+Interval accuracy by interval (descriptive): 4 45.2%, 5 62.8%, 6 50.9%, 7 28.9%, 8 28.8%, 9 11.3%, 10 7.7%, 11 7.8%, 12 8.2%, 14 (held out) 3.0%, 15 (held out) 2.5%, 16 (held out) 0.7%
+
+Held-out delays 35-45 (descriptive here): Dly Go 98.2%, Dly Anti 96.1%, Dly DM1 88.1%, Dly DM2 86.2%, Ctx Dly DM1 89.2%, Ctx Dly DM2 78.9%, MultSen Dly DM 94.0%, DMS 91.1%, DNMS 75.7%, DMC 91.1%, DNMC 93.6%
+
