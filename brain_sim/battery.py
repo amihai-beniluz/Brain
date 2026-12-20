@@ -399,11 +399,12 @@ class Battery:
 
     def _interval(self, catch: bool, randint) -> Dict:
         T = self.timing
-        hi = T.interval_max
-        if self.shaping < 1.0:      # shaping: widen from interval_min..+2 to the full range
-            hi = min(T.interval_max, T.interval_min + 2
-                     + round((T.interval_max - T.interval_min - 2) * self.shaping))
-        I = randint(T.interval_min, hi)
+        if self.shaping < 1.0 and randint(0, 999) >= round(1000 * self.shaping):
+            # shaping: with P = 1 - c only the two extreme intervals, where a
+            # fixed-latency answer cannot score; else the full range
+            I = T.interval_min if randint(0, 1) == 0 else T.interval_max
+        else:
+            I = randint(T.interval_min, T.interval_max)
         c1 = T.fixation + randint(T.lead_min, T.lead_max)
         c2 = c1 + I
         due = c2 + I

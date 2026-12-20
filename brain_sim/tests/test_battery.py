@@ -419,7 +419,14 @@ def test_shaping_easy_end():
     ks = {ev["stop_at"] - ev["go"] for ev in b.events if "stop_at" in ev}
     assert ks == {1}
     b = _shaped("interval", 0.0)
-    assert set(b.cond.tolist()) == {4, 5, 6}
+    assert set(b.cond.tolist()) == {4, 12}
+    # a constant-latency policy (answer at click 2 + L) scores at most 50 % at c = 0
+    for L in range(1, 20):
+        hit = sum(abs(L - int(I)) <= bt.interval_tolerance(int(I)) for I in b.cond)
+        assert hit / len(b.cond) <= 0.5 + 0.05
+    b = _shaped("interval", 0.5, n=2000)
+    ext = float(((b.cond == 4) | (b.cond == 12)).float().mean())
+    assert 0.5 < ext < 0.7      # 0.5 extremes + 0.5 x 2/9 from the full range
     b = _shaped("reversal", 0.0)
     assert b.cond.sum() == 0, "no reverse trials at shaping 0"
     b = _shaped("reversal", 0.5)
@@ -436,3 +443,22 @@ def test_shaping_full_equals_default():
     b = _shaped("stop", 1.0, n=2000)
     assert {ev["stop_at"] - ev["go"] for ev in b.events if "stop_at" in ev} == {1, 2, 3, 4}
     assert set(_shaped("interval", 1.0, n=2000).cond.tolist()) == set(range(4, 13))
+
+
+def test_stop_and_resume_bit_identical(tmp_path):
+    from brain_sim.stage1 import train_battery
+    hold = dict(warmup=2, decay_end=4, hold_lr=3e-4, final=2)
+    kw = dict(seed=0, steps=8, batch_size=8, log_every=2, eval_every=4, eval_trials=8,
+              shaping_steps=6, hold=hold, checkpoint_every=0)
+    full = train_battery(out=str(tmp_path / "a.pt"), **kw)
+    assert train_battery(out=str(tmp_path / "b.pt"), stop_after=5, state_every=3, **kw) is None
+    states = sorted(p.name for p in tmp_path.glob("b.state.*.pt"))
+    assert states == ["b.state.3.pt", "b.state.5.pt"]
+    resumed = train_battery(out=str(tmp_path / "b.pt"), resume=True, state_every=3, **kw)
+    for (k, v), (_, w) in zip(full.state_dict().items(), resumed.state_dict().items()):
+        assert torch.equal(v, w), k
+    import json
+    sa = json.load(open(tmp_path / "a.speed.json"))
+    sb = json.load(open(tmp_path / "b.speed.json"))
+    assert [r["loss"] for r in sa["blocks"]] == [r["loss"] for r in sb["blocks"]]
+    assert sa["evals"] == sb["evals"]

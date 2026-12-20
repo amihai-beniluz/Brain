@@ -20,6 +20,7 @@ stream is the same with or without them.
 from __future__ import annotations
 
 import argparse
+import sys
 import json
 import os
 import time
@@ -181,7 +182,19 @@ def train_battery(seed: int = 0, pathmatched: bool = False,
                   hold: Optional[Dict] = None, sim: Optional[SimGraph] = None,
                   log_every: int = LOG_EVERY, eval_every: int = EVAL_EVERY,
                   eval_trials: int = EVAL_TRIALS, checkpoint_every: int = 500,
-                  grad_clip: float = 1.0, shaping_steps: int = 0) -> BrainRNN:
+                  grad_clip: float = 1.0, shaping_steps: int = 0,
+                  state_every: int = 0, resume: bool = False,
+                  stop_file: Optional[str] = None,
+                  stop_after: Optional[int] = None) -> Optional[BrainRNN]:
+    """
+    Train on the battery. Stop/resume infrastructure (not part of any recipe):
+    every ``state_every`` steps a full training state (weights, optimizer,
+    scheduler, step, logs, RNG states; shaping follows from the step) is saved
+    as ``<out>.state.<step>.pt``, keeping the last two. If ``stop_file``
+    exists after a step, or the step equals ``stop_after`` (tests), the state
+    is saved and the function returns None (CLI exit code 75). ``resume``
+    continues from the latest saved state, bit-identically.
+    """
     hold = dict(hold or RECIPE["hold"])
     sim = wiring(seed, pathmatched, sim)
     if pathmatched:
@@ -215,8 +228,36 @@ def train_battery(seed: int = 0, pathmatched: bool = False,
     hits = torch.zeros(len(ALL_TASKS))
     counts = torch.zeros(len(ALL_TASKS))
     t0 = time.time()
+    start = 1
+    state_glob = out.replace(".pt", "") + ".state."
+
+    def save_state(step: int) -> None:
+        path = f"{state_glob}{step}.pt"
+        torch.save({"step": step, "model": model.state_dict(), "opt": opt.state_dict(),
+                    "sched": sched.state_dict(), "blocks": blocks, "evals": evals,
+                    "hits": hits, "counts": counts, "gen": gen.get_state(),
+                    "torch_rng": torch.get_rng_state(), "elapsed": time.time() - t0,
+                    "meta": meta}, path + ".tmp")
+        os.replace(path + ".tmp", path)
+        for old in _state_files(state_glob)[:-2]:
+            os.remove(old)
+        print(f"[state] saved step {step} -> {path}", flush=True)
+
+    if resume and _state_files(state_glob):
+        st = torch.load(_state_files(state_glob)[-1], map_location="cpu", weights_only=False)
+        model.load_state_dict(st["model"])
+        opt.load_state_dict(st["opt"])
+        sched.load_state_dict(st["sched"])
+        blocks, evals = st["blocks"], st["evals"]
+        hits.copy_(st["hits"])
+        counts.copy_(st["counts"])
+        gen.set_state(st["gen"])
+        torch.set_rng_state(st["torch_rng"])
+        t0 = time.time() - st["elapsed"]
+        start = st["step"] + 1
+        print(f"[state] resumed from step {st['step']}", flush=True)
     model.train()
-    for step in range(1, steps + 1):
+    for step in range(start, steps + 1):
         if shaping_steps:
             bat.shaping = min(1.0, (step - 1) / shaping_steps)
         batch = bat.sample(batch_size, generator=gen)
@@ -263,6 +304,12 @@ def train_battery(seed: int = 0, pathmatched: bool = False,
             save_checkpoint(out + ".partial.pt", model, seed,
                             {**meta, "steps_done": step, "partial": True})
             model.train()
+        stop = (stop_file and os.path.exists(stop_file)) or step == stop_after
+        if (state_every and step % state_every == 0 and step < steps) or (stop and step < steps):
+            save_state(step)
+        if stop and step < steps:
+            print(f"[state] clean stop at step {step}", flush=True)
+            return None
 
     speed = {"time_to_halfway": time_to_halfway(blocks, never=steps),
              "steps_to_criterion": steps_to_criterion(evals, never=steps)}
@@ -273,6 +320,12 @@ def train_battery(seed: int = 0, pathmatched: bool = False,
                                        "wiring_info": _wiring_info(sim)})
     print(f"[train] saved {out} ({time.time() - t0:.0f}s)", flush=True)
     return model
+
+
+def _state_files(prefix: str) -> List[str]:
+    import glob
+    files = glob.glob(prefix + "*.pt")
+    return sorted(files, key=lambda f: int(f[len(prefix):-3]))
 
 
 def _wiring_info(sim: SimGraph) -> Dict:
@@ -344,6 +397,9 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     t.add_argument("--steps", type=int, default=RECIPE["steps"])
     t.add_argument("--out", default=None)
     t.add_argument("--shaping-steps", type=int, default=0)
+    t.add_argument("--state-every", type=int, default=0)
+    t.add_argument("--resume", action="store_true")
+    t.add_argument("--stop-file", default=None)
     e = sub.add_parser("eval")
     e.add_argument("--ckpt", required=True)
     e.add_argument("--trials", type=int, default=512)
@@ -363,8 +419,11 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     a = p.parse_args(argv)
 
     if a.cmd == "train":
-        train_battery(seed=a.seed, pathmatched=a.pathmatched, steps=a.steps, out=a.out,
-                      shaping_steps=a.shaping_steps)
+        m = train_battery(seed=a.seed, pathmatched=a.pathmatched, steps=a.steps, out=a.out,
+                          shaping_steps=a.shaping_steps, state_every=a.state_every,
+                          resume=a.resume, stop_file=a.stop_file)
+        if m is None:
+            sys.exit(75)
     elif a.cmd == "eval":
         model, ck = load_checkpoint(a.ckpt)
         trained = evaluate_battery(model, trials=a.trials)
