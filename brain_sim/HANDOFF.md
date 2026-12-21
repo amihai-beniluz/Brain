@@ -3744,3 +3744,52 @@ leaves the core (item 11).
 - Re-sign proposals: Amygdala->VTA, Habenula->VTA and Nuc_Accumbens->Habenula.
 - Conflict: GPi->Thal_VL against the locked VA/VL split.
 - Batch 4 (36 connections) waits for the user's approval.
+
+## Correction to the Stage 1 conclusion (2026-12-22, from Stage 3; original text and results kept)
+
+The Stage 1 closing record above stands as written. Stage 3 found that in the Stage 1 wiring, the striatum's only
+cortical input was M1->Caudate/Putamen. Primate tracer studies show inputs from PFC, OFC, premotor cortex and SMA
+(level A: Selemon & Goldman-Rakic 1985; Haber et al. 1995; Takada et al. 1998), and none of these are in the atlas.
+So the finding that the striatum (and with it GPi, Thal_VA/VL and the dopamine system) did no measurable work may
+reflect **missing wiring**, not only a missing mechanism. The ROADMAP carries the same dated correction.
+
+Added to the Stage 4 plan (no runs yet): a control with the corrected wiring but no dopamine learning, compared with
+the same wiring with dopamine learning. This separates the effect of the corrected wiring from the effect of the
+mechanism.
+
+## Stage 3: user decisions after batches 1-3 (2026-12-22)
+
+- Batch 4 is approved under the same rules and amendments. Its missing-pathway check covers at least MD<->PFC,
+  PFC->LC, and LC, raphe and nucleus basalis -> cortex and hippocampus.
+- **Cat data (interpretation logged after grading):** labelled "cat only", capped at C, and used only when no primate
+  data exist. Confirmed by the user on 2026-12-22, after batch 3 had been graded with this reading. It affects
+  M1->Inf_Olive.
+- After batch 4, one closure package goes to the user, checked by the reviewer first. It contains:
+  - separate tables for removals, additions, sign changes and new nodes, each with evidence level, strength,
+    recommendation and the effect on Stages 4-6;
+  - additions split into "needed for a planned stage" and "optional";
+  - a targeted transmitter search for every C or U sign;
+  - a full-text check, where open access, for level-A edges that rest on one abstract.
+  No atlas changes.
+
+Answers to the user's questions:
+1. **Per-batch counts:** the totals were right but the per-batch split in the report was my arithmetic error, not a
+   misplaced edge. The correct split is:
+   - basal ganglia (24): A 17, B 4, U 3;
+   - cerebellum (21): A 8, B 5, C 2, U 6;
+   - dopamine (9): A 4, B 3, C 1, not tested 1.
+2. **Striatum->SNr:** Putamen->SNr is the only striatal edge to SNr in the atlas (B; nothing to SNr from Caudate or
+   NAc). Caudate->SNr is below A for two reasons. Haber 2000 is a collation (B), and it says "central striatum",
+   which overlaps with caudate but is not the same, and it does not name pars reticulata. Levesque 2005 reconstructs
+   striatal axons that reach SNr but does not separate caudate from putamen in the abstract. A targeted primate
+   search ("caudate AND (substantia nigra OR pars reticulata OR striatonigral) AND monkey AND anterograde") found
+   nothing better. The Levesque full text might settle it; it is not in the Europe PMC open-access set.
+3. **GPi->Thal_VL:** not a naming issue. Sakai 2002 and Sakai 1996 (Macaca fuscata, double anterograde) use
+   Olszewski names. They put pallidal terminals in VApc and VLo (Thal_VA) and also in VLc (Thal_VL), with density
+   falling from front to back, plus "occasional patches" in VPLo and X. The cerebellar territory likewise reaches
+   forward into VLo and VApc. The two territories are graded, not cleanly split: each Olszewski nucleus gets both
+   inputs in different proportions. The locked split still follows the dominant input; the overlap is minor.
+   Implications for closure:
+   - GPi->Thal_VL is a weak real input.
+   - Dentate->Thal_VA would be a weak real input too, and is added to the missing list.
+   - The definitional tags stay. A note says the split follows the dominant input, not an exclusive one.

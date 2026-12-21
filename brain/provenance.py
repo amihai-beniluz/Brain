@@ -202,6 +202,11 @@ _S = {
     "Ambardekar1999": ("10501458", "Ambardekar et al. 1999, Neuroscience 93:1339", "rhesus monkey",
                        "TRN lesion + receptor autoradiography", "anterodorsal TRN lesions reduce GABA-B binding in MD and in "
                        "VAdc/VAmc (nuclei receiving input from that TRN sector); no change elsewhere"),
+    "Sakai1996": ("8725303", "Sakai, Inase & Tanji 1996, J Comp Neurol 368:215", "Macaca fuscata", "double anterograde (WGA-HRP + BDA)",
+                  "dense single label in VApc and VLo after GPi injections, in VPLo and X after cerebellar injections; 'The "
+                  "pallidothalamic territory included VApc, VLo, and ... (VLc)', density decreasing anterior to posterior; "
+                  "'Occasional patches of pallidal label were found in VPLo and nucleus X'; the cerebellothalamic territory "
+                  "extends anteriorly 'to include VLo and VApc also'"),
 }
 
 
@@ -582,10 +587,13 @@ MISSING_PATHWAYS = {
         ("SNr->Thal_MD", "B", "Ilinsky1985", "SN -> MDmc, MDmf, MDpc, MDdc (SN compartment not named)"),
         ("GPi->Thal_MD", "not found", "-", "no primate source read; Sidibe 1997 GPi targets are VApc, VLd, VLp, CM, PF, VM"),
         # other gaps found while reading
-        ("GPi->Thal_VL", "A; conflict with the locked VA/VL definition (two sources)", "Sakai2002, Sidibe1997",
-         "Sakai 2002: GPi BDA gives pallidal foci in VLc (Olszewski, Thal_VL row, A); Sidibe 1997: GPi -> rostral VLp "
-         "(Jones name, B). Contradicts the premise of the locked split (Ilinsky 1987: VL does not receive basal ganglia "
-         "projections). For the user at closure; lock unchanged. Dentate->Thal_VL definitional tag unaffected."),
+        ("GPi->Thal_VL", "A, weak (minor input; graded territories, not a naming issue)", "Sakai1996, Sakai2002, Sidibe1997",
+         "Sakai 1996/2002 (Olszewski names): pallidal territory = VApc, VLo and VLc, density falling anterior to "
+         "posterior, occasional patches in VPLo and X; VLc is in the Thal_VL row (A). Sidibe 1997: rostral VLp (Jones, B). "
+         "The locked split follows the dominant input, not an exclusive one (Ilinsky 1987's 'no basal ganglia input' is "
+         "too strong). Lock unchanged; definitional tags kept with that note."),
+        ("Dentate->Thal_VA", "A, weak", "Sakai1996", "cerebellothalamic territory extends anteriorly into VLo and VApc "
+         "(Thal_VA row), with density falling toward the front"),
         ("GPi->Habenula", "A", "Parent1981, Hong2008", "habenula HRP labels rostral GPi in monkey; antidromic LHb-projecting GPi neurons"),
         ("SMA->STN", "A", "Nambu1996", "SMA -> medial STN (hyperdirect)"),
         ("GPe->Putamen", "A", "Parent1983, Sato2000GPe", "moderate putamen-labelled cells in GPe (retrograde)"),
