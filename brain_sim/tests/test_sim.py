@@ -557,6 +557,7 @@ def test_shuffled_checkpoint_reloads_on_its_own_wiring(sim):
                   evaluate_after=False, log_every=1000)
         m2, ck = load_checkpoint(out)        # rebuilt from the atlas + seed
     assert ck["wiring"]["kind"] == "shuffled" and ck["wiring"]["seed"] == 5
+    assert ck["dt_ms"] == 30.0            # Stage 2: one step = 30 ms (metadata)
     assert [e.key for e in m2.sim.edges] == [e.key for e in m.sim.edges]
     assert [e.key for e in m2.sim.edges] != [e.key for e in sim.edges]
     for k, v in m.state_dict().items():

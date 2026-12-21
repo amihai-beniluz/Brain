@@ -1,5 +1,7 @@
 # Handoff — stage 1b (branch `sim-stage-1b`)
 
+**Stage 2 is closed (user decision, 2026-12-21): one model step = 30 ms** (biological convention: unit τ = 100 ms, synaptic/NMDA). Definition only; nothing trained. See "Stage 2 — closed" at the end. Branch `sim-stage-2-timescale`; not yet merged into master.
+
 **Stage 1 is closed (user decision, 2026-12-21).** H1 failed under the
 locked rule (option D); H2-H4 were not tested. No further checks will be run.
 Stage 2 stays closed until the roadmap is revised. See "Stage 1 — closing" and
@@ -3070,3 +3072,24 @@ Descriptive (n = 1 per arm, no training). Probe: RT Go catch trial, 512 trials, 
 * **Ordering does not reproduce Murray, and the control cannot speak to it.** Only PFC/OFC come out long; Cingulate is among the shortest (Murray: ACC longest), parietal ≈ V1. Long τ also appears in Putamen 6.94, Hippocampus 6.73, Amygdala 6.58, GPi 6.34 and Septal 8.40, regions the Stage 1 lesion map found carry no task (OFC and Cingulate were not lesion groups): long timescales here are not tied to task work. The path-matched arm is flagged (M1 non-silent 9.5 %; 40–54 of 64 units dead in most mapped regions). With n = 1 per arm nothing can be said about whether the ordering comes from the wiring.
 * **Beyond the trained length the network leaves the fixation state.** M1 non-silent, recomputed by step range (same seed): atlas 0.7 % over steps 20–48 and **38.9 % over 48–80**; path-matched 10.2 % and 62.0 %. The lags ≤ 10 fits are information only (with 10 lags, τ above about 3–4 is poorly constrained).
 * **Consequence for Stages 5 and 6 (added):** at T = 80 the atlas network no longer holds fixation, so any longer Stage 5/6 trial needs retraining with its own controls, not just longer evaluation.
+
+## Stage 2 — user decision on dt (2026-12-21)
+
+**dt = 30 ms per model step.** Anchor 1: the unit time constant is read as τ = 100 ms, the slow synaptic (NMDA) time constant (Wang 2002, Neuron 36:955; Yang et al. 2019, Nat. Neurosci. 22:297, which uses the same convention for this model class), so dt = α·τ = 0.3 × 100 ms. **Label (CLAUDE.md): a biological convention** — the mechanism is real (NMDA-dominated synaptic integration), but mapping our rate unit's single time constant onto it is a modelling convention, not a measurement. Anchor 3 (50–53 ms) and anchor 2 (an uninformative 21–58 ms band) are recorded above and were not chosen.
+
+* Recorded in code as `brain_sim.model.DT_MS = 30.0`, saved as `dt_ms` in checkpoints and Stage-1-style run metadata. Metadata only: it does not enter the dynamics (tests: 147 pass).
+* **Open issue for Stage 6 (not a reason to change dt):** at 30 ms the BTSP window (in vivo kernel ~5 s; slice data ~6 s) spans about 167–200 steps against today's longest trial of 64; BPTT time and memory scale with trial length, about 2.6–3.1× per step (≈ 23–28 h per seed for 24,000 steps on this machine, a rough estimate), and the atlas network does not hold fixation beyond its trained length (M1 non-silent 38.9 % over steps 48–80), so longer trials need retraining with their own controls.
+* **Stage 5 candidate added to ROADMAP (user decision):** region-specific time constants following the cortical hierarchy of timescales (Murray et al. 2014, Nat. Neurosci. 17:1661; Chaudhuri, Knoblauch, Gariel, Kennedy & Wang 2015, Neuron 88:419–431, doi 10.1016/j.neuron.2015.09.008 — citation verified), tested with the usual controls.
+
+## Stage 2 — closed (user decision, 2026-12-21)
+
+**Stage 2 is closed.** Definition only, as decided; no training was run.
+
+**Final record.**
+* **Result:** one model step = 30 ms (biological convention, unit τ = 100 ms, NMDA; Wang 2002; Yang 2019).
+* **Under 30 ms:** delays 4–30 steps = 0.12–0.9 s (held-out 35–45 = 1.05–1.35 s); stimulus 180 ms; response window 420 ms; interval task 0.12–0.36 s (sub-second, the cerebellar side in Buhusi & Meck 2005); reversal round 390 ms; longest trial 1.9 s; adaptation τ_a = 300 ms. Shorter than the paradigms the battery imitates (Yang's delays 0.2–1.6 s; stimuli 0.3–2.5 s).
+* **Anchor 2 (descriptive, n = 1):** the trained network's regional timescales span only about 2.4–6 steps (72–181 ms at 30 ms) against Murray's 50–350 ms; the shortest regions show only the unit leak; ACC is not the slowest. This motivates the Stage 5 candidate above.
+* **Unverified, used in no rule:** Jazayeri & Shadlen 2010 interval ranges; Benda & Herz 2003 adaptation ranges.
+* **Open for Stage 6:** the compute cost of BTSP-length trials (above).
+
+**Next step:** the user decides. Stage 3 (atlas validation) is next in ROADMAP order. Nothing is running. Branch `sim-stage-2-timescale`; master unchanged since a494511.

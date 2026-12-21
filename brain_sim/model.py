@@ -48,6 +48,14 @@ class Recording:
         self.flows.append([round(v, 6) for v in flow_row.tolist()])
 
 
+# Duration of one model step, in ms (Stage 2, user decision 2026-12-21).
+# Biological convention: the unit time constant is read as tau = 100 ms, the
+# slow synaptic (NMDA) time constant (Wang 2002, Neuron 36:955; Yang et al.
+# 2019, Nat. Neurosci. 22:297), so dt = alpha * tau = 0.3 * 100 = 30 ms.
+# Metadata only: it does not enter the dynamics.
+DT_MS = 30.0
+
+
 class BrainRNN(nn.Module):
     """A connectome-constrained rate network."""
 

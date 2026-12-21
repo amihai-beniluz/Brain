@@ -24,7 +24,7 @@ from .diagnose import (PREMOTOR_REGIONS, PROBE_REGIONS,
                        cross_delay_decoding, match_timecourse,
                        print_cross_delay_report, print_decoding_table,
                        print_timecourse_report, probe_time_decoding)
-from .model import BrainRNN
+from .model import DT_MS, BrainRNN
 from .tasks import (CATCH_FRACTION, N_CLASSES, TASKS, TaskBattery, TaskTiming,
                     accuracy, catch_success, silence_rate)
 
@@ -82,6 +82,7 @@ def save_checkpoint(path: str, model: BrainRNN, seed: int, meta: Dict) -> None:
         "state_dict": model.state_dict(),
         "units": model.units,
         "alpha": model.alpha,
+        "dt_ms": DT_MS,
         "noise": model.noise,
         "seed": seed,
         "adaptation": bool(model.adaptation),
