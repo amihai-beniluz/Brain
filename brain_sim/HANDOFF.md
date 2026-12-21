@@ -2747,3 +2747,37 @@ Held-out delays 35-45 (descriptive here): Dly Go 98.2%, Dly Anti 96.1%, Dly DM1 
 5. **Deviations and pro-atlas bias, for the record.** The reserve carried four changes where the brief allowed one recipe change (user decision). The reversal redesign was decided after the pilot, on an atlas seed. The whole recipe (learning rate, schedule, shaping) was tuned on atlas seeds. The path-matched arm ran in parallel under the same changes as a guard, with one seed.
 
 **Not done:** Stage 2 is not opened; the user decides when.
+
+## Stage 1 closing diagnostic — lesion map, reserve atlas seed 0 (automated; not yet reviewed)
+
+Descriptive only (H1 failed; n = 1). Pre-registered H2 rule: cost >= 8% at both trial seeds (9999, 123457), 1024 trials each, trained delays. Checkpoint `brain_sim/_runs/stage1/reserve/atlas_s0.pt`.
+
+* **Groups carrying at least one task: 12 of 20** (H2 bar 1 would be 12; Stage 0 baseline max 9, median 8).
+* Without LGB, MGB, V1, Aud_Cortex: 8 of 16.
+* Bar-2 groups carrying a task: Amygdala (Stage 0 baseline: none on any of 7 checkpoints).
+
+| group | tasks carried (cost seed A / seed B, points) |
+|---|---|
+| LGB (visual relay) | Go (43/44), RT Go (44/44), Dly Go (44/41), Anti (44/42), RT Anti (46/44), Dly Anti (43/44), DM1 (87/85), Ctx DM1 (69/69), Dly DM1 (85/86), Ctx Dly DM1 (86/82), MultSen Dly DM (32/34), DMS (39/42), DNMS (38/39), DMC (44/44), DNMC (30/28), Reversal (77/77), Stop cue (36/38) |
+| MGB (auditory relay) | Go (49/47), RT Go (66/65), Dly Go (66/65), Anti (94/94), RT Anti (90/89), Dly Anti (91/93), DM1 (14/14), DM2 (87/85), Ctx DM1 (12/13), Ctx DM2 (53/51), MultSen DM (14/11), Dly DM1 (50/47), Dly DM2 (84/82), Ctx Dly DM1 (47/49), Ctx Dly DM2 (61/58), MultSen Dly DM (49/54), DMS (49/54), DNMS (56/53), DMC (51/54), DNMC (52/50), Interval (30/31), Reversal (73/68), Stop cue (76/75) |
+| V1 | Go (43/44), RT Go (44/44), Dly Go (44/41), Anti (44/42), RT Anti (46/44), Dly Anti (43/44), DM1 (87/85), Ctx DM1 (71/71), Dly DM1 (85/86), Ctx Dly DM1 (86/81), MultSen Dly DM (32/34), DMS (40/41), DNMS (37/39), DMC (44/44), DNMC (29/27), Reversal (77/77), Stop cue (36/38) |
+| Aud_Cortex | Go (44/44), RT Go (50/49), Dly Go (45/46), Anti (94/93), RT Anti (93/93), Dly Anti (93/94), DM2 (87/87), Ctx DM2 (50/47), Dly DM1 (38/39), Dly DM2 (83/83), Ctx Dly DM1 (40/36), Ctx Dly DM2 (49/47), MultSen Dly DM (40/37), DMS (51/48), DNMS (81/83), DMC (67/64), DNMC (73/73), Interval (30/30), Reversal (82/80), Stop cue (58/56) |
+| PFC | Go (84/83), RT Go (82/80), Dly Go (87/88), Anti (87/85), RT Anti (79/78), Dly Anti (89/88), DM1 (87/89), DM2 (82/82), Ctx DM1 (87/88), Ctx DM2 (83/81), MultSen DM (83/83), Dly DM1 (83/84), Dly DM2 (81/80), Ctx Dly DM1 (87/84), Ctx Dly DM2 (80/80), MultSen Dly DM (86/86), DMS (48/52), DNMS (55/53), DMC (49/52), DNMC (50/50), Interval (30/31), Reversal (100/100), Stop cue (75/75) |
+| Parietal_Assoc | Anti (17/15), Dly Anti (16/18), DNMS (11/11), DMC (12/11), DNMC (14/13) |
+| Temporal_Assoc | Go (64/66), RT Go (60/58), Dly Go (63/63), Anti (81/78), RT Anti (85/84), Dly Anti (89/88), DM1 (51/55), DM2 (87/87), Ctx DM1 (51/52), Ctx DM2 (63/65), MultSen DM (53/52), Dly DM1 (62/62), Dly DM2 (82/82), Ctx Dly DM1 (60/60), Ctx Dly DM2 (57/60), MultSen Dly DM (64/61), DMS (49/47), DNMS (68/71), DMC (55/56), DNMC (61/59), Interval (30/31), Reversal (99/99), Stop cue (61/60) |
+| Premotor + SMA | Dly DM1 (11/11), Ctx Dly DM1 (10/9), DMS (20/17), DNMS (33/37), DNMC (9/9), Interval (19/24), Reversal (29/27) |
+| Thal_MD | - |
+| Thal_VA + Thal_VL | - |
+| Striatum | - |
+| GPi | - |
+| Hippocampus | - |
+| Amygdala | DMS (9/11), Reversal (36/33), Stop cue (14/14) |
+| Cerebellar cortex | - |
+| TRN | Go (18/17), RT Go (52/52), Dly Go (17/17), Anti (37/35), RT Anti (55/51), Dly Anti (53/54), DM1 (35/34), Ctx DM1 (28/31), Dly DM1 (61/58), Ctx Dly DM1 (57/55), MultSen Dly DM (24/24), DMS (47/50), DNMS (51/48), DMC (48/50), DNMC (49/48), Interval (29/31), Reversal (77/73), Stop cue (76/75) |
+| VTA (dopamine) | - |
+| Raphe (serotonin) | - |
+| Locus_Coeruleus (NE) | DMS (9/11), Reversal (35/31), Stop cue (15/14) |
+| Nuc_Basalis (ACh) | Anti (20/19), RT Anti (20/21), Dly Anti (21/23) |
+
+Interval: intact accuracy 30.3% / 31.3%; groups carrying it: MGB (auditory relay), Aud_Cortex, PFC, Temporal_Assoc, Premotor + SMA, TRN
+
