@@ -3499,3 +3499,110 @@ The reviewer returned "revise", with 4 blocking and 6 minor issues and no escala
 
 
 **Reviewer: commit**, with three wording fixes applied before Table S6 is opened: the 80 % denominator, the pair-count reporting, and the naming of the route used.
+
+## Stage 3 — Table S6 extraction and validation (2026-12-22)
+
+* **Parser:** `brain_sim/scripts/stage3_parse_s6.py`. It reads pp. 17–61 with pypdf, one row per injection × source area, into `brain_sim/_runs/stage3/markov/s6_rows.json` (gitignored).
+* **Two parser fixes, made during validation:**
+  - one neuron count is written with a decimal comma ("40660,5", case 30);
+  - case 25's monkey ("NICO", the rhesus case) has no LH/RH suffix.
+
+  The first full parse missed case 25, which failed the target and pathway checks (28 targets, 1,562 pathways). That was a parsing error, not a data problem, and it was fixed before any scoring.
+* **Validation, all passed on the final parse (1,989 rows):**
+  - 39 injections and **29 target areas**, matching Table S2;
+  - **91 area names**, all in the locked table once the name-only aliases are applied (8l, ENTO, PERI, PIRI, POLE, SUB);
+  - **1,615 distinct pathways**, exactly the paper's number;
+  - **FLNe sums to 1** for every injection (range 0.9993–1.0015), and every FLNe equals the area's neuron count divided by the injection total, to within 5 × 10⁻⁴. This is the paper's definition.
+* Table S6 gives values per injection, so rule 3(b) applies: connected = labelled in at least 1 injection of the target; strength = mean over injections, absent counted as 0.
+
+## Stage 3 — Markov scoring of the cortico-cortical connections (2026-12-22; automated, not yet reviewed)
+
+* **Script:** `brain_sim/scripts/stage3_markov_score.py`. Raw output: `brain_sim/_runs/stage3/score_markov.json` (gitignored).
+* **One implementation error, fixed before this record:** the first run kept "contradicted" when an "indirect via X" label applied. Amendment 7b says the label replaces the outcome, and the script now does that. The pre-label outcome is kept as `direct_outcome`.
+
+**The 12 testable atlas connections (primary version; sensitivity version in brackets).**
+
+| connection | testable pairs | outcome | frac ≥ 10⁻⁴ | strongest FLNe (pair) | level | mapping-sensitive |
+|---|---|---|---|---|---|---|
+| Premotor_Ctx → M1 | 5 | supported | 1.00 | 0.40 (F2→F1) | A | no |
+| SMA → M1 | 2 | supported | 1.00 | 0.23 (F3→F1) | A | no |
+| PFC → Premotor_Ctx | 40 [24] | supported | 0.53 | 0.12 (9→F7) | A | no |
+| Cingulate → PFC | 63 [36] | supported | 0.81 | 0.094 (24c→8B) | B | no |
+| Aud_Cortex → Temporal_Assoc | 15 [6] | supported | 0.60 | 0.073 (LB→STPi) | B | **yes**: weak-only without the STS areas (strongest 3.9 × 10⁻⁵) |
+| Temporal_Assoc → PFC | 98 [32] | supported | 0.52 | 0.035 (STPr→10) | B | no |
+| Parietal_Assoc → PFC | 70 [32] | supported | 0.47 | 0.035 (7m→9/46d) | B | no |
+| Broca → M1 | 3 | supported | 0.33 | 4.0 × 10⁻⁴ (44→F1) | B (human-specific cap) | no |
+| PFC → M1 | 10 [6] | supported | 0.10 | 3.6 × 10⁻⁴ (8B→F1) | A | **yes**: weak-only without area 8 (4.5 × 10⁻⁵) |
+| S1 → Temporal_Assoc | 15 [6] | supported | 0.07 | 1.2 × 10⁻⁴ (3→TEO) | B | no |
+| V1 → Parietal_Assoc | 4 [2] | supported, **weak-only** | 0.00 | 2.7 × 10⁻⁵ (V1→7m) | B | **yes**: indirect labels change |
+| V1 → Temporal_Assoc | 5 [2] | **indirect via X** (direct: contradicted, 5 pairs all zero) | 0.00 | 0 | C | **yes**: contradicted → absent with < 3 pairs |
+
+* "Indirect via X" for V1 → Temporal_Assoc: both legs reach ≥ 10⁻⁴ for X = V2, V4 and MT. More X qualify as "possibly indirect" (one leg untested).
+* V1 → Parietal_Assoc carries the same labels (indirect via V2, V4, MT).
+* No change in the sensitivity version is "became untested".
+* No connection here is definitional, and there is no conflict (Markov is the only source so far). Sign is not given by tracer data and is not scored here.
+* The 12 others are not testable: 4 crossed, and 8 whose target area was never injected.
+
+**Base rate (descriptive amendment).** Same rules on the 100 testable non-atlas pairs.
+
+| group | share supported | testable pairs (median) | frac > 0 (median) | frac ≥ 10⁻⁴ (median) | strongest FLNe (median) | median FLNe over all pairs (median) | weak-only |
+|---|---|---|---|---|---|---|---|
+| atlas, 12 | 11/12 = 92 % | 12 | 0.74 | 0.50 | 0.035 | 1.0 × 10⁻⁴ | 1 |
+| non-atlas, all 100 | 78/100 = 78 % | 7 | 0.52 | 0.33 | 0.0018 | 2.2 × 10⁻⁵ | 9 |
+| non-atlas, ≥ 3 pairs (79) | **72/79 = 91 %** | 10 | 0.58 | 0.40 | 0.0052 | 3.8 × 10⁻⁵ | 9 |
+
+* **The pre-set statement applies: 91 % of the 79 non-atlas pairs with ≥ 3 testable pairs pass the presence rule (threshold 80 %), so "present" is weak evidence of a specific connection.**
+* Per pair, the atlas connections are somewhat denser and stronger than the non-atlas pairs. But the distributions overlap widely (non-atlas strongest FLNe: interquartile range 2.4 × 10⁻⁴ to 0.066).
+* **No non-atlas pair ends up contradicted.** Before the 7b label, 6 were contradicted and 11 absent with < 3 pairs. Every one of them gets an "indirect via X" or "possibly indirect via X" label, so in this dense network, the indirect rule as written absorbs every absence.
+* 5 are not tested (the Hippocampus partial-coverage rule).
+* Split by reverse direction: of the 13 pairs whose reverse is an atlas connection, 12 are supported. Of the 87 with no atlas connection in either direction, 66 are supported.
+* Sensitivity version: 10 non-atlas pairs change outcome and 1 becomes untested.
+
+**Reverse check (proposals only, nothing added).**
+* The add rule (≥ 3 pairs, strongest ≥ 10⁻⁴, fraction ≥ 0.5 at ≥ 10⁻⁴) gives **32 add candidates** in the primary version and 28 without the sensitivity areas. **8 are one-sided, so mapping-sensitive.**
+* 25 candidates are strong (strongest ≥ 10⁻², Markov's "strong" class). The ten strongest:
+  - SMA→Premotor_Ctx 0.34 (F3→F2)
+  - M1→Parietal_Assoc 0.34 (F1→5; mapping-sensitive)
+  - OFC→PFC 0.21 (14→10)
+  - S1→Premotor_Ctx 0.20 (2→F5)
+  - Wernicke→Parietal_Assoc 0.16 (TPt→7A)
+  - M1→Premotor_Ctx 0.16 (F1→F2)
+  - Premotor_Ctx→PFC 0.15 (F7→8B)
+  - Premotor_Ctx→S1 0.14 (F5→2)
+  - Cingulate→Premotor_Ctx 0.14 (24d→F2)
+  - OFC→Premotor_Ctx 0.13 (12→ProM)
+* Each candidate would need its own decision, and its effect on core membership and the fingerprints reported (addition 11).
+
+**File hashes (sha256):**
+* `s6_rows.json`: `3ccafd433941401dae83aea29adea83176d85177789a0a9202d7c9d57e28ca5b`
+* `score_markov.json`: `dc5967c20681d236a5bc66f0dbd5f1692137d367275034adb23ad0fd12cfbd17`
+
+## Stage 3 — Markov scoring: reviewed reading (2026-12-22)
+
+**Reviewer: revise**, with fixes to the record only. Every spot-checked number matches the raw JSON, the script follows the pre-registered rules, and no escalation trigger fired. Corrections and additions to the section above:
+
+1. **Add candidates: 34, not 32.** 32 pairs are candidates in the primary version and 2 more only without the sensitivity areas: **S1→Parietal_Assoc** (primary fraction 0.42 at ≥ 10⁻⁴) and **Aud_Cortex→Parietal_Assoc** (0.42). Mapping-sensitive candidates (8), all to the user:
+   * primary only: M1→Parietal_Assoc, PFC→Temporal_Assoc, OFC→Temporal_Assoc, Broca→Parietal_Assoc, Entorhinal_Ctx→Parietal_Assoc, Entorhinal_Ctx→Temporal_Assoc;
+   * sensitivity version only: S1→Parietal_Assoc, Aud_Cortex→Parietal_Assoc.
+2. **Validation can now be rerun.** `brain_sim/scripts/stage3_validate_s6.py` runs the four user checks and a loose missed-row check: every line on pp. 17–61 that starts with a known case number and a monkey label must have been parsed. All five pass. Saved output: `brain_sim/_runs/stage3/validate_s6.txt`, sha256 `6b1bf692bfcc4702240438bfdfa3788f8987f991fff5598f0ef6dc0483d6de7e`. The unused alias "Core" in the scoring script is harmless; the file spells it CORE.
+3. **Base rate, restated under the amendment's own outcome definition (presence rule only):**
+   * the 100 non-atlas pairs: 78 supported, 6 contradicted, 11 absent with < 3 pairs, 5 not tested (Hippocampus partial coverage);
+   * the 79 with ≥ 3 pairs: 72 supported, 6 contradicted, 1 not tested. Excluding that untested pair, 72/78 = 92 %. The conclusion is unchanged: **"present" is weak evidence.**
+   * Second line, the 7b label. Of the 17 absences:
+     - **only 4 get the two-leg label "indirect via X"**, with both legs measured;
+     - **13 get only "possibly indirect (leg untested)"**.
+   * The "possibly" variant is close to empty. 11 of the 16 unmatched areas were never injected, so for those X only the X → target leg is ever looked at, and almost any target has such an input. Examples:
+     - OFC→V1: 0 of 6 pairs labelled across 5 injections, yet "possibly indirect via V3/MST/…";
+     - OFC→M1: "possibly indirect via MST" (MST→F1 = 1.9 × 10⁻⁴);
+     - S1→V1: likewise.
+   * **In Markov's data the "possibly" label cannot tell an absence from routing. Only the two-leg label carries information.** The rule is working as written (amendment 7b, revision item 8); this is a reported finding, not an escalation. Tightening it would change a pre-registered rule and would need the user's decision.
+4. **What the level column means:**
+   * V1→Temporal_Assoc's "C" is the confidence of the absence evidence: the lowest-confidence tested pair, V1→STP areas, which are C. Treating "indirect" like "contradicted" for the cap is the script's own reading; rule 7a names only supported and contradicted.
+   * PFC→M1's "A" rests on a single A-area pair, 9→F1, with FLNe 4.5 × 10⁻⁵, below Markov's stated reliability floor of 6 × 10⁻⁵. The strength shown (3.6 × 10⁻⁴) comes from 8B→F1, a C area. Without area 8 the connection is weak-only.
+   * Aud_Cortex→Temporal_Assoc: its B comes from the TE pairs (all ≤ 3.9 × 10⁻⁵), while its strength comes from the STS areas (C).
+   * The rules allow all of this (flags don't change levels). But **"A" here does not mean "strong and well-matched".**
+5. **What triggered each atlas sensitivity flag:**
+   * Aud_Cortex→Temporal_Assoc and PFC→M1: the weak-only flag turns on.
+   * V1→Parietal_Assoc: only its "possibly indirect" list shrinks (FST and SII drop). The two-leg labels (V2, V4, MT) are identical in both versions.
+   * V1→Temporal_Assoc: the final outcome is "indirect via X" in both versions. The flag comes from the X list and the direct outcome (contradicted → absent with < 3 pairs).
+6. **Small corrections:** the atlas median testable-pair count is 12.5, not 12.
