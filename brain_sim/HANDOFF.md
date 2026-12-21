@@ -1,5 +1,10 @@
 # Handoff — stage 1b (branch `sim-stage-1b`)
 
+**Stage 1 is closed (user decision, 2026-12-21).** H1 failed under the
+locked rule (option D); H2-H4 were not tested. No further checks will be run.
+Stage 2 stays closed until the roadmap is revised. See "Stage 1 — closing" and
+"Stage 1 — closed" at the end.
+
 **Stage 0 is closed (user decision, 2026-12-19): "no atlas advantage found;
 not decided".** See "Stage 0 — closed" at the end. The exploratory
 formation-time check is pre-registered there.
@@ -2746,7 +2751,7 @@ Held-out delays 35-45 (descriptive here): Dly Go 98.2%, Dly Anti 96.1%, Dly DM1 
 4. **The main Stage 1 question is open.** ROADMAP's Stage 1 test is a lesion map on every task, with success = more regions doing measurable work. H2 is formally void (no seed met H1). The descriptive lesion map of the reserve atlas checkpoint under the H2 rule is in the next section (n = 1, descriptive); it cannot pass or fail H2. Amygdala and LC act as one chain on this checkpoint (chain check, reading (a)): 12 groups in the table, 11 if the chain is counted once. Read it with three caveats: (a) the Stage 0 baseline (max 9, median 8 groups) was measured on 3 tasks, the map on 23, and more tasks give more chances to cross 8 points, so the counts are not like-for-like; (b) the rule counts accuracy cost only, so a lesion that breaks catch trials or pre-answer silence without costing accuracy is not counted; (c) interval's intact accuracy is about 31 %, which caps any lesion cost on it at about 31 points (five of the six groups listed for interval drive it to about 0 %; Premotor + SMA to about 7-11 %).
 5. **Deviations and pro-atlas bias, for the record.** The reserve carried four changes where the brief allowed one recipe change (user decision). The reversal redesign was decided after the pilot, on an atlas seed. The whole recipe (learning rate, schedule, shaping) was tuned on atlas seeds. The path-matched arm ran in parallel under the same changes as a guard, with one seed.
 
-**Not done:** Stage 2 is not opened; the user decides when.
+**Not done:** Stage 2 is not opened; it stays closed until the roadmap is revised (user decision, 2026-12-21).
 
 ## Stage 1 closing diagnostic — lesion map, reserve atlas seed 0 (automated run 2026-12-21 at commit 482d054; reviewed 2026-12-21; descriptive only, n = 1, not an H2 test)
 
@@ -2846,3 +2851,15 @@ Reproduction check against the lesion map (`atlas_s0_lesion_<seed>.json`), large
 
 **What "one chain" does and does not mean.** In this graph Amygdala is LC's only input (`brain/builder.py:1221`), so after the cut LC runs on its own bias, recurrence and noise. The result shows that this self-generated LC output is worth no more than a silent LC. It does not separate LC's resting (mean) level from its trial-by-trial variation; clamping LC to its intact mean would, and that was not run (pre-registration). It does not show that Amygdala sends task information, since its drive could be a steady level. It is a property of this graph, not a test of biology: a real LC receives many inputs, including prefrontal and brainstem ones (Aston-Jones & Cohen 2005, Annu. Rev. Neurosci. 28:403; Schwarz & Luo 2015, Curr. Biol. 25:R1051).
 
+## Stage 1 — closed (user decision, 2026-12-21)
+
+**Stage 1 is closed. No more checks** (user decision, after the lesion map and the Amygdala / LC chain check). The two optional checks the reviewer listed (a per-trial cross-tab of silent vs wrong reverse trials, and clamping LC to its intact mean) were **not run** and will not be.
+
+**Final record.**
+* **Verdict:** H1 failed on the atlas network in the pilot (attempt 1) and the reserve (attempt 3); option D applied under the rule the user locked before launch. H2, H3 and H4 were not tested; they did not fail. The main run (attempt 2) was never run.
+* **Failed task:** interval reproduction (atlas 31 %, bar 85 %): a roughly fixed-latency answer (slope 0.17; path-matched 0.08). Mapped to Stage 6 (cerebellum), Stage 4 (basal ganglia) a co-candidate; the model has no defined time scale.
+* **Unmet Stage 1 goals:** learning from reward and action selection were not tested by any task that passed.
+* **Descriptive lesion map (n = 1, not an H2 test):** 12 of 20 groups carry a task (11 counting Amygdala → LC as one chain); 8 groups do no measurable work (Thal_MD, Thal_VA + VL, Striatum, GPi, Hippocampus, Cerebellar cortex, VTA, Raphe).
+* **Atlas vs path-matched:** exploratory only, one seed per arm.
+
+**Next step:** Stage 2 stays closed until the roadmap is revised (user decision). Nothing is running. Branch `sim-stage-1-battery`; master unchanged.
