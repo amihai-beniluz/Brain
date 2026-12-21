@@ -1,6 +1,8 @@
 # Handoff — stage 1b (branch `sim-stage-1b`)
 
-**Stage 2 is closed (user decision, 2026-12-21): one model step = 30 ms** (biological convention: unit τ = 100 ms, synaptic/NMDA). Definition only; nothing trained. See "Stage 2 — closed" at the end. Branch `sim-stage-2-timescale`; not yet merged into master.
+**Stage 3 (atlas validation) is open: pre-registration written and revised after review; no work started.** Branch `atlas-stage-3-validation` from master 64a7715. See "Stage 3 — pre-registration" at the end.
+
+**Stage 2 is closed (user decision, 2026-12-21): one model step = 30 ms** (biological convention: unit τ = 100 ms, synaptic/NMDA). Definition only; nothing trained. See "Stage 2 — closed" near the end. Merged into master (64a7715, tag stage-2-closed).
 
 **Stage 1 is closed (user decision, 2026-12-21).** H1 failed under the
 locked rule (option D); H2-H4 were not tested. No further checks will be run.
@@ -3093,3 +3095,154 @@ Descriptive (n = 1 per arm, no training). Probe: RT Go catch trial, 512 trials, 
 * **Open for Stage 6:** the compute cost of BTSP-length trials (above).
 
 **Next step:** the user decides. Stage 3 (atlas validation) is next in ROADMAP order. Nothing is running. Branch `sim-stage-2-timescale`; master unchanged since a494511.
+
+## Stage 3 — atlas validation: plan and user decisions (2026-12-21)
+
+Branch `atlas-stage-3-validation`, created from master 64a7715 ("Close roadmap Stage 2"). Plan as proposed in chat (scope, source order, levels A/B/C/U, versioning, path to master and the visualizer), with these user decisions:
+
+1. **Closing rule:** Stage 3 closes when every core connection is scored, counts per level are reported, and every U connection and every proposed add / remove / re-sign has the user's decision. No minimum A/B share.
+2. **No re-check of saved networks after wiring changes:** their weights belong to the old wiring. The next training stage uses the new atlas version.
+3. **Second pass** (the connections only the visualizer uses) comes later, separately.
+4. **"Any matched pair" is too lenient for broad regions:** for each connection also record the fraction of matched area pairs that are connected and the strongest and median FLNe, and flag connections supported only by very weak projections, with the threshold taken from Markov 2014 (verified below).
+
+## Stage 3 — pre-registration (written before any work; reviewer to check)
+
+**What this stage is.** A descriptive curation stage: no hypothesis test, no training, no change to the model. Its product is a source record for every core connection and a count per confidence level. Any change to the wiring is a separate user decision.
+
+**Scope (counted on master 64a7715, read-only).**
+* The simulation core: 92 nodes (49 base regions) and 225 directed edges, giving **114 connections** when `_L`/`_R` copies are merged: 81 same-side, 10 crossed, 23 involving a midline node. In the scoring unit the `_L`/`_R` copies never differ in sign.
+* 21 of the 114 are cortico-cortical (the only ones Markov's FLNe can speak to).
+* 12 of the 225 edges are atlas sign 0 with glutamate, promoted to +1 by `brain_sim.core._simulation_sign`. Both the atlas sign and the simulation sign are scored.
+* No new regions in Stage 3. The other 296 atlas edges are the later second pass.
+
+**Atlas version 0 (recorded now, so the implementation must reproduce it).** The fingerprint is the sha256 of the compact JSON of the sorted list of (src, dst, atlas sign, neurotransmitter):
+* full atlas, 521 edges: `641740a0e9705a54daa2a480bdc8a4b0be1198e690d958d24fabbbae73dbca1a`
+* simulation core, 225 edges: `2e61cd5c17ca9e0731eac549eadd1980d4d1aadab44d5d16df64cada9a3398b9`
+
+Every checkpoint trained before Stage 3 (Stages 0–2) used version 0.
+
+**Sources, strongest first.** Citations were checked in PubMed on 2026-12-21; the Markov thresholds were checked in the full text (Europe PMC, PMC3862262).
+1. **Macaque tract-tracing:**
+   * Markov et al. 2014, Cereb Cortex 24:17–36, doi 10.1093/cercor/bhs270: retrograde tracers in 29 of 91 areas; 1,615 pathways, a third of them new; FLNe range 5 log units.
+   * CoCoMac collations (Stephan et al. 2001, Phil Trans R Soc B 356:1159; Bakker, Wachtler & Diesmann 2012, Front Neuroinform 6:30).
+   * Primary primate tracer papers for subcortical loops, e.g. Kelly & Strick 2003, J Neurosci 23:8432 (cerebellum); Haber & Knutson 2010, Neuropsychopharmacology 35:4 (basal ganglia and reward).
+2. **Rodent tract-tracing, only where primate data are missing:**
+   * Oh et al. 2014, Nature 508:207 (Allen mouse connectivity atlas).
+   * Schwarz et al. 2015, Nature 524:88 (LC inputs: convergent input from many regions, including cerebellar Purkinje cells).
+3. **Human diffusion MRI, supporting only:** never enough alone, and it gives neither direction nor sign.
+   * Thomas et al. 2014, PNAS 111:16574: no method was highly accurate against macaque tracers.
+   * Maier-Hein et al. 2017, Nat Commun 8:1349: 90 % of true bundles found, but more invalid bundles than valid.
+   * Donahue et al. 2016, J Neurosci 36:6758: log tractography vs tracer weights r = 0.59.
+4. **Reviews and textbooks:** lowest weight; used mainly for sign and transmitter.
+
+**Data access (checked 2026-12-21).**
+* core-nets.org (Markov data) responds, and so does connectivity.brain-map.org (Allen).
+* The CoCoMac server returned 503. If it stays down, the primary papers it collates are used directly and the gap is reported.
+* If the Markov 29 × 91 FLNe matrix cannot be obtained, work stops and the user decides.
+
+**Confidence levels.** Each connection gets one level for existence and direction, and a separate level for sign and transmitter:
+* A: direct primate tracer evidence.
+* B: a primate collation or review, or direct rodent tracer evidence.
+* C: a rodent review, human diffusion MRI only, or a textbook.
+* U: no source found.
+
+A connection with any human-specific region (Broca, Wernicke) is capped at B, because the macaque homologue (areas 44/45; Tpt/posterior STG) is assumed.
+
+**Region mapping, fixed before any scoring.**
+* The table from each cortical atlas region to Markov's 91 areas is committed, and checked by the reviewer, before any FLNe is looked up. It is not changed after scores are seen; any later change is reported with both versions.
+* Subcortical regions map to the structure names in the source papers.
+
+**Breadth metrics (user decision 4), for each cortico-cortical connection X → Y:**
+* Testable pairs are (source area in X's mapping, injected target area in Y's mapping). Markov's injections are retrograde, so only injected targets can be tested.
+* Recorded:
+  - the number of testable pairs;
+  - the **fraction connected** (pairs with FLNe > 0 over testable pairs);
+  - the **strongest FLNe**;
+  - the **median FLNe** over connected pairs, and also over all testable pairs counting absent ones as 0.
+* **Weak-only flag:** strongest FLNe < 10⁻⁴. This is Markov 2014's own "sparse" class: "strong (log10(FLNe) greater than −2), moderate (log10(FLNe) equal or less than −2 and greater or equal to −4), or sparse (log10(FLNe) less than −4)". The paper also states a reliability floor of the FLNe of < 6 × 10⁻⁵ for its repeat injections, so sparse values are close to the detection limit.
+* **Not-testable flag:** no injected target in Y's mapping. The connection is then scored from other sources.
+* Subcortical and rodent sources have no FLNe. Their quantitative measure (e.g. Allen normalized projection volume) is recorded when available, with no pre-set threshold, because Markov's classes don't carry over.
+* Flags are reported. They don't change the level automatically; what to do with a flagged connection is a user decision.
+
+**Reverse check.** Connections between two core regions with level A or B evidence that are absent from the atlas are listed as candidates to add (for example LC inputs beyond the amygdala). Nothing is added in Stage 3 without a decision.
+
+**Procedure.**
+* Every reference is verified against PubMed or the paper text before it is entered, and each entry cites a page, figure or table. A source that cannot be verified is not used, as in Stage 2.
+* The full scoring table is checked by the reviewer before it is reported.
+* The basis rule (CLAUDE.md) applies: every proposed add / remove / re-sign states its anatomical source (type 1).
+* How neuroscience handles the same issue: CoCoMac grades each report's precision; Markov reports graded weights rather than presence alone; diffusion MRI is validated against tracers (Thomas 2014; Donahue 2016).
+
+**Outputs.**
+* `brain/provenance.py`: one record per core connection, with fields reference(s), species, method, mapping, levels, breadth metrics and flags.
+* The committed region-mapping table.
+* `ATLAS_VERSION` in `brain/__init__.py` and a build-time fingerprint that reproduces the hashes above. Both are saved in every brain_sim checkpoint and run's metadata.
+* Visualizer tooltips with source and level, and an optional confidence colouring. `cns_complete_atlas.html` is rebuilt in the same commit.
+* Tests check that every core connection has a record, that the version and fingerprint match, and that the committed HTML carries the current fingerprint.
+* A HANDOFF report with counts per level, flag counts, the U list and the add/remove/re-sign proposals.
+
+**Not in Stage 3:** training; re-checking saved networks; wiring changes without a decision; the second pass.
+
+**Closing rule:** user decision 1 above.
+
+## Stage 3 — pre-registration additions after review (2026-12-21, before any work)
+
+The reviewer returned "revise", with 7 blocking and 7 minor issues and no escalation. These additions are part of the pre-registration and override the text above where they differ. Issue numbers follow the review.
+
+1. **Outcome per connection, separate from its level:** supported / contradicted / not tested / conflict.
+   * **Contradicted by Markov:** at least 3 testable pairs, and FLNe = 0 for all of them in all injections. Fewer than 3 all-zero pairs counts as not tested by Markov.
+   * A contradicted connection goes to the user as a remove candidate. It is never removed automatically.
+   * **Add candidates (reverse check):**
+     - Cortex: a pair of core regions not connected in the atlas, with at least 3 testable pairs, strongest FLNe ≥ 10⁻⁴ (Markov's moderate class or above), and fraction connected ≥ 0.5 at FLNe ≥ 10⁻⁴.
+     - Elsewhere: a level-A primate tracer paper that explicitly reports the projection.
+     - The number of region pairs meeting only the lax rule (any FLNe > 0) is reported as a count, not as candidates.
+   * The subcortical reverse check is limited to projections stated in sources already read for scoring, plus LC inputs (Schwarz 2015), which ROADMAP names. There is no separate open-ended search.
+2. **Conflicting sources:** the higher-ranked source wins and sets the level. A conflict between sources of the same rank is flagged "conflict" and goes to the user like a U.
+3. **Markov data:**
+   * **(a) File.** First choice: the Markov 2014 29 × 91 FLNe dataset from core-nets.org. It answered HTTP 200 on the first check today; a TLS error followed on retry. Fallback: the paper's Supplementary Table 3 neuron counts, with FLNe recomputed by the paper's definition (labelled neurons in the source area ÷ all labelled neurons minus those intrinsic to the injected area). The file used, its sha256 and the download time go in HANDOFF.
+   * **(b) Repeat injections.** If the file gives one averaged value per pathway, it is used as given. If it gives values per injection:
+     - connected = labelled in at least 1 injection;
+     - strength = arithmetic mean over injections, with absent counted as 0;
+     - Markov's geometric mean (which excludes absent cases) and "present in all injections" are reported alongside.
+   * **(c) The reliability floor.** The fraction connected is reported twice, at FLNe > 0 and at FLNe ≥ 10⁻⁴, both fixed now. The earlier remark that sparse values are "close to the detection limit" is withdrawn. Only the quoted sentence stands: "a lower limit to the reliability of the FLNe of <6 × 10⁻⁵".
+4. **Sign and transmitter:**
+   * **Convention:** the sign is the transmitter of the projection neurons (Dale's principle), not the net effect on the target. Pallidal disinhibition, for example, is scored −1.
+   * **Sign levels:**
+     - A: primate evidence for the projection neurons' transmitter (retrograde label combined with VGLUT, GAD or similar markers);
+     - B: rodent evidence of the same kind, or a primate review;
+     - C: a textbook;
+     - U: none.
+   * **Sign 0** is correct when the principal transmitter is dopamine, noradrenaline, serotonin, acetylcholine or histamine.
+   * **Mixed transmitters** (for example VTA's dopamine, GABA and glutamate) are scored on the principal transmitter the source names. Co-transmitters are recorded and flagged "mixed".
+   * **The 12 promoted edges** (atlas 0, glutamate) are judged as atlas labels. A glutamatergic projection labelled 0 is mislabelled, so it becomes a re-sign proposal (to +1) for the user. The simulation already treats these edges as +1, so the dynamics would not change; the fingerprint would.
+5. **Region mapping:**
+   * Each row cites its parcellation or homology source.
+   * No area belongs to two regions. Where regions overlap (PFC and OFC; Cingulate and SMA), each area goes to the one region its source names, and the assignment is listed.
+   * Pairs whose source and target are the same area are dropped, since Markov excludes intrinsic label.
+   * The subcortical name table (for example Thal_MD to MD, MDmc and MDpc; striatal subdivisions after Haber) is fixed in the same committed table, before any source is read for scoring.
+6. **Ipsilateral only (verified in the full text):** Markov determined "the full set of ipsilateral cortical source areas projecting to each injected area". Testable pairs are therefore ipsilateral only. The 10 crossed connections, and any midline case that rests on contralateral projections, are flagged not testable by Markov.
+7. **Existence and direction are scored separately.**
+   * Diffusion MRI alone gives existence C and direction U, so the direction goes to the user.
+   * A retrograde injection into the target gives direction at the level of the existence evidence.
+8. **Rodent evidence for cortico-cortical connections** is capped at C, unless the homology of the rodent area is stated with a source, in which case the cap is B.
+9. **Order can be checked afterwards:** HANDOFF records the commit hash of the reviewed mapping table before the Markov file is downloaded, and then the file's download time and sha256.
+10. **Overwritten edges, checked read-only:**
+    * Instrumenting `add_path_edge` during one full build shows that all 521 edges are written exactly once. None is written twice and no sign or transmitter is overwritten, so provenance describes the final edge data.
+    * The check becomes a test.
+11. **Every add, remove or re-sign proposal** reports its effect on core membership (the LGB/MGB → M1 path rule in `core.py`) and on the core fingerprint, so the decision is made with that in view.
+12. **Node fingerprint, version 0:** sha256 of the sorted (node, region, group) list over the 271 atlas nodes is `7303a74e0c720d9ccb04518ea0ebf65fab68e233f30448c707ce6d1bd3e8c591`. It is recorded and checked alongside the two edge fingerprints.
+13. **Testable count first:** once the mapping is fixed, and before any FLNe is read, the number of core connections Markov can test is reported. This is information, not a bar.
+14. **Master:** Stage 3's outputs are meant to reach master (ROADMAP Stage 3). The merge needs the user's explicit approval at that point.
+
+## Stage 3 — clarifications after the second review (2026-12-21, before any work)
+
+The reviewer returned "proceed", with three clarifications to write in before any scoring and four minor ones. All seven are part of the pre-registration.
+
+1. **Rank means level (A > B > C).** Where the source list and the levels disagree, the level decides. For example, CoCoMac is listed in group 1 but is level B, so a Markov contradiction (A) outranks a CoCoMac "present" (B), and the connection becomes a remove candidate. Two level-A sources that disagree (for example Markov against a primary primate tracer paper) count as a **conflict** and go to the user.
+2. **Named exception for LC inputs.** LC inputs reported by Schwarz et al. 2015 (mouse, level B) may be proposed as add candidates, labelled "rodent only", because ROADMAP Stage 3 names LC inputs. No other level-B add is proposed outside cortex.
+3. **Stop rule, stated precisely.** Work stops for a user decision only if both routes fail: the core-nets file, and the Supplementary Table 3 counts.
+   * The paper says the table reports labelled-neuron counts per pathway ("the number of neurons reported in Supplementary Table 3 corresponds to about one-third of the expected number in the brain for a given injection"). That the table is complete per area is checked before it is relied on.
+   * FLNe needs no intrinsic counts: its denominator, all labelled neurons minus those intrinsic, is the sum of extrinsic counts over all source areas of that injection.
+4. **The 0.5 cutoff in the add rule is our own pre-set choice,** not taken from Markov. Only the 10⁻⁴ cutoff is Markov's.
+5. **"Absent, fewer than 3 pairs"** is its own outcome: Markov tested 1–2 pairs and all were zero. It is reported separately from "not tested", goes to the user like a U, and changes no proposal rule.
+6. **Primary strength.** The weak-only flag and the fraction connected at ≥ 10⁻⁴ both use the primary strength: the value as given if the file is averaged, otherwise the arithmetic mean with absent counted as 0. Markov's geometric mean is reported for information only.
+7. **Flags reach the user.** The closing report lists the weak-only, "mixed" and "conflict" connections separately, alongside the U list and the proposals. Each list needs the user's decision under closing rule 1.
