@@ -2863,3 +2863,24 @@ Reproduction check against the lesion map (`atlas_s0_lesion_<seed>.json`), large
 * **Atlas vs path-matched:** exploratory only, one seed per arm.
 
 **Next step:** Stage 2 stays closed until the roadmap is revised (user decision). Nothing is running. Branch `sim-stage-1-battery`; master unchanged.
+
+## Note (2026-12-21): ROADMAP stage numbers changed
+
+ROADMAP.md was reordered on 2026-12-21 ("mechanisms before comparisons"). Stage numbers in this file before this note use the **old** order; the Stage 1 closing record is left as written. Mapping, old → new:
+
+| old | new |
+|---|---|
+| 0 Control infrastructure | 0 (done) |
+| 1 Task battery | 1 (closed, failed the bar) |
+| — | 2 Time scale (new) |
+| — | 3 Atlas validation (new) |
+| 2 Short-term synaptic plasticity | 6 Short-term plasticity, hippocampus and BTSP |
+| 3 Biological learning (three-factor, BTSP) | 4 Combined learning with dopamine (three-factor); BTSP → 6 |
+| 4 Basal ganglia as action selectors | 4 Combined learning with dopamine |
+| 5 Hippocampus | 6 Short-term plasticity, hippocampus and BTSP |
+| 6 Cerebellum | 5 Timing mechanism (cerebellum, or basal ganglia + frontal cortex, per the Stage 2 time scale) |
+| 7 Spikes | 8 Spikes |
+| — | 7 The big comparison: 7 vs 7 on the full battery |
+
+So in the Stage 1 closing: "interval → Stage 6 (cerebellum)" now reads **Stage 5 (timing mechanism)**; "Stage 4 (basal ganglia) a co-candidate" now reads **Stage 4 (dopamine / basal ganglia) or the basal-ganglia branch of Stage 5**. Stage 2 (time scale) is not opened; it stays closed until the user decides.
+
