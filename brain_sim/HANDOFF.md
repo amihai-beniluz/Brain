@@ -3606,3 +3606,11 @@ The reviewer returned "revise", with 4 blocking and 6 minor issues and no escala
    * V1→Parietal_Assoc: only its "possibly indirect" list shrinks (FST and SII drop). The two-leg labels (V2, V4, MT) are identical in both versions.
    * V1→Temporal_Assoc: the final outcome is "indirect via X" in both versions. The flag comes from the X list and the direct outcome (contradicted → absent with < 3 pairs).
 6. **Small corrections:** the atlas median testable-pair count is 12.5, not 12.
+
+## Stage 3 — user decision on cortical results and subcortical plan (2026-12-22)
+
+* **Cortical results accepted. No rule is tightened.** Every report shows strength next to grade, and PFC→M1 is marked **"A, weak"**. V1→Temporal_Assoc stays for now, labelled indirect.
+* **The 34 add candidates are held** for one decision at stage closure, sorted by FLNe, with the mapping-sensitive ones marked.
+* **The subcortical plan is approved for batches 1–3, with amendments.** Plan and amendments: `brain_sim/STAGE3_SUBCORTICAL_PLAN.md`, committed and pushed before any grading.
+* **Batches 1–3 run in sequence.** The reviewer checks each, and work stops only if it escalates. Then one short report follows. Batch 4 waits for approval.
+* **Grading record:** `brain/provenance.py`, one record per connection with fields for source(s), species, method, what was read, existence/direction level, sign level, strength where available, flags and outcome.
