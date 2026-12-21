@@ -3426,7 +3426,7 @@ The reviewer returned "revise", with 4 blocking and 6 minor issues and no escala
   - Completed download: 2026-12-22 00:09:12 EET, 44,506,465 bytes. That is about 13 minutes after the lock push (2026-12-21 23:56:13 +0200).
   - Stored at `brain_sim/_runs/stage3/markov/supp_PMC3862262.zip` (gitignored), sha256 `087c5204344cf557fe143e258600044f2dde97312821d2f02c763be56c70b4fe`.
   - It contains one data file, `supp_bhs270_bhs270supp_data.pdf` (156 pages), sha256 `821c3bb3771785bc1525ae58e7abdf5a26a24c80bd82c9e351d537ea4265377f`.
-* **The data source is Table S6 of the supplement,** "FLNe values and Bibliographic analysis" (pp. 17–61): "values (FLNe …) for all pathways are reported in Table S6" (p. 3). This is the published FLNe itself, so nothing has to be recomputed from counts. Pre-registration addition 3(a) named the "Supplementary Table 3 counts" as the fallback; the main text's "Supplementary Table 3" corresponds to the supplement's own numbering. Whether Table S6 gives values per injection or averaged is checked when it is first read, and rule 3(b) applies either way.
+* **The data source is Table S6 of the supplement,** "FLNe values and Bibliographic analysis" (pp. 17–61): "values (FLNe …) for all pathways are reported in Table S6" (p. 3). This is the published FLNe itself, so nothing has to be recomputed from counts. Pre-registration addition 3(a) named the "Supplementary Table 3 counts" as the fallback. The supplement's own table headings (S1 new projections and references, S2 cases, S3 probability of weak projections, S4 bidirectionality, S5 dominating sets, S6 FLNe and bibliography, S7 injection coordinates) include no neuron-count table, so the counts table the main text calls "Supplementary Table 3" was not identified. **Route used:** the published FLNe from Table S6 (user decision 2026-12-22), in place of both pre-registered routes (core-nets now requires a login; counts are not needed). Whether Table S6 gives values per injection or averaged is checked when it is first read, and rule 3(b) applies either way.
 * **Read so far:** only Table S2 (p. 10, cases and injection sites). No FLNe value has been read.
 * **Injected targets (Table S2):** 39 injections in 28 monkeys (plus M132 for the atlas), covering 29 areas:
   - V1 ×5, V2 ×3, V4 ×2, 10 ×4;
@@ -3456,3 +3456,46 @@ The reviewer returned "revise", with 4 blocking and 6 minor issues and no escala
 * The other 90 of the 114 core connections involve subcortical regions and are scored from the other sources.
 
 **Next:** scoring (work item 2). It starts by reading Table S6.
+
+## Stage 3 — user decision and amendment before reading Table S6 (2026-12-22)
+
+**User decision:**
+* Score the 12 testable connections from Table S6; core-nets is not needed.
+* Before opening Table S6: (1) add the base-rate amendment below; (2) state how the 114 connections relate to the 225 core edges; (3) the reviewer approves, then commit and push.
+* After extraction and before scoring: validate the PDF parsing, and stop if any check fails.
+* Then score, including the double scoring, and send the raw results to the reviewer. Strong pathways missing from the atlas go to the proposals only.
+* Propose a source plan for the 90 subcortical connections (basal ganglia, dopamine and cerebellum first). They are not graded before the user approves the plan.
+
+**114 connections and 225 core edges.** The core has 92 nodes and 225 directed edges.
+* Merging each `_L`/`_R` pair of edges into one connection gives 114:
+  - 81 same-side connections = 162 edges (2 each);
+  - 10 crossed connections = 20 edges (2 each);
+  - 23 connections involving a midline node = 43 edges: 20 with 2 edges (bilateral ↔ midline) and 3 with 1 edge (midline → midline: PAG→RF, Raphe→RF, VTA→RF).
+* A connection's score applies to all of its edges. The `_L`/`_R` copies never differ in sign or transmitter.
+
+**Amendment (descriptive only; dated 2026-12-22, written before Table S6 is opened).** It adds a base rate:
+* **Population.** Every ordered pair of core cortical regions (rows of `CORTICAL_AREA_MAP`, Hippocampus included) with:
+  - no same-side edge in the atlas;
+  - at least 1 testable pair under the locked rules (ipsilateral, injected target area, intrinsic same-area pairs dropped);
+  - source ≠ target. Within-region pairs are excluded, because the model has no edges inside a region.
+
+  Computed from the locked table and the injected list: **100 such pairs, 79 of them with at least 3 testable pairs.**
+* **Same rules as the 12 atlas connections.** The outcome uses the pre-registered presence rule: supported if any testable pair has FLNe > 0; contradicted if there are at least 3 testable pairs, all zero; "absent, fewer than 3 pairs" otherwise. The same metrics are reported:
+  - the fraction connected at FLNe > 0 and at ≥ 10⁻⁴;
+  - the strongest FLNe;
+  - the median FLNe over connected pairs and over all testable pairs;
+  - the weak-only flag;
+  - the same primary strength (rule 3(b) and clarification 6), in both versions of the double scoring.
+* **Reported side by side:** the share supported, the FLNe distributions and the flag counts for the 12 atlas connections and for the 100 non-atlas pairs.
+* **Descriptive only.** No grade, level, outcome or rule changes, and there is no statistical test.
+* **Fixed now:** the report says plainly that "present" is weak evidence of a specific connection if the presence rule accepts **at least 80 % of the 79 non-atlas pairs with ≥ 3 testable pairs**. The share for all 100 is reported alongside. The 80 % is our own pre-set choice, not taken from Markov.
+* **Pair counts (review issue 2).** "Any pair > 0" passes more easily the more pairs a connection has, so:
+  - the distribution of testable-pair counts is reported for both groups;
+  - the comparison is also given per area pair: the fraction connected at > 0 and at ≥ 10⁻⁴, and the median FLNe over all testable pairs.
+* **Information only (review issue 4):**
+  - the 100 pairs are split into those whose reverse direction is an atlas connection and those with no atlas connection either way;
+  - the number that become untested in the sensitivity version is reported.
+* The non-atlas pairs also feed the existing reverse check (add candidates under addition 1 and the double scoring). That rule is unchanged.
+
+
+**Reviewer: commit**, with three wording fixes applied before Table S6 is opened: the 80 % denominator, the pair-count reporting, and the naming of the route used.
