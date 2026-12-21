@@ -999,6 +999,8 @@ class CnsGraphBuilder(HtmlExportMixin):
         self.add_node_smart("Baroreceptors",     S, "Peripheral",   ac["Baroreceptors"])
         self.add_node_smart("CVLM",              S, "Brainstem",    ac["CVLM"])
         self.add_node_smart("RVLM",              S, "Brainstem",    ac["RVLM"])
+        self.add_node_smart("Chemoreceptors",    S, "Peripheral",   ac["Chemoreceptors"])
+        self.add_node_smart("Respiratory_Center",S, "Brainstem",    ac["Respiratory_Center"])
         self.add_node_smart("Dorsal_Vagus_Nuc",  S, "Brainstem",    ac["Dorsal_Vagus_Nuc"])
         self.add_node_smart("Nucleus_Ambiguus",  S, "Brainstem",    ac["Nucleus_Ambiguus"])
         self.add_node_smart("Salivatory_Nuclei", S, "Brainstem",    ac["Salivatory_Nuclei"])
@@ -1020,16 +1022,34 @@ class CnsGraphBuilder(HtmlExportMixin):
         self.add_node_smart("Heart", S, "Peripheral",
                             ac["Heart"], is_bilateral=False)
 
+        # ── Midline systemic visceral effector pool ───────────────────────────
+        # Previously never add_node_smart'd — it only ever appeared as a _to_m/
+        # _from_m edge endpoint, so it was auto-created by networkx with no
+        # label/description/color/region (the exact ghost-node bug class this
+        # project guards against). It is the convergence point for sympathetic,
+        # sacral-parasympathetic, and vagal output, so give it real metadata.
+        self.add_node_smart("Visceral_Organs", S, "Peripheral",
+                            ac["Visceral_Organs"], is_bilateral=False)
+
         # ── Midline pituitary structures ──────────────────────────────────────
         self.add_node_smart("Post_Pituitary", S, "Diencephalon",
                             ac["Post_Pituitary"], is_bilateral=False)
         self.add_node_smart("Ant_Pituitary",  S, "Diencephalon",
                             ac["Ant_Pituitary"], is_bilateral=False)
 
+        # ── Midline epithalamic endocrine gland (circadian output) ───────────
+        self.add_node_smart("Pineal_Gland",   S, "Diencephalon",
+                            ac["Pineal_Gland"], is_bilateral=False)
+
         # ── Sympathetic (Fight/Flight) pathway ────────────────────────────────
         # Hypothalamospinal: LHA → IML (ipsilateral)
         self._bi("LHA", "IML",
                  "Hypothalamospinal Tract", sign=+1, nt="Glutamate")
+        # Circadian sympathetic drive: PVN → IML, the distinct hypothalamospinal
+        # channel that (via Symp_Chain → Pineal_Gland below) relays the SCN's
+        # day/night signal into pineal melatonin release.
+        self._bi("PVN", "IML",
+                 "Hypothalamospinal Tract — Circadian Sympathetic Drive", sign=+1, nt="Glutamate")
         # Preganglionic cholinergic outputs from IML
         self._bi("IML", "Symp_Chain",
                  "Preganglionic Sympathetic Fibers", sign=+1, nt="ACh")
@@ -1044,6 +1064,12 @@ class CnsGraphBuilder(HtmlExportMixin):
                    "Postganglionic Splanchnic Output", sign=+1, nt="Norepinephrine")
         self._to_m("Adrenal_Medulla", "Visceral_Organs",
                    "Systemic Epinephrine/Norepinephrine Release", sign=+1, nt="Epinephrine")
+        # Superior cervical ganglion (part of the sympathetic chain) is the
+        # sole source of pineal innervation — closing the SCN → PVN → IML →
+        # Symp_Chain → Pineal_Gland circadian-to-melatonin pathway.
+        self._to_m("Symp_Chain", "Pineal_Gland",
+                   "Postganglionic Noradrenergic Innervation (Superior Cervical Ganglion)",
+                   sign=+1, nt="Norepinephrine")
 
         # ── Baroreflex (arterial blood-pressure negative feedback) ────────────
         # Carotid sinus / aortic arch stretch afferents → NTS → CVLM (inhibitory
@@ -1060,6 +1086,23 @@ class CnsGraphBuilder(HtmlExportMixin):
                  "Baroreflex — CVLM Inhibition of RVLM",   sign=-1, nt="GABA")
         self._bi("RVLM", "IML",
                  "Bulbospinal Sympathoexcitatory Pathway", sign=+1, nt="Glutamate")
+
+        # ── Chemoreflex / respiratory drive ───────────────────────────────────
+        # Carotid-body chemoreceptors → NTS → medullary respiratory rhythm
+        # generator → anterior horn (phrenic/intercostal motor neurons),
+        # mirroring the baroreflex above but driving ventilation instead of
+        # blood pressure. PAG provides volitional/defensive modulation
+        # (breath-holding, vocalization) from its midline source.
+        self._bi("Chemoreceptors", "NTS",
+                 "Chemoreceptor Afferents (CN IX Carotid Body / Central Medullary Sensors)",
+                 sign=+1, nt="Glutamate")
+        self._bi("NTS", "Respiratory_Center",
+                 "Solitario-Respiratory Relay", sign=+1, nt="Glutamate")
+        self._bi("Respiratory_Center", "Ant_Horn",
+                 "Bulbospinal Respiratory Drive (Phrenic/Intercostal)", sign=+1, nt="Glutamate")
+        self._from_m("PAG", "Respiratory_Center",
+                     "Periaqueductal Respiratory Modulation (Vocalization/Defense)",
+                     sign=0, nt="Glutamate")
 
         # ── HPA Axis (Stress) ─────────────────────────────────────────────────
         # Parvocellular PVN → anterior pituitary via hypophyseal portal
@@ -1137,14 +1180,15 @@ class CnsGraphBuilder(HtmlExportMixin):
         # command completing the salivation reflex.
         self._bi("Salivatory_Nuclei", "Salivary_Glands",
                  "Secretomotor Parasympathetic Efferent", sign=+1, nt="ACh")
-        # Gustatory relay: NTS → VPM thalamus → Insula (anatomically correct thalamic relay)
-        self._to_m("NTS", "Thal_VPM", "NTS to VPM", sign=+1, nt="Glutamate")
+        # Gustatory relay: NTS → VPM thalamus → Insula (anatomically correct
+        # thalamic relay). Thal_VPM is a real bilateral nucleus (built in
+        # build_sensory_and_pain_systems / build_trigeminal_pathway), so the
+        # ipsilateral _bi helper is correct here — _to_m would treat it as
+        # midline and spawn a bare "Thal_VPM" ghost node with no metadata
+        # (it already projects onward to S1 and Vestibular_Ctx elsewhere, so
+        # no extra downstream edge is needed to avoid a ghost sink).
+        self._bi("NTS", "Thal_VPM", "NTS to VPM", sign=+1, nt="Glutamate")
         self._bi("Thal_VPM", "Insula", "VPM to Gustatory Cortex", sign=+1, nt="Glutamate")
-        # The _to_m above feeds the midline Thal_VPM node; give it a downstream
-        # thalamocortical output to primary somatosensory cortex (S1) so it is
-        # not a ghost sink (the bilateral Thal_VPM_L/R already project to S1).
-        self._from_m("Thal_VPM", "S1",
-                     "VPM Thalamocortical — Somatosensory", sign=+1, nt="Glutamate")
         # Insula → PFC (salience network / conscious interoception)
         self._bi("Insula", "PFC",
                  "Salience Network Integration", sign=+1, nt="Glutamate")
@@ -1323,12 +1367,13 @@ class CnsGraphBuilder(HtmlExportMixin):
                  "Thalamocortical Vestibular Projection",     sign=+1, nt="Glutamate")
         self._bi("Vestibular_Ctx",    "Parietal_Assoc",
                  "Vestibular Spatial Integration",            sign=+1, nt="Glutamate")
-        # VOR: bilateral Vestibular_Nuclei → midline CN_III_VI_Nuclei
-        self._from_m("Vestibular_Nuclei", "CN_III_VI_Nuclei",
-                     "Vestibulo-Ocular Reflex",               sign=+1, nt="Glutamate")
-        # Postural: bilateral Vestibular_Nuclei → bilateral Vestibulospinal_Tract
-        self._from_m("Vestibular_Nuclei", "Vestibulospinal_Tract",
-                     "Vestibulospinal Tract",                 sign=+1, nt="Glutamate")
+        # VOR and postural outputs: Vestibular_Nuclei is bilateral, not midline,
+        # so broadcasting from it with _from_m would spawn a bare "Vestibular_
+        # Nuclei" ghost node with no metadata. The anatomically correct wiring
+        # is wired with the right helpers elsewhere: the VOR path (bilateral
+        # source → midline CN_III_VI_Nuclei) uses _to_m in
+        # build_connectivity_patches, and the postural path (bilateral →
+        # bilateral) uses _bi in build_functional_system_patches.
 
         # ── Descending Pain Modulation ─────────────────────────────────────────
         # Limbic and cortical drive converge on midline PAG
@@ -1382,6 +1427,12 @@ class CnsGraphBuilder(HtmlExportMixin):
         # since their cell bodies uniquely reside in the mesencephalic nucleus (CNS).
         self._bi("Trigeminal_Nerve", "Trigeminal_Mes_Nuc",
                  "CN V — Proprioceptive Afferents (ganglion-bypassing)", sign=+1, nt="Glutamate")
+        # Jaw-jerk (masseter) reflex: the mesencephalic nucleus' jaw-spindle
+        # afferents synapse monosynaptically onto the trigeminal motor nucleus
+        # (built in build_cranial_motor_system), the only muscle-stretch reflex
+        # arc entirely contained within a single CNS nucleus.
+        self._bi("Trigeminal_Mes_Nuc", "Trigeminal_Motor_Nuc",
+                 "Jaw-Jerk Reflex (Monosynaptic)", sign=+1, nt="Glutamate")
         self._bi("Trigeminal_Nerve", "Trigeminal_Ganglion",
                  "CN V — Afferents to Gasserian Ganglion",   sign=+1, nt="Glutamate")
         self._bi("Trigeminal_Ganglion", "Trigeminal_Principal_Nuc",
@@ -1488,14 +1539,12 @@ class CnsGraphBuilder(HtmlExportMixin):
         S = "Motor & Pyramidal"
 
         # ── Fix 1: Eye_Muscles — downstream effector for CN III/VI nuclei ──────
-        # _bi uses CN_III_VI_Nuclei_L/R (ghost nodes that live in island 3).
-        # After fix 3 merges island 3 into island 1, Eye_Muscles_L/R follow.
+        # CN_III_VI_Nuclei is a real midline singleton (no _L/_R variant was
+        # ever add_node_smart'd), so broadcasting from it must use _from_m.
+        # Using _bi here would spawn ghost "CN_III_VI_Nuclei_L/_R" nodes with
+        # no metadata, duplicating the real midline node — exactly the bug
+        # class this project otherwise guards against.
         self.add_node_smart("Eye_Muscles", S, "Peripheral", (45, 580, 320))
-        self._bi("CN_III_VI_Nuclei", "Eye_Muscles",
-                 "Motor Output to Eye", sign=+1, nt="ACh")
-        # Efferent output from the *real* midline CN_III_VI_Nuclei node (the _bi
-        # above wires the _L/_R variants). Broadcasting midline → Eye_Muscles_L/R
-        # gives the midline nucleus its downstream effector so it is not a ghost sink.
         self._from_m("CN_III_VI_Nuclei", "Eye_Muscles",
                      "Oculomotor/Abducens Efferents", sign=+1, nt="ACh")
 
@@ -1659,23 +1708,28 @@ class CnsGraphBuilder(HtmlExportMixin):
 
     def build_cranial_motor_system(self):
         """
-        Cranial nerve motor pathways: corticobulbar control of facial and tongue muscles.
+        Cranial nerve motor pathways: corticobulbar control of facial, tongue,
+        and masticatory muscles.
 
-        M1 projects bilaterally via the corticobulbar tract to CN VII (facial nucleus)
-        and CN XII (hypoglossal nucleus) in the brainstem; each nucleus drives its
-        peripheral muscle group via lower motor neuron efferents.
+        M1 projects bilaterally via the corticobulbar tract to CN VII (facial nucleus),
+        CN XII (hypoglossal nucleus), and the CN V motor nucleus in the brainstem;
+        each nucleus drives its peripheral muscle group via lower motor neuron efferents.
         """
         S = "Motor & Pyramidal"
 
         self.add_node_smart("Facial_Nuc_VII",    S, "Brainstem",  (18, 440, -60))
         self.add_node_smart("Hypoglossal_Nuc_XII", S, "Brainstem", (12, 340, -50))
+        self.add_node_smart("Trigeminal_Motor_Nuc", S, "Brainstem", (22, 400, -55))
         self.add_node_smart("Facial_Muscles",    S, "Peripheral", (50, 700, 350))
         self.add_node_smart("Tongue_Muscles",    S, "Peripheral", (20, 650, 350))
+        self.add_node_smart("Masticatory_Muscles", S, "Peripheral", (40, 680, 340))
 
         self._bi("M1",               "Facial_Nuc_VII",      "Corticobulbar Tract — CN VII",   sign=+1, nt="Glutamate")
         self._bi("Facial_Nuc_VII",   "Facial_Muscles",      "Peripheral Motor Output — CN VII", sign=+1, nt="ACh")
         self._bi("M1",               "Hypoglossal_Nuc_XII", "Corticobulbar Tract — CN XII",   sign=+1, nt="Glutamate")
         self._bi("Hypoglossal_Nuc_XII", "Tongue_Muscles",   "Peripheral Motor Output — CN XII", sign=+1, nt="ACh")
+        self._bi("M1",               "Trigeminal_Motor_Nuc", "Corticobulbar Tract — CN V",    sign=+1, nt="Glutamate")
+        self._bi("Trigeminal_Motor_Nuc", "Masticatory_Muscles", "Peripheral Motor Output — CN V", sign=+1, nt="ACh")
 
     # ── Symmetry enforcement ──────────────────────────────────────────────────
 
@@ -1829,8 +1883,9 @@ class CnsGraphBuilder(HtmlExportMixin):
     TERMINAL_NODES = frozenset({
         # Skeletal / smooth-muscle effectors
         "Target_Muscles", "Eye_Muscles", "Facial_Muscles", "Tongue_Muscles",
+        "Masticatory_Muscles",
         # Endocrine / exocrine gland effectors
-        "Thyroid", "Salivary_Glands",
+        "Thyroid", "Salivary_Glands", "Pineal_Gland",
         # Systemic visceral effector pools (single-compartment)
         "Visceral_Organs", "Heart",
         # Task-requested effector groupings — listed so the guard stays correct

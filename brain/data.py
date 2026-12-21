@@ -34,6 +34,8 @@ MIDLINE = frozenset({
     "Vermis",
     # Spinal CSF space
     "Spinal_Canal",
+    # Unpaired epithalamic endocrine gland
+    "Pineal_Gland",
 })
 
 # ── Node display metadata ─────────────────────────────────────────────────
@@ -102,7 +104,7 @@ NODE_METADATA = {
     "Medullary_Pyramid":        ("Medullary Pyramid", "",
         "Ventral medullary bulge formed by the corticospinal tract just before its partial decussation."),
     "Pyramidal_Decussation":    ("Pyramidal Decussation", "",
-        "Caudal medullary crossing where ~85% of corticospinal fibers decussate to form the contralateral lateral corticospinal tract."),
+        "Caudal medullary crossing where ~80% of corticospinal fibers decussate to form the contralateral lateral corticospinal tract."),
     "Ant_Horn":                 ("Anterior Horn", "",
         "Ventral spinal gray matter containing alpha and gamma motor neurons (lower motor neurons) that directly innervate skeletal muscle."),
     "Target_Muscles":           ("Target Muscles", "",
@@ -139,6 +141,8 @@ NODE_METADATA = {
         "Basal forebrain nuclei rostral to the hypothalamus providing cholinergic and GABAergic pacemaker input to the hippocampus via the fornix; drives hippocampal theta rhythm and is reciprocally innervated by hippocampal efferents."),
     "Habenula":                 ("Habenula", "",
         "Small epithalamic relay above the thalamus linking limbic forebrain (via the stria medullaris) to midbrain monoaminergic centers; its lateral division signals reward omission and negatively regulates dopaminergic and serotonergic tone via the fasciculus retroflexus."),
+    "Pineal_Gland":             ("Pineal Gland", "",
+        "Unpaired midline epithalamic endocrine gland synthesizing and releasing melatonin under sympathetic noradrenergic drive relayed from the suprachiasmatic nucleus via the PVN, spinal cord, and superior cervical ganglion; governs circadian and seasonal entrainment."),
     "PVN":                      ("Paraventricular Nucleus", "PVN",
         "Hypothalamic nucleus integrating autonomic, neuroendocrine, and limbic signals; releases CRH into the hypophyseal portal system."),
     "Supraoptic_Nuc":           ("Supraoptic Nucleus", "SON",
@@ -213,6 +217,10 @@ NODE_METADATA = {
         "Medullary GABAergic interneuron pool driven by the nucleus tractus solitarius; inhibits the rostral ventrolateral medulla to complete the baroreflex negative-feedback arc during blood-pressure elevation."),
     "RVLM":                     ("Rostral Ventrolateral Medulla", "RVLM",
         "Medullary premotor sympathetic nucleus providing tonic glutamatergic drive to spinal preganglionic neurons (IML); its inhibition by the CVLM lowers blood pressure during the baroreflex."),
+    "Chemoreceptors":           ("Carotid Body Chemoreceptors", "",
+        "Peripheral oxygen/CO2/pH-sensitive glomus cells at the carotid bifurcation; afferents via CN IX drive the central chemoreflex that sets ventilatory drive, complementing central medullary CO2 sensors."),
+    "Respiratory_Center":       ("Medullary Respiratory Rhythm Generator", "",
+        "Pre-Bötzinger complex and adjacent ventral/dorsal respiratory groups generating the intrinsic breathing rhythm; integrates chemoreceptor and higher-center input and drives phrenic/intercostal motor output."),
     "Dorsal_Vagus_Nuc":         ("Dorsal Motor Nucleus of Vagus", "",
         "Preganglionic parasympathetic nucleus of CN X projecting to thoracic and abdominal viscera for 'rest and digest' control."),
     "Nucleus_Ambiguus":         ("Nucleus Ambiguus", "",
@@ -332,6 +340,10 @@ NODE_METADATA = {
         "Brainstem motor nucleus of the facial nerve; lower motor neurons directly innervate all ipsilateral muscles of facial expression."),
     "Hypoglossal_Nuc_XII":      ("Hypoglossal Nucleus", "CN XII",
         "Brainstem motor nucleus of the hypoglossal nerve; alpha motor neurons innervate intrinsic and extrinsic tongue muscles for speech and swallowing."),
+    "Trigeminal_Motor_Nuc":     ("Trigeminal Motor Nucleus", "CN V",
+        "Pontine branchial motor nucleus of CN V (mandibular division); lower motor neurons innervate the muscles of mastication and receive monosynaptic jaw-jerk reflex input from the mesencephalic nucleus."),
+    "Masticatory_Muscles":      ("Muscles of Mastication", "",
+        "Temporalis, masseter, and pterygoid muscles innervated by the trigeminal motor nucleus (CN V3); elevate, protrude, and laterally deviate the mandible for chewing."),
     "Facial_Muscles":           ("Facial Muscles", "",
         "Muscles of facial expression (orbicularis oris, zygomaticus, etc.) receiving CN VII commands for communication and emotional display."),
     "Tongue_Muscles":           ("Tongue Muscles", "",
@@ -603,6 +615,7 @@ NODE_NETWORK = {
     "Premotor_Ctx": "SMN", "SMA": "SMN",
     "Facial_Nuc_VII": "SMN", "Hypoglossal_Nuc_XII": "SMN",
     "Facial_Muscles": "SMN", "Tongue_Muscles": "SMN",
+    "Trigeminal_Motor_Nuc": "SMN", "Masticatory_Muscles": "SMN",
     # Cerebellar Network — coordination, timing, motor-error correction.
     "Pontine_Nuclei": "CB", "Cerebellar_Ctx_Motor": "CB",
     "Cerebellar_Ctx_Sensory": "CB", "Dentate": "CB",
@@ -619,6 +632,7 @@ NODE_NETWORK = {
     "RVM": "ANS", "Locus_Coeruleus": "ANS", "Tuberomammillary": "ANS",
     "RF": "ANS", "PAG": "ANS", "PPN_LDT": "ANS",
     "Baroreceptors": "ANS", "CVLM": "ANS", "RVLM": "ANS",
+    "Chemoreceptors": "ANS", "Respiratory_Center": "ANS",
     # CSF / Glymphatic Network — bulk cerebrospinal-fluid production and flow.
     "Choroid_Plexus": "CSF", "Lat_Ventricles": "CSF", "Foramen_Monro": "CSF",
     "Third_Vent": "CSF", "Sylvian_Aq": "CSF", "Fourth_Vent": "CSF",
@@ -637,7 +651,7 @@ NODE_NETWORK = {
     "Pretectal": "DAN", "EW": "DAN", "Ciliary_G": "DAN",
     "Posterior_Commissure": "DAN", "Tectospinal_Tract": "DAN", "TRN": "DAN",
     # Extend LIM — circadian pacemaker and reward/mood neuromodulators.
-    "SCN": "LIM", "VTA": "LIM", "Raphe": "LIM",
+    "SCN": "LIM", "VTA": "LIM", "Raphe": "LIM", "Pineal_Gland": "LIM",
 }
 
 # ── Functional-network display metadata ───────────────────────────────────
@@ -688,11 +702,14 @@ NETWORK_DESCRIPTIONS = {
         "when attention turns outward, and its dysregulation is implicated in "
         "depression, rumination, and Alzheimer's disease.",
     "SN":
-        "The salience network — anchored by the insula and dorsal anterior "
-        "cingulate with amygdala and ventral striatal input — detects the most "
+        "The salience network — anchored by the insula, with amygdala and "
+        "ventral striatal (nucleus accumbens) input — detects the most "
         "behaviorally relevant internal and external events and switches control "
-        "between the default-mode and executive networks. Overactivity biases the "
-        "brain toward threat and underlies anxiety.",
+        "between the default-mode and executive networks. (In fuller models the "
+        "dorsal anterior cingulate is a third anchor alongside the insula; this "
+        "atlas models cingulate cortex as a single undifferentiated Papez-circuit "
+        "node tagged to the default-mode network instead, so it is not included "
+        "here.) Overactivity biases the brain toward threat and underlies anxiety.",
     "ECN":
         "The executive control network — dorsolateral prefrontal cortex with "
         "mediodorsal thalamic and orbitofrontal partners — supports working memory, "
@@ -815,6 +832,7 @@ anatomical_coords = {
     "Thal_Ant":          ( 8, -10,   8),
     "Septal_Nuclei":     ( 6,   8,  -8),
     "Habenula":          ( 5, -18,  14),
+    "Pineal_Gland":      ( 0, -22,  16),
     "PVN":               ( 5,  -2,  -6),
     "Supraoptic_Nuc":    ( 7,  -3,  -7),
     "LHA":               ( 8,  -4, -10),
@@ -854,6 +872,8 @@ anatomical_coords = {
     "Baroreceptors":     (26, -30,  -46),
     "CVLM":              (10, -40,  -46),
     "RVLM":              (12, -37,  -49),
+    "Chemoreceptors":    (24, -28,  -44),
+    "Respiratory_Center":( 8, -41,  -43),
     "Dorsal_Vagus_Nuc":  ( 5, -42,  -44),
     "Nucleus_Ambiguus":  ( 6, -38,  -45),
     "Salivatory_Nuclei": ( 8, -28,  -33),
@@ -922,7 +942,9 @@ anatomical_coords = {
     "Tectospinal_Tract":     ( 7, -24, -50),
     "Facial_Nuc_VII":        (10, -30, -33),
     "Hypoglossal_Nuc_XII":   ( 6, -42, -46),
+    "Trigeminal_Motor_Nuc":  (10, -24, -28),
     "Facial_Muscles":        (32,  22, -32),
     "Tongue_Muscles":        ( 8,  32, -42),
+    "Masticatory_Muscles":   (26,  28, -30),
     "CN_III_VI_Nuclei":      ( 0, -14, -22),
 }

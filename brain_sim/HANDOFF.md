@@ -1,0 +1,2886 @@
+# Handoff — stage 1b (branch `sim-stage-1b`)
+
+**Stage 1 is closed (user decision, 2026-12-21).** H1 failed under the
+locked rule (option D); H2-H4 were not tested. No further checks will be run.
+Stage 2 stays closed until the roadmap is revised. See "Stage 1 — closing" and
+"Stage 1 — closed" at the end.
+
+**Stage 0 is closed (user decision, 2026-12-19): "no atlas advantage found;
+not decided".** See "Stage 0 — closed" at the end. The exploratory
+formation-time check is pre-registered there.
+
+**Stage 1b is closed (user decision, 2026-12-18).** The plateau-timing
+hypothesis stays pre-registered as an open hypothesis and is not run.
+
+Status: **Part A done, Part B unsolved — all approved attempts exhausted**
+(1-3, plus user-approved attempts 4, 5 and 6). **The attempt-5 recipe passes
+on 2 of 7 seeds** (attempt 6 re-ran it on seeds 2-6; 1 of 5 passed). Most
+learners reach 100 % at delays 4-30 and 80-83 % at 35-45 (bar 85 %). Seed 4
+never left the plateau. Attempt 6 was the last approved attempt: nothing
+further was run. Any next step needs the user's decision. See "Attempt 6 —
+result".
+
+Attempt 1 failed, attempt 2 was stopped early by request, attempt 3 ran to
+completion and failed. The proposed response-window decode has since been run
+(see "Response-window decode" below): the comparison is **late, not absent**,
+and seed 0 does encode item 2, late. Follow-up decodes at delays 35-45 put
+seed 0's extra long-delay drop upstream of M1. Nothing is running.
+See "Stage 1b conclusions" (below) and "Cross-delay decode — result" for the latest.
+
+## Stage 0 — atlas vs shuffled wiring (pre-registration, 2026-12-18)
+
+Branch `sim-stage-0`. ROADMAP stage 0: the shuffled-wiring control. User
+decisions of 2026-12-18 are included: interior-only shuffle, an unpaired
+Mann-Whitney test, one attempt, atlas validation deferred.
+
+**Question.** Does the atlas wiring matter for what this model learns? Stage
+1b found that on trained delays about 8 of the 20 lesion-panel groups carry
+the task, and the same 9 cost nothing on every atlas seed. That raises the
+possibility that the specific connectome does no work.
+
+**The control** (`shuffle_sim_graph`, core.py; `train --shuffle-wiring`):
+* **Frozen:** all 36 edges into or out of LGB, MGB and M1 are kept exactly as
+  in the atlas, so how the senses enter and how M1 is driven do not change.
+* **Shuffled:** the 189 interior edges only.
+  * Directed double-edge swaps `a→b, c→d ⇒ a→d, c→b`, only between interior
+    edges of the same sign. These can only create interior edges.
+  * 10 swaps per interior edge (1,890), with the full count enforced.
+* **Kept:**
+  * each region's in- and out-degree per sign class;
+  * each edge's source transmitter;
+  * the edge count and so the weight count;
+  * the 92 regions.
+* **Rules:** no self-loops or duplicate edges. The atlas pruning rule must
+  still hold (every region on an LGB/MGB→M1 path), or the shuffle is redrawn.
+* **Seeds:** wiring seed = training seed. Weight init and data stream are
+  seeded as for the atlas model with the same seed.
+* **How much changes:** 21-32 of the 189 interior atlas edges survive per seed.
+* **Tests:** 10 test this (44 tests pass), including frozen edges identical,
+  degrees per sign, no duplicates, determinism, weight count, and checkpoint
+  reload.
+
+**Known structural differences** (`_runs/stage0/graph_metrics.txt`;
+descriptive, not pass/fail):
+
+| wiring | min hops LGB/MGB→M1 | mean hops input→M1 | reciprocity |
+|---|---|---|---|
+| atlas | 4 | 4.50 | 0.267 |
+| shuffles 0-6 | 3-4 | 3.88-4.50 | 0.062-0.107 |
+
+With frozen terminal edges there is no direct sensory → M1 shortcut, and path
+lengths are close to the atlas. The shuffle still removes most of the
+reciprocal pairs that the atlas's symmetry enforcement built in.
+
+**Arms:**
+* **Atlas:** a5_s0, a5_s1, a6_s2-a6_s6.
+  * These are existing runs with the attempt-5 recipe.
+  * Their 1024-trial evals reproduce exactly under the current code
+    (`_runs/stage0/atlas_recheck/`).
+  * Lesion maps at 256 trials: `a5_lesion_s*.log`, `a6_lesion_s*.log`.
+* **Shuffled:** seeds 0-6, the identical recipe plus `--shuffle-wiring`:
+  `train --seed S --steps 6000 --lr 3e-3 --adaptation --schedule hold --hold 900 2500 3e-4 1000 --checkpoint-every 500 --shuffle-wiring`.
+  * Each seed then gets `eval --trials 1024` and `lesion --trials 256`.
+  * Seeds 0-6 avoid the seeds 7-16 reserved for the open plateau-timing test.
+* **Hardware differs** (7 processes × 2 threads; the atlas arm ran 2 × 8 and
+  5 × 3). This changes only floating-point order.
+
+**Prediction: no atlas advantage.**
+* The shuffled arm reaches match accuracy at 4-30 and 35-45 similar to the
+  atlas arm.
+* Its lesion cost is concentrated in a similar number of panel groups.
+* The reasoning: most atlas regions already do no measurable work, and the
+  inputs, the outputs and their connections are unchanged.
+
+**Primary test:** two measures, Bonferroni α = 0.025 each.
+* The measures are **match at 4-30** and **match at 35-45**, from the
+  1024-trial evals.
+* **Exact two-sided Mann-Whitney, 7 atlas vs 7 shuffled, unpaired.** Pairing
+  by seed number is arbitrary: the twins' weights land on different
+  connections.
+* **Effect size:** median(atlas) − median(shuffled), with a bootstrap 95 % CI
+  (10,000 resamples of each arm independently, percentile method, fixed seed).
+  It is always reported.
+
+**Bars and verdicts**, for each measure:
+* **"atlas better"** if p < 0.025 and the effect is > 0;
+* **"shuffled better"** if p < 0.025 and the effect is < 0;
+* otherwise **"no detectable difference"**;
+* **"uninformative"** if either arm has fewer than 7 seeds (crashes).
+
+**Power:** the smallest possible p is 2/3432 ≈ 0.0006, so a difference can be
+detected without unanimity. Ties lower the power. Five atlas seeds sit at
+exactly 100.0 % at 4-30, so a shuffled arm that is also mostly at 100 % cannot
+differ there. The test can only refute "no atlas advantage". "No detectable
+difference" leaves the prediction **not refuted**, never "supported"; the
+effect and its CI show how large a difference is still compatible.
+
+**Secondary** (descriptive only, no bar):
+* pass rate under the full acceptance rule (atlas 2/7);
+* how many seeds leave the plateau, and when;
+* lesion concentration: the number of panel groups whose lesion costs ≥ 8
+  points on any task, and on match.
+  * Region names mean little for interior regions of a shuffled graph, so
+    concentration is compared, not region identity.
+  * Atlas: 8-9 on any task, 7-8 on match, on all 7 seeds.
+* the graph measures above.
+
+**Known biases:**
+* **Towards the atlas:** the recipe was tuned over six attempts on the atlas
+  network only.
+* **Towards the shuffle:** none structural is known after freezing. It has
+  less reciprocity, whose direction of effect is unknown.
+
+Neither is corrected. Both are stated in the result.
+
+**Attempts and stop rule:**
+* **One approved attempt** for stage 0 (user decision).
+* **Crashes:** a seed whose training exits non-zero is retried **once** from
+  scratch, and this is logged. A seed that crashes twice is reported as
+  crashed. A later session fixes only the crash and reruns that seed. Nothing
+  else is rerun or extended.
+* No partial checkpoint is scored.
+* Whatever the result, Stage 0 then stops for written conclusions before
+  stage 1.
+* **Atlas validation against real data:** deferred until after stage 0 (user
+  decision).
+
+**Unattended pipeline** (`brain_sim/scripts/stage0_weekend.sh`, under
+`caffeinate -i -s` (on mains power, lid open), durable venv
+`~/.venvs/brain_sim`):
+* train → eval → lesion → `stage0_analyse.py`;
+* a read-only reviewer (`claude -p --agent reviewer`, tools Read/Grep/Glob);
+* an automated, clearly marked section appended to HANDOFF;
+* commit of HANDOFF.md only, and a push to `origin sim-stage-0` only.
+
+It refuses to run off that branch or with any uncommitted, staged or
+untracked change under `brain_sim/`. A passphrase prompt makes the push fail
+instead of hanging. Do not edit the script while it runs.
+
+**Expected duration:** about 10-11 hours. The measured rate is 6.0 s/step
+per process with 7 processes at 2 threads each (`_runs/stage0/bench_concurrent.txt`).
+Benchmark (s/step, batch 64, one process alone, 3 / 8 threads; the default
+stays 32 units):
+* 32 units: 0.98 / 0.84;
+* 64 units: 2.65 / 2.38;
+* 128 units: 8.51 / 7.14.
+
+## Stage 1b conclusions (2026-12-18)
+
+**Established** (measured directly, pre-registered or replicated across seeds):
+* **Part A is solved** (since attempt 1): silence before "go" and on catch
+  trials ≥ 99 % at delays 4-30 and 35-45 on every checkpoint evaluated.
+* **No attempt meets the match bar.**
+  * Attempts 1 and 3-6 failed it; attempt 2 was stopped.
+  * The best recipe (attempt 5: from scratch, 6000 steps, hold schedule,
+    adaptation on) passes on **2 of 7 seeds** (1024-trial evals).
+* **Two difficulties, not one:**
+  * **Leaving the training plateau.** s4 stays at 64 % at 4-30 and s3 reaches
+    only 85.2 %.
+  * **Generalising to the unseen 35-45.** 5 of 7 seeds reach 100 % at 4-30,
+    but only 2 reach 85 % at 35-45.
+* **Training has a plateau** at post-go loss ≈ 0.243, where match is at chance
+  between its two candidates.
+  * Every seed entered it.
+  * Between the entered marker (EMA < 0.26) and the left marker (EMA < 0.20)
+    lie 200-2,330 steps. The left marker lags the real departure by about
+    100-250 steps.
+  * Some seeds never left within their step budget: a1 s0/s1, a3 s1, a6 s4.
+* **Attempt 1's conclusion is refuted.** It said "more steps cannot create a
+  comparison the architecture never forms". The same architecture forms it
+  (a4 s0 at 98 % on 4-30, a5 s1 at 93.4 % on 35-45). Its evidence, a
+  probe-window decode, reads near chance even in a3_s0 at 81 % behaviour, so
+  "the representation did not move" was a wrong-window reading.
+* **The comparison is not absent.** The early "absent" reading came from
+  decoding the probe window. Same/diff is completed after the probe, starting
+  at about probe step 3-6. Some seeds are already above chance within the
+  probe window (a5 s1 72.7 %, a4 s0 85 % at step 5, a6 seeds about 60 %).
+* **Item 1 drifts across delay ranges** in every seed measured, passing seed 5
+  included. Drift alone does not cause the 35-45 failure.
+* **35-45 errors are same/different swaps**, never item answers (seeds 2, 5,
+  6).
+* **On trained delays, a5_s0, a5_s1 and a4_s0 run the task through a small
+  sub-network:** sensory relays, sensory cortices, TA, PFC, TRN, and partly
+  Parietal.
+  * Thalamic MD and VA/VL, basal ganglia, cerebellum, hippocampus, amygdala
+    and all four neuromodulatory nuclei cost nothing.
+  * Premotor+SMA costs nothing in those three but cost half the match score
+    in a3_s0, so the route changes across checkpoints.
+  * The "connectome-constrained" claim is weak in practice.
+* **Evaluation is deterministic** since the hash fix. Before it, repeated
+  evals were independent samples.
+
+**Suggestive only** (few seeds, correlational, marginal or post hoc):
+* **Readout drift (type undetermined)** accounts for the gap between decode
+  and behaviour in failing seeds 2 and 6. Seed 5 shows neither the gap nor the
+  drift. It rests on three seeds, seed 2 marginal: a lag in seed 2, a steady
+  gap in seed 6.
+* **Early comparison (C)** correlates with 35-45 (rho 0.93, n = 6), but it
+  depends on seed 3, which only just cleared the inclusion gate, and it does
+  not separate passing seed 5 from failing seeds 2 and 6.
+* **Plateau timing (PT):**
+  * Both passing seeds left the plateau before the lr hold; all four other
+    learners left during it.
+  * Found post hoc (p = 1/15).
+  * Pre-registered, not run; a test with 10 new seeds can confirm only a
+    near-perfect split.
+* **Attempt 1 was probably still on the plateau** (post-go loss 0.243-0.251
+  to step 3000). No response-window decode was run on a1, and every later
+  escape also had adaptation. So whether more steps alone would have escaped
+  is unknown.
+* **Where the shortfall sits differs by seed:**
+  * upstream for a5 s0 (TA ≈ PFC ≈ M1 ≈ behaviour ≈ 80 %);
+  * for a4 s0, partly between PFC/premotor and M1, plus a gap between M1 and
+    behaviour (decode 78.1 vs behaviour 70.3 on that pass; a late component
+    with no offset);
+  * after M1's state for a6 s2 and s6.
+
+  There is no single bottleneck.
+
+**Failed or unresolved:**
+* **Item-1 retention (R)** as the explanation for pass vs fail: untestable.
+  R is at ceiling on 6 of 7 seeds.
+* **Adaptation's contribution:** untested. No run without adaptation used the
+  long schedule.
+* **Attempt 1** (3000 steps): 50.5-53.7 %.
+* **Attempt 2** (curriculum): stopped at step 400; inconclusive.
+* **Attempt 3** (adaptation, OneCycle):
+  * s0 81 / 68 (256 trials); best estimate 83.7 / 68.4 (4096 trials);
+  * s1 56 / 53, never left the plateau.
+* **Attempt 4** (a3_s0 continued, lr raised again): deciding eval 98.0 / 75.5;
+  best estimate 97.9 / 75.5 (4096 trials). Failed at 35-45.
+* **Attempt 5** (hold schedule, 2 seeds): s0 100 / 82.4 failed, s1 100 / 93.4
+  passed.
+* **Attempt 6** (same recipe, seeds 2-6): 1 of 5 passed.
+* **The prediction "both attempt-5 seeds fail at 35-45"** was wrong (seed 1
+  passed).
+* **The attempt-5 reading "the limit is upstream"** does not generalise
+  beyond a5 s0.
+
+## Part A — waiting for "go": solved
+
+Delays are now drawn uniformly from 4–30, and 15 % of trials are catch trials
+where the "go" never arrives and the correct behaviour is silence throughout
+(`brain_sim/tasks.py`). Evaluation covers unseen delays of 35–45.
+
+Attempt 1 (3000 steps), both seeds, fresh trials:
+
+| delays | now | recall | silence before "go" | catch |
+|---|---|---|---|---|
+| 4–30 (trained) | 100 % | 100 % | 100 % | 100 % |
+| 35–45 (unseen) | 100 % | 100 % | 100 % | 100 % |
+
+Catch trials are what did it. The 1000-step baseline (`_runs/base0.log`) stayed
+silent through **0 %** of catch trials and only 49 % of pre-"go" steps at
+delays 35–45 — it was timing the delay, not listening for the cue. The same
+setup at 3000 steps is at 100 % on both.
+
+## Part B — match: diagnosis, then attempt 1
+
+### Diagnosis (ridge decoder, held-out half of 512 match trials, probe window)
+
+Baseline, seed 0:
+
+| region | item 1 | item 2 | same/diff |
+|---|---|---|---|
+| Temporal_Assoc | 100.0 % | 46.1 % | 49.2 % |
+| PFC | 99.6 % | 45.3 % | 52.3 % |
+| M1 | 90.6 % | 36.3 % | 50.4 % |
+| *chance* | *12.5 %* | *12.5 %* | *50.0 %* |
+
+**Where the information is lost:** not in memory. Item 1 — the *remembered*
+one — is held essentially perfectly all the way into M1. Item 2, which is on
+screen at that very moment, only reaches 36–46 %. Same/different is at exact
+chance everywhere, so the comparison is never computed at all.
+
+> **Correction (response-window decode):** the probe window (6 steps from probe
+> onset) mostly sampled activity from before item 2 had arrived through the
+> leaky multi-hop graph. Item 2 at ~45 % is also no higher than an item-1-only
+> code would give, since on 52 % of trials item 2 *is* item 1. The
+> over-holding / crowding story below is therefore unsupported.
+
+The network over-holds rather than forgets: the recurrent latch that makes
+`recall` work at 100 % is the same thing crowding out the second stimulus, and
+with item 2 only half-represented there is nothing solid to compare against.
+
+### Attempt 1 — 3000 training steps: FAILED
+
+`match` = 51.9 % (seed 0) and 53.7 % (seed 1) on trained delays; 51.9 % and
+50.5 % at 35–45. Bar is 85 %; binary chance is 50 %.
+
+Re-running the diagnosis on the 3000-step checkpoints (`_runs/a1_decode.txt`)
+shows the representation did not move at all:
+
+| seed | region | item 1 | item 2 | same/diff |
+|---|---|---|---|---|
+| 0 | Temporal_Assoc / PFC / M1 | 99.6 / 100.0 / 81.2 % | 46.9 / 43.8 / 30.9 % | 45.7 / 43.8 / 48.4 % |
+| 1 | Temporal_Assoc / PFC / M1 | 100.0 / 99.6 / 73.4 % | 43.0 / 43.0 / 29.7 % | 52.0 / 47.7 / 50.8 % |
+
+This is not underfitting. More gradient steps cannot create a comparison the
+architecture never forms.
+
+### Attempt 2 — curriculum: STOPPED EARLY, inconclusive
+
+Stopped by request at **step 400 / 3000** on both seeds, with the curriculum
+ceiling still at delay ≤ 11 of 30. In-batch `match` was 42.9 % on both seeds.
+
+**No checkpoint exists.** `train()` only calls `save_checkpoint` after the final
+step, so killing the run discarded the weights. Only the logs survive
+(`_runs/a2_s0.log`, `_runs/a2_s1.log`). To resume this attempt it must be
+re-run from scratch.
+
+The reasoning for dropping it: curriculum targets *delay length*, but match
+fails just as hard on short trained delays as on long ones, so the delay is not
+what is breaking it.
+
+## Attempt 3 — activity-dependent adaptation: FAILED (run complete)
+
+| seed | match, delays 4-30 | match, delays 35-45 |
+|---|---|---|
+| 0 | 81.0 % | 68.1 % |
+| 1 | 56.0 % | 53.2 % |
+
+256 trials per task. On 1024 trials (`_runs/a3_eval1024.txt`, run later) seed 0
+is 85.3 % at 4-30 and 70.0 % at 35-45. Those are the better estimates.
+
+Bar is 85 % on both seeds and at both delay ranges. The best estimate (4096
+trials, deterministic eval, `_runs/a3_eval4096.txt`) puts seed 0 at 83.7 % at
+4-30 and 68.4 % at 35-45, below the bar at both; the verdict is unchanged; seed 1 barely moved off chance. Part A
+was unaffected — still 100 % on now, recall, silence and catch at both delay
+ranges, both seeds.
+
+Adaptation did help the *silence* behaviour markedly: pre-"go" loss hit 0.000 by
+step 2000 and was already 0.013 at step 1000, against 0.372 for the 1000-step
+baseline without it.
+
+But it did **not** do the thing it was chosen for. Item 2 is unchanged
+(`_runs/a3_decode.txt`):
+
+| seed | region | item 1 | item 2 | same/diff |
+|---|---|---|---|---|
+| 0 | Temporal_Assoc / PFC / M1 | 98.8 / 98.8 / 83.2 % | 45.3 / 40.6 / 29.3 % | 52.0 / 48.4 / 45.7 % |
+| 1 | Temporal_Assoc / PFC / M1 | 93.4 / 100.0 / 70.7 % | 45.3 / 46.1 / 28.9 % | 52.3 / 46.1 / 46.5 % |
+
+Item 2 sits at 40-46 % in cortex, within noise of attempt 1's 43-47 %. The
+hypothesis — that suppressing the units holding item 1 would let item 2 through
+— is not what happened.
+
+> **Correction:** attempt 3's rationale rested on the probe-window diagnosis,
+> which the response-window decode shows was measuring the wrong moment.
+
+One genuinely informative detail: seed 0 reached 81 % match accuracy while
+same/different was still at chance *in the probe window*. So whatever comparison
+it does manage is formed later, during the response window, not at probe time.
+A future attempt should move the decoder to the response window before assuming
+the comparison is absent rather than merely late.
+
+### Lesion sweep on the best checkpoint (`a3_s0`, 96 trials/task)
+
+Only the rows that move; everything else is within noise of intact.
+
+| lesion | now | recall | match |
+|---|---|---|---|
+| intact | 100.0 % | 100.0 % | 87.7 % |
+| Aud_Cortex | 100.0 % | 100.0 % | 12.3 % |
+| Temporal_Assoc | 100.0 % | 100.0 % | 12.3 % |
+| PFC | 13.6 % | 8.6 % | 23.5 % |
+| Premotor + SMA | 100.0 % | 100.0 % | 38.3 % |
+| TRN | 100.0 % | 98.8 % | 38.3 % |
+| LGB | 17.3 % | 13.6 % | 56.8 % |
+| V1 | 19.8 % | 16.0 % | 61.7 % |
+| MGB | 81.5 % | 53.1 % | 30.9 % |
+| Parietal_Assoc | 76.5 % | 69.1 % | 65.4 % |
+
+Note the intact row reads 87.7 % here against 81.0 % in the headline eval — 96
+trials/task versus 256, i.e. sampling noise. The 1024-trial eval
+(`a3_eval1024.txt`) gives 85.3 % at 4-30 and 70.0 % at 35-45. Treat those as
+the figures; 81.0 % and 87.7 % are smaller-sample estimates.
+
+Striatum, GPi, Thal_MD, Thal_VA/VL, hippocampus, amygdala, cerebellar cortex and
+all four neuromodulatory nuclei still cost ≤ 6 % on every task. Unlike stage 1a,
+though, the match task is no longer carried by the visual chain alone:
+Temporal_Assoc and Aud_Cortex are now each individually fatal to it (match drops
+to the 12.3 % floor), and TRN and premotor/SMA cost half of it.
+
+### All three attempts have failed
+
+Per the brief: stop and report. Thresholds were not lowered and no fourth idea
+was tried.
+
+### Proposed next step: decode the response window on `a3_s0`
+
+Before anything else is tried, settle whether the comparison is *absent* or
+merely *late*. Seed 0 answers `match` correctly 81 % of the time while
+same/different is at chance in the probe window — those two facts cannot both
+describe the same moment, so the comparison must be forming after the probe.
+
+The diagnostic is cheap and needs no training run: `probe_time_decoding` in
+`brain_sim/diagnose.py` currently averages rates over
+`events["probe_on"]:events["probe_off"]`. Point that slice at the scored
+response window instead (`events["scored_on"]:events["go_off"]`) and re-run it
+on `_runs/a3_s0.pt`.
+
+Two outcomes, both decisive:
+
+* **same/different jumps in the response window** — the comparison exists and is
+  simply late. The problem is then timing and read-out, not representation, and
+  the probe-window diagnosis that motivated attempts 1-3 was measuring the wrong
+  moment all along.
+* **it stays at chance everywhere** — the 81 % is coming from something other
+  than a genuine comparison (for instance item-1 statistics leaking into the
+  answer), and that is worth understanding before any further mechanism is bolted
+  on.
+
+Either way this costs one minute of CPU and should precede any new 45-minute
+training run.
+
+## Response-window decode (`_runs/a3_timecourse_s0.txt`, `_s1.txt`)
+
+```bash
+python -m brain_sim.run decode --ckpt brain_sim/_runs/a3_s0.pt --timecourse
+```
+
+`decode --timecourse` (`match_timecourse` in `diagnose.py`) runs one
+noise-seeded pass over 512 match trials and gives: probe- and response-window
+decodes, a step-by-step decode from probe onset, behaviour rebuilt from the
+same pass, a label-shuffled control and a ridge sweep. No training.
+
+**Pipeline check passes.** The answer is a linear read-out of M1 averaged over
+the scored window, so M1 same/diff there must match behaviour: 82.0 % vs
+80.9 % (s0), 55-59 % vs 57.4 % (s1). Shuffled controls are 44-55 %, so the
+noise band is about ±5 points.
+
+| seed | window | same/diff TA / PFC / M1 | behaviour, same trials |
+|---|---|---|---|
+| 0 | probe | 51.6 / 44.9 / 46.9 % | 80.9 % |
+| 0 | response | 94.1 / 91.4 / 82.0 % | |
+| 1 | probe | 50.4 / 46.9 / 48.4 % | 57.4 % |
+| 1 | response | 75.8 / 66.8 / 55.1 % | |
+
+* **The comparison is late, not absent**, in both seeds: same/diff is at chance
+  through the probe and rises from about step 5-6 after probe onset, in
+  Temporal_Assoc first, then PFC, then M1. This is the first of the two outcomes
+  listed above. The probe-window diagnosis behind attempts 1-3 measured the
+  wrong moment, most simply because the signal takes several leaky hops to arrive.
+* **Both seeds lose information between association cortex and M1**: s0 goes
+  94 → 82 %, s1 goes 76 → 55-59 %. s1 is also weaker upstream. In s0,
+  Temporal_Assoc has levelled off at 89-92 % from step 13 and M1 at 82-84 %, so
+  the step-by-step data do not support "s0 just needs more time".
+* The size of the effect is not replicated across seeds (TA 94 vs 76 %), only
+  its direction.
+
+### Follow-up 1 — is item 2 itself encoded? (`_runs/a3_timecourse_v2_s*.txt`)
+
+Plain item-2 decoding is contaminated, because on same trials (52 %) item 2 *is*
+item 1. The main measure is therefore **item 2 on different trials only**
+(`it2|diff`). There an item-1-only code tops out at 1/7 = 14 %. The empirical
+null is about 11-21 %: steps 0-2, before item 2 reaches cortex, and the probe
+window. The v2 run reproduces every number of the first run exactly.
+
+| seed | region | it2\|diff, response window, ridge 0.01 / 1 / 10 | it2-grp, response window (ridge 1) |
+|---|---|---|---|
+| 0 | Temporal_Assoc | 51.2 / **56.9** / 47.2 % | 37.5 % |
+| 0 | PFC | 39.0 / **35.8** / 30.1 % | 26.2 % |
+| 0 | M1 | 20.3 / **18.7** / 15.4 % | 13.7 % |
+| 1 | Temporal_Assoc | 42.3 / **30.9** / 23.6 % | 28.5 % |
+| 1 | PFC | 26.8 / **23.6** / 24.4 % | 21.1 % |
+| 1 | M1 | 17.1 / **17.1** / 18.7 % | 15.6 % |
+
+* **s0 encodes item 2, late**: in Temporal_Assoc it rises from 23 % at step 7
+  to 63 % at step 18. It is weaker in PFC and barely present in M1, which only
+  needs same/diff.
+* **s1 has a weak late item-2 code in TA.** s1 PFC (23.6-26.8 %) is within
+  1-2 SE of its own probe-window control (17-21 %): weak and marginal, not
+  claimed as a code.
+* `it2-grp` decodes item 2 after subtracting the (item 1, same) group means.
+  That leaves same trials at ~12.5 %, so it is a diluted version of `it2|diff`
+  that agrees with it, not independent evidence, and not on the same scale.
+
+### Follow-up 2 — delays 35-45 (`_runs/a3_timecourse_long_s*.txt`)
+
+```bash
+python -m brain_sim.run decode --ckpt brain_sim/_runs/a3_s0.pt --timecourse --delay 35 45
+```
+
+Seed 0, same 512-trial design (behaviour 64.1 % on this pass vs 68.1 % in the
+256-trial eval, about 1 SE apart):
+
+| delays | same/diff TA, ridge 0.01/1/10 | PFC same/diff | M1 same/diff | behaviour (held-out) | TA item 1 at probe onset |
+|---|---|---|---|---|---|
+| 4-30 | 94.1 / 91.0 / 89.5 % | 91.4 % | 82.0 % | 80.9 % | 99 % |
+| 35-45 | 78.1 / 75.4 / 71.5 % | 73.4 % | 65.2 % | 63.3 % | 100 % |
+
+* **The extra drop at long delays is already present in Temporal_Assoc.** The
+  TA → M1 loss is about the same at both delay ranges (94 → 82 % vs 78 → 65 %).
+  So what long delays add is upstream, not in the read-out.
+* Item 1 is fully present in TA at probe onset, so the delay itself does not
+  erase it. **Not settled:** whether the drop comes from item 1 being lost in TA
+  during the comparison steps or from the comparison itself. TA item 1 falls
+  96 → 79 % over steps 6-13 at long delays, against 97 → 89 % at trained delays,
+  over exactly the steps where same/diff forms.
+* Observation only: at long delays TA item 2 is higher (it2|diff 79 % vs 57 %)
+  while TA item 1 decays faster after the probe (100 → 71 % vs 99 → 87 % by
+  step 19). PFC keeps item 1 at 89-94 %.
+* **s0 only, unreplicated.** s1 is at chance behaviourally at 35-45 (49.6 %
+  held-out; TA same/diff 60-64 %, M1 45-50 %), so it neither supports nor
+  contradicts this.
+
+### Follow-up 3 — lost or drifted? (`_runs/a3_crossdelay_s*.txt`)
+
+```bash
+python -m brain_sim.run decode --ckpt brain_sim/_runs/a3_s0.pt --cross-delay
+```
+
+Item-1 and same/diff decoders, single steps, ridge 1. All are scored on the same
+held-out long-delay trials. `within` is fitted on 35-45. `cross` is fitted on
+4-30. `cross_rc` is cross with each pass re-centred on its own mean, so a plain
+offset cannot pass for a change of format. The two passes share trial and noise
+seeds (asserted). Pre-registered: the primary figure is the average over steps
+6-13 from probe onset, and drift needs within − cross_rc ≥ 10 points. As a
+reproduction check, the same/diff `trained` and `within` rows match the
+time-course files exactly.
+
+Seed 0, steps 6-13:
+
+| region | var | trained (4-30) | within | cross | cross_rc | within − cross_rc |
+|---|---|---|---|---|---|---|
+| Temporal_Assoc | item 1 | 93.9 % | 87.5 % | 58.5 % | 63.0 % | **+24.4** |
+| PFC | item 1 | 98.7 % | 98.9 % | 50.4 % | 58.5 % | **+40.4** |
+| M1 | item 1 | 77.5 % | 77.8 % | 22.2 % | 33.4 % | **+44.4** |
+| Temporal_Assoc | same | 83.6 % | 69.7 % | 61.7 % | 64.5 % | +5.3 |
+| PFC | same | 71.8 % | 65.5 % | 59.4 % | 60.4 % | +5.1 |
+| M1 | same | 56.4 % | 54.0 % | 49.6 % | 51.4 % | +2.6 |
+
+* **At long delays item 1 has drifted, not been lost** (s0). Each region holds
+  it as well as at trained delays when read with its own decoder, but the
+  trained-delay code reads it poorly. PFC cross_rc is 51 % at probe onset
+  against 100 % within. In TA, item 1 is *also* partly lost after the probe
+  (within 96 → 77 % over steps 6-13).
+* **The same/diff format is stable** (below the bar). The comparison is weaker at
+  long delays but read the same way. That it is weaker *because* item 1 drifted
+  is a correlation, not shown.
+* **Whether drift is gradual inside 4-30 is not settled.** The binned "trained"
+  scores use a decoder fitted on all of 4-30, so they cannot measure it. s1 TA
+  bins already fall to 70.8 % at 22-30.
+* s1, reported only: TA item 1 drifts (+28.6), PFC much less (cross 87.7 %,
+  +12.5). Drift does not explain s1, which fails at trained delays too.
+
+### Training logs: both seeds sat on the same plateau
+
+Post-go loss in `_runs/a3_s1.log` is flat at 0.24-0.25 from step 1250 to 3000.
+`a3_s0` sits on the same ~0.243 plateau until about step 2450. It then falls to
+0.14-0.17 by steps 2800-3000 while OneCycle anneals the learning rate to ~0.
+Seed 0's 81 % is therefore an escape still under way when training stopped.
+Seed 1 is not unstable; it never escaped. Attempt 1 (no adaptation, 3000
+steps) never escaped either. In-batch `match`/`now`/`recall` percentages in the
+logs appear to count catch trials as errors, so use the loss columns, not those.
+
+### User decisions (2026-12-18)
+
+1. **The 85 % match bar applies at delays 35-45 too.** No change to the
+   acceptance test, and training on delays up to 45 is not approved. Note: perfect
+   transfer to M1 alone could reach only TA's 75-78 % at 35-45.
+2. **Approved as attempt 4:** continue `a3_s0` with the learning rate raised
+   again, after verifying that `train()` resumes correctly. No other fixes.
+
+Before attempt 4, three training-free diagnostics:
+1. drift within the trained range (fit on 4-21, score on 22-30; fit on 4-12,
+   score on 13-21);
+2. a Premotor/SMA decode, to find which link between regions loses same/diff;
+3. the cross-delay decode on `a1_s0.pt` (no adaptation).
+
+**Pre-registered reading (written before any of these were run):**
+
+* **Diagnostic 1:** three pairings, on a3_s0 (primary) and a3_s1 (reported
+  only): 4-21 → 22-30, 4-12 → 13-21, and gap-matched 4-17 → 22-30. The last
+  mirrors 4-30 → 35-45: a 4-delay unseen gap and a 9-delay span. The deciding
+  rows are item 1 in TA and PFC, steps 6-13. "Continuous" needs
+  within − cross_rc ≥ 10 in both, "break" needs < 10 in both, and anything else
+  is "mixed". The gap-matched pair decides; the other two describe. A `within`
+  near the floor makes the bar unreachable: "untestable", not "no drift".
+* **Diagnostic 2:** same/diff in the response window and as the steps 6-13
+  average, read the same way in TA, PFC, Premotor, SMA and M1. M1 is a pipeline
+  check. The tracts are not a simple chain: PFC projects to M1 directly as well
+  as to Premotor and SMA, and TA reaches none of the three directly. A drop at a
+  node is correlational.
+* **Diagnostic 3:** a1_s0 differs from a3_s0 both in lacking adaptation and in
+  never having learned match. "a1 also drifts" would mean drift does not need
+  adaptation, not that drift is unrelated to the failure. A low `within` means
+  untestable.
+* **Attempt 4 stays as approved** whatever these show. A different change
+  suggested by the results goes back to the user.
+
+### Diagnostic results
+
+All TA/PFC/M1 rows and behaviour in the premotor files are identical to the
+earlier time-course files.
+
+**D1 — drift inside the trained range** (`_runs/a3_drift_*_s*.txt`). Item 1,
+steps 6-13, within − cross_rc (within level in brackets):
+
+| pairing | s0 TA | s0 PFC | s1 TA | s1 PFC |
+|---|---|---|---|---|
+| **4-17 → 22-30 (gap-matched, decides)** | **+22.1** (98.2) | **+36.6** (99.6) | +17.6 (87.2) | +3.0 (100) |
+| 4-21 → 22-30 | +17.1 (98.2) | +23.9 (99.6) | +15.5 (87.2) | +1.8 (100) |
+| 4-12 → 13-21 | +13.7 (98.2) | +5.0 (99.8) | +10.8 (91.8) | +0.0 (100) |
+| *4-30 → 35-45, for reference* | *+24.4 (87.5)* | *+40.4 (98.9)* | *+28.6 (80.9)* | *+12.5 (99.6)* |
+
+* Pre-registered verdict: s0 is **continuous**: the item-1 code drifts with
+  delay inside the trained range, by about as much as out to 35-45. The
+  baselines differ (fit 4-17 vs 4-30), so "as much" is approximate. s1 is
+  **mixed** (PFC hardly drifts). Same/diff stays under the bar in every pairing.
+* **So drift alone does not explain the long-delay drop.** Drift of equal size
+  goes with same/diff working at 22-30 (TA within 86.1 %) and failing at 35-45
+  (69.7 %). What does separate the two is item-1 *loss* in TA: within 98.2 % at
+  22-30, 87.5 % at 35-45. A trained comparison coping with drift it has seen and
+  extrapolating beyond it is also allowed, but not shown.
+
+**D2 — where same/diff is lost** (`_runs/a3_premotor_*.txt`). The response window
+is the readout: over steps 6-13 Premotor, SMA and M1 are still rising, so a drop
+there is mostly delay. Same/diff, response window:
+
+| run | TA | PFC | Premotor | SMA | M1 (= behaviour) |
+|---|---|---|---|---|---|
+| s0, 4-30 | 94.1 % | 91.4 % | 84.0 % | 78.5 % | 82.0 % |
+| s0, 35-45 | 78.1 % | 73.4 % | 64.5 % | 67.2 % | 65.2 % |
+| s1, 4-30 | 75.8 % | 66.8 % | 51.6 % | 49.2 % | 55.1 % |
+
+Part of same/diff is lost between PFC and the premotor stage, in the same
+direction in all three. That is the best-replicated finding so far, but it is
+modest in s0 (about 7 points against a ±5 band). It is correlational, and not a
+strict chain, since PFC also projects to M1 directly.
+
+**D3 — a1_s0, no adaptation** (`_runs/a1_crossdelay_s0.txt`): TA +11.6 (within
+74.7), PFC +9.0 (within 98.3), so **mixed**. Drift is much smaller in PFC
+without adaptation (+9 vs +40), but TA still drifts. Confounded as noted: a1
+never learned match. a1's PFC item 1 also decays at 35-45 (within 100 → 84 over
+steps 0-19).
+
+## Attempt 4 — continue a3_s0 with the learning rate raised again
+
+Approved by the user. Resume verified: `test_train_init_resumes_exact_weights`,
+and on a3_s0 a 0-step resume gives bit-identical weights and logits.
+
+```bash
+python -m brain_sim.run train --seed 0 --init brain_sim/_runs/a3_s0.pt \
+    --steps 1500 --lr 5e-4 --out brain_sim/_runs/a4_s0.pt > brain_sim/_runs/a4_s0.log
+python -m brain_sim.run eval --ckpt brain_sim/_runs/a4_s0.pt --trials 1024
+```
+
+**Pre-registered before the run:**
+* **Peak learning rate 5e-4**, not 1e-3. In `a3_s0.log`, s0 sat on the 0.243
+  post-loss plateau at rates 1e-3 → 5e-4. It first dipped at about 4e-4 and
+  descended at ≤ 1.5e-4. OneCycle(5e-4) warms up from 2e-5 over 450 steps and
+  then anneals. Fresh Adam (no optimiser state was saved), data seed 10001.
+  1500 steps. Final weights only, no intermediate checkpoints, and the run must
+  not be killed.
+* **Decided by the 1024-trial eval:** match ≥ 85 % at delays 4-30 **and** 35-45,
+  with now, recall, silence and catch ≥ 95 % at both. The 256-trial eval that
+  `train()` prints is reported alongside.
+* **Scope:** seed 0 only. A pass reads "s0 meets the bar, unreplicated;
+  acceptance not met", since the bar is on both seeds. Whether to run s1 is the
+  user's call.
+* **Expectation:** even perfect transfer to M1 reaches only TA's 75-78 % at
+  35-45, so passing there needs TA itself to improve. A fail at 35-45 is the
+  likely outcome, and it is a result, not a reason to add steps.
+* Afterwards: `decode --timecourse` at both delay ranges on a4_s0, for HANDOFF.
+
+### Attempt 4 — result: FAILED at 35-45
+
+Ran exactly as registered (`_runs/a4_s0.log`).
+
+| eval | match 4-30 | match 35-45 | now / recall / silence / catch |
+|---|---|---|---|
+| **a4_s0, 1024 trials (decides)** | **98.0 %** | **75.5 %** | 100 % at both (recall 100 %) |
+| a4_s0, 256 trials (printed by `train()`) | 100.0 % | 70.4 % | 100 % at both |
+| a3_s0, 1024 trials (`_runs/a3_eval1024.txt`) | 85.3 % | 70.0 % | 100 % (recall 99.7 % at 35-45) |
+| a3_s0, 256 trials (original headline) | 81.0 % | 68.1 % | 100 % |
+
+* **Verdict: FAIL.** Match at 35-45 is 75.5 % against an 85 % bar. Seed 0 only,
+  so acceptance would not have been met even on a pass.
+* **Like for like (1024 trials):** 4-30 went 85.3 → 98.0 %, but 35-45 only
+  70.0 → 75.5 %. Most of what the extra training bought is specific to the
+  trained delays; the gap between trained and unseen delays grew from 15 to 23
+  points. (a3's 1024-trial figure at 4-30, 85.3 %, is higher than the 81.0 %
+  256-trial headline. a3 still failed, at 35-45.)
+* **Training:** post-go loss started at 0.169 and did not get knocked back
+  (peak 0.232 at step 100, still below a3's 0.243 plateau). It fell to mostly
+  0.007-0.06 over steps 1100-1500 (noisy single batches). The in-batch
+  now/recall columns read 77.3 / 85.7 % at every step and carry no information.
+
+Same/diff in the response window, a4 (a3 in brackets); ridge 0.01 unless noted:
+
+| delays | TA | PFC | Premotor | SMA | M1 | behaviour (held-out, same pass) |
+|---|---|---|---|---|---|---|
+| 4-30 | 96.9 (94.1) | 99.2 (91.4) | 98.8 (84.0) | 98.4 (78.5) | 98.4 (82.0) | 98.4 % |
+| 35-45 | 82.0 (78.1) | 82.8 (73.4); 85.9 at ridge 1 | 84.8 (64.5) | 78.9 (67.2); 83.2 at ridge 1 | 78.1 (65.2) | 70.3 % |
+
+* **At 4-30** nothing is lost from PFC to M1, but everything is at a 98-99 %
+  ceiling, so a small loss would not show. The comparison also forms earlier:
+  TA same/diff is 85 % at probe step 5, inside the probe window. That is an
+  observation, not a mechanism.
+* **At 35-45**, same/diff reaches Premotor intact but is lost between there and
+  the answer: Premotor 84.8 → M1 78.1 → behaviour 70.3 %.
+* **Upstream at 35-45 sits around the bar, not clearly below it:** PFC and
+  Premotor reach 86-88 % at steps 14-19. TA improved only partly (78 → 82 %).
+  The pre-registered expectation ("needs TA to improve") held loosely.
+* **M1 decoder vs behaviour mismatch at 35-45:** the refitted M1 decoder reaches
+  78.1 %, the trained readout's behaviour 70.3 % on the same trials. That is
+  8 points, outside the ±5 band. At 4-30 (and in a3) the two agree. The trained
+  readout is miscalibrated at long delays, by an offset, a drift or a late
+  rise (M1 same/diff climbs 70 → 83 % over steps 13-19); these are not
+  distinguished. `decode --cross-delay` on a4_s0 would tell them apart (no
+  training); it was not run.
+* **Item-1 loss in TA at long delays is unchanged:** over steps 6-19, 98 → 73 %
+  at 35-45 against 99 → 86 % at 4-30 (a3: 100 → 71 vs 99 → 87). D1 found this
+  is what separates 22-30 from 35-45. The continuation did not touch it.
+  Correlational.
+* The lesion map above refers to a3_s0 and was not re-run on a4_s0.
+
+Per the brief, no further fix was tried. Running seed 1, recalibrating the
+readout, or anything else needs the user's decision. Training on delays up to
+45 was explicitly not approved.
+
+## Eval reproducibility fix (2026-12-18)
+
+The figures 70.4 % (256-trial eval printed by `train()`), 70.3 % (decode pass)
+and 75.5 % (1024-trial eval) for a4_s0 at 35-45 were **independent samples**,
+not repeats of one measurement. `evaluate()` seeded each task's trials with
+`seed + hash(task) % 1000`, and Python randomises string hashes in every
+process, so every eval run drew different trials. It also never seeded the
+global RNG behind the step noise. The gap (about 5 points, about 2 SE) is
+ordinary sampling noise. The same applies to a3's 81.0 / 80.1 / 85.3 %.
+
+The fix seeds both: `torch.manual_seed(seed)` and `seed + 101 * task_index`.
+The metric and the threshold are unchanged, but the trials differ from the
+old evals, so new numbers won't match the history. Old verdicts stand: they
+are not re-decided. (`evaluate` now reseeds the global RNG, so don't call it
+mid-training.)
+
+### a4_s0 diagnostics after the fix
+
+**Evals (deterministic).** Two separate processes give identical results
+(`a4_eval1024_det_run1/2.txt`).
+
+| checkpoint | trials | match 4-30 | match 35-45 |
+|---|---|---|---|
+| a4_s0 | 1024 | 99.1 % | 74.0 % |
+| a4_s0 | 4096 | 97.9 % | 75.5 % |
+| a3_s0 | 4096 | 83.7 % | 68.4 % |
+
+* These are better estimates only. Attempt 4's verdict stays on its original
+  1024-trial eval (98.0 / 75.5 %); the two 75.5 % values coincide by chance.
+  Attempt 5 will be compared against these deterministic figures.
+* **The 70 vs 75.5 % question is settled.** The decode pass's 70.3 % (trial
+  seed 4242) is a low draw. The same sampling and noise with trial seeds 1-5
+  gives 75.6 / 73.6 / 75.8 / 75.4 / 77.3 % (mean 75.5 %), and `evaluate()` with
+  catch trials off gives 74.0 % (`a4_decodepass_check.txt`). There is no
+  protocol difference.
+
+**Cross-delay decode on a4_s0** (`a4_crossdelay_s0.txt`; steps 6-13
+pre-registered, ridge 1):
+* Item 1 drifts more than in a3: TA +35.4, PFC +58.6, M1 +58.7, against
+  +24.4 / +40.4 / +44.4. Under the 4-30 decoder, PFC item 1 already falls to
+  88.5 % in the 22-30 bin. Bigger drift goes with *better* behaviour (75.5 vs
+  68.4 %), so drift size does not predict failure on its own.
+* Same/diff format: TA +12.1 meets the bar (it partly drifts in TA). PFC +9.5
+  is below the bar, M1 +3.5.
+* **Readout at 35-45, M1 same/diff.** Steps 13-19 are post hoc: per-step SE is
+  about 3 points, and these are single-step decoders.
+  * *within*: 70, 72, 76, 76, 80, 83, 83;
+  * *cross_rc*: 69, 69, 71, 72, 70, 69, 70;
+  * *cross*: 65, 67, 70, 71, 70, 70, 70.
+
+  Read this way:
+  * There is **no offset** (cross_rc ≈ cross).
+  * The trained-delay decoder levels off at about 70 % from step 15, while the
+    refitted one climbs to 83 % along with PFC's late rise. This late part is
+    in a format the 4-30 code does not read; lateness and drift cannot be
+    separated here.
+  * Averaged over 13-19: within 77.1, cross_rc 70.0, cross 69.0 (+7.1, below
+    the bar). This fits behaviour (70.3 % on that pass) and the refitted
+    response-window decoder (78.1 %). It is a fit, not a test.
+  * **Even a perfect M1 readout would top out at about 77 % at 35-45** (83 % only
+    at the last two steps), so a readout-only fix could not pass the bar.
+
+**Lesion map on a4_s0** (`a4_lesion.log`; delays 4-30 only, intact match 99.1 %;
+256 trials/task, so differences under about 8 points are noise; ~50 % is chance
+on match's two-way choice and ~11 % is complete failure):
+* **Match-specific:** Aud_Cortex and Temporal_Assoc (match 11.1 %, now and recall
+  intact). MGB (23.6 %) and TRN (50.5 %) are mostly match-specific but also cost
+  now/recall 5-16 points.
+* **General input/output paths:** PFC (6.9 %), LGB (49.5 %) and V1 (48.1 %) also
+  wipe out now and recall.
+* Parietal_Assoc: 76.4 %.
+* **Premotor + SMA: no measurable cost at 4-30** (94.0 %, −5.1). In a3 it cost
+  half (38.3 %), so the continuation changed which route carries match. That
+  the direct PFC → M1 path suffices is an untested hypothesis. The map says
+  nothing about Premotor at 35-45, where D2 put the loss.
+* **Dead weight, confirmed:** Striatum, GPi, Thal_MD, Thal_VA/VL, hippocampus,
+  amygdala, cerebellar cortex, VTA and LC cost 0.0 on all three tasks;
+  Nuc_Basalis at most 1.4 and Raphe 2.3 on match. The task uses no basal
+  ganglia, cerebellum, limbic regions or neuromodulators, which weakens the
+  "connectome-constrained" claim.
+
+## Attempt 5 — retrain both seeds with a longer, holding schedule
+
+Approved by the user: retrain both seeds from scratch with a longer schedule, so
+the learning rate is not near zero when they leave the plateau; log when each
+seed leaves it; same acceptance test.
+
+```bash
+OMP_NUM_THREADS=8 python -m brain_sim.run train --seed 0 --steps 6000 --lr 3e-3 --adaptation \
+    --schedule hold --hold 900 2500 3e-4 1000 --checkpoint-every 500 --out brain_sim/_runs/a5_s0.pt
+# same with --seed 1 --out brain_sim/_runs/a5_s1.pt, run in parallel
+```
+
+**Pre-registered before the run:**
+* **Schedule** (`hold_schedule_lambda`): linear warm-up from 1.2e-4 to 3e-3 over
+  900 steps, cosine down to 3e-4 by step 2500, hold at 3e-4 until step 5000,
+  cosine anneal to 0 over the last 1000. Initialisation, data stream (seed+1)
+  and adaptation are as in attempt 3, so the schedule is the main difference.
+* **Plateau markers** (post-go loss EMA, weight 0.01/step, printed every 50
+  steps with the lr):
+  * *entered*: EMA < 0.26 after step 200 (printed);
+  * *departure onset*: first logged EMA < 0.235 (read from the log);
+  * *left*: EMA < 0.20 (printed).
+
+  Report the step and lr for each, and left − entered as the time spent on the
+  plateau. The 0.20 marker lags the real departure by about 100-250 steps.
+* **Decides:** the deterministic 1024-trial eval per seed. Pass = match ≥ 85 %
+  at 4-30 **and** 35-45 on **both** seeds, with now, recall, silence and catch
+  ≥ 95 %.
+* **No extensions.** A seed still on the plateau at step 5000, or at the end,
+  is the result: no extra steps, no resume from `.partial.pt`, no rerun.
+  Partial checkpoints are safety copies only, never scored and never used to
+  pick a step. Attempt 5 is the last approved attempt; stop and report after it.
+* **What it targets:** the plateau escape (seed 1 never left; seed 0 left only
+  as the lr reached ~0). It does **not** target the measured causes of the
+  35-45 failure: item-1 loss in TA, and the Premotor → M1 → behaviour drop.
+  Attempt 4's full escape took 35-45 only from 70 to 75.5 %. The likely outcome
+  is that seed 1 now learns and both seeds still fail at 35-45. LR alone also
+  may not explain seed 1, which spent steps 2450-3000 at 4e-4 → 0 without
+  leaving.
+* Afterwards: `decode --timecourse` at both delay ranges for each seed.
+
+Before launch, on a4_s0: the deterministic eval twice in separate processes
+(must match), 4096-trial evals on a4_s0 and a3_s0 (better estimates only),
+`decode --cross-delay`, and `lesion --trials 256`. `lesion_sweep` uses delays
+4-30 only, where a4 is at ~98 %, so the map shows what carries the trained
+task, not the 35-45 failure. At 256 trials, differences under about 8 points
+are noise.
+
+## Attempt 5 — result: FAILED (seed 0 at delays 35-45)
+
+**Deciding eval** (deterministic, 1024 trials):
+
+| seed | match 4-30 | match 35-45 | now / recall / silence / catch |
+|---|---|---|---|
+| 0 | 100 % | **82.4 %** | ≥ 99.4 % |
+| 1 | 100 % | 93.4 % | ≥ 99.4 % |
+
+Seed 0 is under the 85 % bar at 35-45, so attempt 5 fails as pre-registered.
+At 1024 trials 82.4 % has a standard error of about 1.2 points, about two
+below the bar. The end-of-training 256-trial eval showed 85.2 % for seed 0. It
+is a noisier sample, within that noise, and does not decide. No larger eval was
+run to re-decide it.
+
+**The pre-registered prediction failed on seed 1.** It said "both seeds still
+fail at 35-45"; seed 1 passes at 93.4 %. So a seed can pass at 35-45 without
+training on long delays. That rests on one seed of two, and it does not show
+that the schedule fixes the 35-45 failure.
+
+**Plateau markers** (post-go loss EMA):
+
+| seed | entered (EMA < 0.26) | onset (first logged EMA < 0.235) | left (EMA < 0.20) | left − entered | steps left after leaving |
+|---|---|---|---|---|---|
+| 0 | 1382, lr 2.44e-3 | 2900, lr 3.0e-4 | 3127, lr 3.0e-4 | 1745 | 2873 |
+| 1 | 1111, lr 2.89e-3 | 1800, lr 1.39e-3 | 1851, lr 1.26e-3 | 740 | 4149 |
+
+The EMA is printed to 3 decimals and reads 0.235 at s0 step 2850 and s1 step
+1750, so onset may be 50 steps earlier on each seed. Seed 1 escaped this time
+(in attempt 3 it never did), but **the hold cannot take credit for both
+escapes**:
+* seed 0 left during the 3e-4 hold, after sitting flat for about 1,500 steps
+  while the lr fell from 2.4e-3 to 3e-4;
+* seed 1 left during the cosine decay (1.26e-3), before the hold began at step
+  2500.
+
+The peak lr (3e-3) and the schedule length also differ from attempt 3, so
+seed 1's escape cannot be pinned on any one part of the schedule.
+
+**Decode** (`a5_timecourse*.txt`; same/diff figures at ridge 0.01, response
+window):
+
+| | TA | PFC | M1 | behaviour (decode pass, held-out) |
+|---|---|---|---|---|
+| s0, 4-30 | 96.1 | 100 | 100 | 100 |
+| s0, 35-45 | 80.5 | 79.3 | 81.2 | 82.4 |
+| s1, 35-45 | 91.0 | 95.7 | 96.9 | 95.7 |
+| a4_s0, 35-45 (reference) | 82.0 | 82.8 | 78.1 | 70.3 |
+
+The 82.4 % in this table comes from the decode pass. It is a separate sample
+from the deciding eval, and the two happen to agree.
+
+* In a5 seed 0 at 35-45, nothing is lost between PFC and M1. Same/diff is
+  already at about 80 % in TA and PFC, so the limit is upstream. Premotor and
+  SMA were not decoded on a5, so the a4 Premotor → M1 finding is neither
+  confirmed nor ruled out here.
+* **The two seeds differ in two ways that move together**, and two seeds cannot
+  separate them:
+  * **Item-1 retention in TA.** Seed 0's item 1 is 95 at probe onset and 78 by
+    step 5; across the probe window it is 89.5 %, against 100 % for seed 1.
+  * **When the comparison forms.** Seed 1's TA same/diff is 69/78/86 at probe
+    steps 3-5 (probe window 72.7 %) while item 1 is still at 100. Seed 0 is
+    58/63 at steps 4-5 (probe window 55.9 %) and reaches about 77-79 only at
+    steps 8-10, by which time its item 1 has fallen to 75-85.
+
+  So seed 1 may pass because it holds item 1, or because it compares before
+  item 1 fades. Both lose item 1 by the end (TA 77 vs 71 at step 19).
+  Training also differs: seed 1 left the plateau at a higher lr and had about
+  4,150 steps after leaving, against about 2,870 for seed 0.
+* No lesion map was run on a5. The dead-weight finding (basal ganglia,
+  cerebellum, limbic and neuromodulatory regions cost nothing) is from a4_s0
+  only.
+
+Attempt 5 was the last approved attempt. Stopped here; no fix was proposed or
+run.
+
+## Cross-delay decode on a6 seeds 2, 5, 6 (pre-registration; diagnostic, no training)
+
+Approved by the user. The question is the one from the attempt-6 result. In
+failing seeds 2 and 6, M1 same/diff at 35-45 is decodable at about 91 %, as in
+passing seed 5, yet behaviour is 7-10 points lower. Is that because the 35-45
+code is in a format the 4-30 code does not read?
+
+```bash
+python -m brain_sim.run decode --ckpt brain_sim/_runs/a6_sS.pt --cross-delay   # S = 2, 5, 6
+```
+
+The same command and defaults as a3/a4: 512 trials per range, ridge 1, the
+pre-registered window of steps 6-13, and the drift bar within − cross_rc ≥ 10.
+
+**Pre-registered reading (readout drift, "RD"):**
+* **Comparator:** behaviour on the *same* trials. The test pass of the
+  cross-delay decode uses the same trials, noise and half split as
+  `decode --timecourse --delay 35 45`: trial seed 4242, noise seed 0, no catch
+  trials. That pass printed held-out behaviour of 82.4 / 89.1 / 79.7 % for
+  seeds 2 / 5 / 6. The 1024-trial eval (82.9 / 90.6 / 82.1) is secondary.
+* **Reproduction check:** the M1 same/diff `within` row must equal the M1 same
+  row of `a6_timecourse_long_sS.txt` exactly. If not, stop and report.
+* **Primary measure:** M1 same/diff averaged over steps 13-19 (the scored
+  response window). It is taken unrounded from the returned dict, by a
+  driver script, not from the printed whole-percent rows.
+  * **`within` is already known** from the time-course rows: about 92 / 90 /
+    90 for seeds 2 / 5 / 6. So the test reduces to one unknown, `cross`
+    (fitted on 4-30, the closest proxy for what the trained readout reads).
+  * Written as a prediction, RD says `cross` ≈ behaviour, about 82 / 89 / 80.
+* **RD supported** for a failing seed (2 or 6) if both hold:
+  * within − cross ≥ 5 points (a loose bar: about 1.7 SE for a 7-step average
+    of correlated single-step decoders);
+  * |cross − behaviour| ≤ 5.
+* **Shift or format** (for a seed where RD is supported):
+  * "offset" if `cross_rc` comes back to within 5 points of `within`;
+  * "format" if it does not.
+* **Control, seed 5:** it needs within − cross < 5 **and**
+  |cross − behaviour| ≤ 5. If its `cross` is more than 5 below its behaviour,
+  a decoder fitted on 4-30 is not a valid stand-in for the trained readout.
+  RD is then **untestable**, whatever seeds 2 and 6 show.
+* **Error check** (the readout picks among 8 classes, while the decoders are
+  binary). On the same held-out trials, split each seed's errors into a
+  same/different swap or an answer in classes 2-7. If more than half of a
+  failing seed's errors are in classes 2-7, RD is **moot** for that seed.
+* **Outcomes:**
+  * RD supported on both failing seeds and the control passes: "the failing
+    seeds' shortfall is readout drift (offset/format)" (correlational, three
+    seeds);
+  * on one failing seed only: "mixed";
+  * on neither: "not readout drift; the decode/behaviour gap is unexplained";
+  * the control fails within − cross < 5 (seed 5 drifts too): RD cannot
+    explain pass versus fail;
+  * the control fails the behaviour match: "untestable".
+* The standard 6-13 output (item 1, same/diff, drift bar) is reported as
+  secondary and descriptive.
+* No other seeds and no other options. Nothing is fitted to behaviour.
+  Driver: `_runs/a6_crossdelay.py`. It reuses `cross_delay_decoding` and
+  rebuilds behaviour exactly as `match_timecourse` does. The model and the
+  library code are unchanged.
+
+### Cross-delay decode — result: RD supported on both failing seeds ("offset", marginal)
+
+`_runs/a6_crossdelay_s{2,5,6}.txt` and `a6_crossdelay_summary.txt` (driver
+`a6_crossdelay.py`). The reproduction check passed on all three seeds: the
+`within` rows equal the time-course rows, and the rebuilt held-out behaviour
+equals the decode pass exactly (82.4 / 89.1 / 79.7).
+
+M1 same/diff, steps 13-19, unrounded:
+
+| seed | behaviour | within | cross | cross_rc | within − cross | \|cross − beh\| | within − cross_rc | errors: swap / class 2-7 |
+|---|---|---|---|---|---|---|---|---|
+| 2 (fail) | 82.4 | 92.0 | 86.4 | 88.0 | **+5.5** | 4.0 | +4.0 | 45 / 0 |
+| 6 (fail) | 79.7 | 90.1 | 81.1 | 85.3 | **+8.9** | 1.5 | +4.7 | 52 / 0 |
+| 5 (pass, control) | 89.1 | 89.9 | 88.7 | 89.2 | +1.2 | 0.4 | +0.7 | 28 / 0 |
+
+**Reading, by the pre-registered rules:**
+* **Error check:** every error on all three seeds is a same/different swap,
+  with none in classes 2-7, so RD is not moot.
+* **Seed 6:** RD supported (+8.9, cross within 1.5 of behaviour). "Offset":
+  cross_rc comes back to within 4.7 of within.
+* **Seed 2:** RD supported, but only just (+5.5 against a bar of 5, |cross −
+  beh| 4.0 against 5). "Offset" (4.0).
+* **Control, seed 5:** passes both conditions (+1.2; 0.4).
+* **Outcome by the rules: "the failing seeds' shortfall is readout drift"**,
+  labelled "offset" by the letter of the rule. A decoder fitted on 4-30 reads
+  M1 at 35-45 about as well as the model behaves, and a decoder refitted on
+  35-45 reads 6-9 points more.
+* **The type is not determined.** Re-centring recovers only about ¼ of the
+  gap in seed 2 (1.5 of 5.5) and about ½ in seed 6 (4.2 of 8.9). In seed 2 the
+  offset rule had almost no power: cross was already 5.5 from within.
+  Per step (13-19):
+
+  | | within | cross | cross_rc |
+  |---|---|---|---|
+  | s2 | 91 92 92 92 92 92 93 | 77 82 86 87 91 91 91 | 81 86 88 90 91 91 89 |
+  | s6 | 88 89 91 92 91 89 89 | 80 80 80 82 82 82 82 | 86 86 86 86 85 84 84 |
+
+  * **Seed 2: a lag.** Cross catches up with within by step 17. This is like
+    a4's late component, not a constant offset.
+  * **Seed 6: a steady gap of about 8 points.** Re-centring recovers about
+    half of it.
+* **Caveats:**
+  * Three seeds, correlational; seed 2 clears its RD bars by 0.5 and 1.0.
+  * cross_rc re-centres with the 35-45 mean, which a fixed readout does not
+    see. It describes the mechanism; it is not a proposed fix.
+  * Seed 5 shows neither the gap nor the drift, and nothing here says why.
+
+Secondary, steps 6-13 (descriptive):
+* Item 1 drifts strongly in all three seeds, the passing seed included (TA
+  +29 to +42, PFC +34 to +60, M1 +33 to +42). So item-1 drift does not
+  separate pass from fail, as D1 already found for a3.
+* Same/diff never reaches the 10-point drift bar (+1.5 to +6.2).
+
+## Plateau-timing hypothesis (pre-registered, open — NOT run; Stage 1b closed)
+
+**Hypothesis (PT):** with the attempt-5 recipe, a seed passes at 35-45 when it
+leaves the plateau before the lr hold begins (step 2500, lr ≥ 3e-4 and still
+decaying). Seeds that leave during the 3e-4 hold reach 100 % at 4-30 but stay
+at about 80-83 % at 35-45. This was found post hoc in attempt 6:
+* both passers left at steps 1851 and 1655;
+* all four other learners left at steps 3031-3945;
+* exact one-sided p = 1/15 on those seeds.
+
+It is therefore **not** tested by them. A test needs new data.
+
+**Prediction:** among learners, early leavers pass at 35-45 more often than
+late leavers.
+
+**Definitions:**
+* *learner*: match at 4-30 ≥ 85 % on the 1024-trial eval;
+* *early*: the `[plateau] left` step < 2500;
+* *late*: the left step ≥ 2500;
+* *pass*: the full acceptance rule.
+
+Seeds that never leave the plateau are excluded and counted separately. Learners
+without a `left` marker are flagged in the report:
+* one that never entered the plateau counts as "early" (it never sat on it
+  during the hold);
+* one that entered but never logged `left` counts as "late" (it was still on
+  the plateau at the hold).
+
+The `left` marker lags the real departure by about 100-250 steps, so a seed
+that departs at about 2350 counts as "late". That is accepted because it is
+fixed in advance.
+
+**Test (confirmatory, new seeds only):**
+* Seeds 7-16 (10 seeds), exactly the attempt-5 recipe (as in
+  `attempt6.sh`). Seeds 0-6 are not pooled, because they generated the
+  hypothesis.
+* One-sided Fisher exact test on the 2×2 table early/late × pass/fail.
+* **Bar: p < 0.05.**
+* **Uninformative** if, given the observed margins (number of early and late
+  learners and total passes), even the most favourable table cannot reach
+  p < 0.05. For example, with 2 early and 2 late learners the smallest
+  possible p is 1/6. No seeds are added in that case.
+* **Power:** if seeds 7-16 look like seeds 0-6 (about 9 learners, about 3
+  early), only a near-perfect split passes: 3/3 against 0/6 gives p ≈ 0.012,
+  3/3 against 1/6 gives 0.048, and 2/3 against 0/6 gives 0.083, which fails.
+  Ten seeds (about 12 hours) can confirm PT only if the split is almost
+  perfect.
+* **Falsified if** p ≥ 0.05 and the pass rate among early leavers is no
+  higher than among late leavers.
+* **"Not confirmed (direction consistent)"** if p ≥ 0.05 but early leavers
+  pass more often. No seeds are added in that case either.
+* Secondary: Spearman of the left step against 35-45 match among learners,
+  descriptive.
+* The pass rate over the 10 seeds is reported as well (reliability of the
+  recipe).
+
+**Limits:**
+* This is observational. A seed's escape step is not assigned, so a positive
+  result would still not show that timing *causes* the pass. A third factor
+  could set both, for example a fast-learning initialisation.
+* A causal test would have to manipulate timing, for example by holding the lr
+  higher. That changes the recipe, making it a fix, and is out of scope here.
+* Cost: about 6 hours on this machine (5 seeds in parallel took 5 h 50 m),
+  so about 12 hours for 10 seeds.
+
+## Attempt 6 — result: the recipe passes on 2 of 7 seeds
+
+All five runs reached step 6000 with exit 0, with no crashes and no reruns.
+They ran in parallel (OMP 3) under `caffeinate -i`, 04:10-10:03.
+
+**Deciding eval** (1024 trials) and plateau markers (`a6_analysis.txt`):
+
+| seed | match 4-30 | match 35-45 | other tasks | pass | plateau entered / onset / left (step@lr) |
+|---|---|---|---|---|---|
+| 0 (a5) | 100 | 82.4 | ≥ 99.4 | no | 1382@2.4e-3 / 2900@3e-4 / 3127@3e-4 |
+| 1 (a5) | 100 | 93.4 | 100 | **yes** | 1111@2.9e-3 / 1800@1.4e-3 / 1851@1.26e-3 |
+| 2 | 100 | 82.9 | 100 | no | 1614@1.9e-3 / 3850@3e-4 / 3945@3e-4 |
+| 3 | 85.2 | 80.3 | 100 | no | 1594@1.9e-3 / 2700@3e-4 / 3031@3e-4 |
+| 4 | 64.2 | 54.3 | 100 | no | 1190@2.8e-3 / never / never |
+| 5 | 100 | 90.6 | 100 | **yes** | 1455@2.3e-3 / 1600@1.9e-3 / 1655@1.77e-3 |
+| 6 | 100 | 82.1 | 100 | no | 1231@2.7e-3 / 3450@3e-4 / 3557@3e-4 |
+
+**Pass rate: 1/5 on seeds 2-6, 2/7 on seeds 0-6.** The recipe is not
+reliable, and it is not declared a success on any subset.
+
+**Explanation test** (pre-registered; n = 6 seeds with 4-30 ≥ 85):
+
+| measure | rho vs 35-45 | p (exact) | bar at n = 6 | n = 7, all seeds |
+|---|---|---|---|---|
+| R: TA item 1, probe window | +0.21 | 0.73 | 0.89 | +0.26 |
+| C: TA same/diff, probe window | +0.93 | 0.017 | 0.89 | +0.95 |
+
+The prediction was "not separated". The literal outcome is that C correlates
+and R does not. Read with these caveats; all of it is correlational:
+* **C clears the bar by the letter, but it is fragile.**
+  * It is carried by seed 1 at the top (C 72.7) and seed 3 at the bottom.
+  * Seed 3 enters the test at 85.2 % against an 85 % gate. Without it n = 5,
+    the bar is 1.0, and C (rho ≈ 0.87) fails.
+  * C does not separate passing seed 5 (59.8) from failing seeds 2 (59.8) and
+    6 (59.4). All three form the comparison at step 6.
+  * At 256 held-out trials the decode standard error is about 3 points, so
+    the C ordering among seeds 0, 2, 3, 5 and 6 (53-60) is mostly noise.
+* **R is at ceiling** (97-100 on 6 of 7 seeds), so its test is
+  **uninformative**, not evidence against R.
+* **The dissociation rule fires on seed 4 by the letter**: fade 20, formation
+  11, fail, which would point to C. But seed 4 never left the plateau and
+  fails at 4-30 too. The rule's text did not exclude non-learners; that was an
+  oversight in the pre-registration. It is uninformative and not counted.
+
+**Decode and behaviour disagree on the failing a6 seeds.** This is the
+strongest finding, and it undercuts any upstream-timing account, C included.
+Response-window same/diff (ridge 0.01) at 35-45 against behaviour on the
+decode pass (held-out half):
+
+| seed | TA | PFC | M1 | behaviour |
+|---|---|---|---|---|
+| 2 | 88.7 | 89.8 | 91.4 | 82.4 |
+| 6 | 90.2 | 92.2 | 90.6 | 79.7 |
+| 5 (pass) | 90.2 | 93.0 | 91.4 | 89.1 |
+| 3 | 82.0 | 89.5 | 84.0 | 81.6 |
+| a5 s0 | 80.5 | 79.3 | 81.2 | 82.4 |
+| a5 s1 (pass) | 91.0 | 95.7 | 96.9 | 95.7 |
+
+* In seeds 2 and 6 the comparison is as decodable in M1 as in passing seed 5,
+  yet behaviour is 7-10 points lower. Their shortfall lies at or after M1's
+  output, not upstream.
+* For a5 s0, decode and behaviour agreed, which is why the attempt-5 section
+  says "the limit is upstream". That does not carry over.
+* A likely reading: the decoder, fitted on 35-45 trials, finds a code the
+  readout (fitted on 4-30) does not use. That is drift across delay ranges.
+  A cross-delay decode on seeds 2, 5 and 6 would test it (no training). It is
+  not run: it needs the user's approval.
+
+**Post-hoc observation (not pre-registered, not a test):**
+* Both passing seeds left the plateau during the cosine decay, before the 3e-4
+  hold, at steps 1851 and 1655 (lr 1.26e-3 and 1.77e-3).
+* All four other learners left during the hold, at steps 3031-3945, and score
+  80-83.
+* Even as a perfect split (2/2 against 0/4) its exact one-sided p is only
+  1/15 ≈ 0.07.
+* Seed 3, the earliest hold-time leaver, scores the worst, so this is not a
+  clean dose-response in training after the escape.
+
+**Lesion map on a5_s0 and a5_s1** (`a5_lesion_s*.log`; 256 trials, delays 4-30
+only, so it says nothing about the 35-45 gap; differences under about 8 points
+are noise):
+* **Cost nothing on both seeds** (≤ 2 points):
+  * Premotor+SMA, Thal_MD and Thal_VA/VL;
+  * striatum, GPi, hippocampus, amygdala and cerebellar cortex;
+  * all four neuromodulatory nuclei.
+* **Carry match:**
+  * LGB, V1, MGB and Aud_Cortex;
+  * TA (80-86), PFC (88-97) and TRN (about 41);
+  * Parietal: 11 on s0, barely above noise; 52 on s1, a real between-seed
+    difference.
+* On trained delays the task runs through the sensory relays, sensory
+  cortices, TA, PFC, TRN and partly Parietal. The rest of the 92-region graph
+  does no measurable work, so the "connectome-constrained" claim is
+  correspondingly weak.
+* Premotor+SMA costs 0 on both seeds. At least on trained delays, the a4
+  "Premotor → M1" account does not describe a pathway the model relies on.
+
+Attempt 6 was the last approved attempt. Stopped here.
+
+## Attempt 6 — reliability of the attempt-5 recipe (pre-registration)
+
+Approved by the user: train seeds 2, 3, 4, 5 and 6 with exactly the attempt-5
+recipe, overnight, with no fixes and no new ideas. The purpose is to measure
+how reliable the recipe is.
+
+```bash
+caffeinate -i ... python -m brain_sim.run train --seed S --steps 6000 --lr 3e-3 --adaptation \
+    --schedule hold --hold 900 2500 3e-4 1000 --checkpoint-every 500 --out brain_sim/_runs/a6_sS.pt
+```
+
+**Pre-registered before the run:**
+* **Decides:** the deterministic 1024-trial eval per seed, with the same
+  thresholds as before: match ≥ 85 % at 4-30 **and** 35-45, and now, recall,
+  silence and catch ≥ 95 %. The headline is the **pass rate**. It is reported
+  over seeds 2-6 (new), and also over seeds 0-6 with seeds 0 and 1 from
+  attempt 5. The recipe is not declared a success on a subset.
+* **Per seed:**
+  * plateau entered / onset (first logged EMA < 0.235) / left, with step and lr;
+  * the 1024-trial eval;
+  * `decode --timecourse` at 4-30 and 35-45.
+* **No extensions, no reruns, no partial scoring,** as in attempt 5. The
+  exception: a crash (a non-zero exit, or an exception) is fixed and that seed
+  is rerun from scratch with the same command. A crash fix must not change the
+  training computation; otherwise stop and report. Any rerun is noted here.
+* **The two explanations** for the seed 0 / seed 1 difference, measured at
+  delays 35-45 from the Temporal_Assoc (TA) rows of
+  `decode --timecourse --delay 35 45`. This is the same command, trial count
+  and options as `a5_timecourse_long_s*.txt` (no `--with-premotor`), because
+  seeds 0 and 1 are pooled into the same test.
+  * **Primary (one continuous number each; these go into the test):**
+    * **(R) item-1 retention**: TA item 1 averaged over the probe window
+      (seed 0 89.5 %, seed 1 100 %);
+    * **(C) early comparison**: TA same/diff averaged over the probe window
+      (seed 0 55.9 %, seed 1 72.7 %).
+  * **Secondary (descriptive only):**
+    * fade step = first of two consecutive steps 0-19 with TA item 1 < 90 %
+      (20 if never);
+    * formation step = first of two consecutive steps with TA same/diff ≥ 75 %
+      (20 if never).
+  * **Test:** the Spearman correlation of each primary measure with the 35-45
+    match score from the 1024-trial eval, using average ranks for ties.
+    * It runs only over seeds that pass match ≥ 85 % at 4-30, so that a seed
+      that never learned cannot create both correlations by itself. An
+      all-seed version is reported as secondary.
+    * If fewer than 5 seeds qualify, the test is reported as uninformative.
+    * With n = 7 only |rho| ≥ 0.79 counts (two-sided p ≈ 0.05; the bar is
+      lower for larger n, about 0.89 at n = 6, 1.0 at n = 5).
+  * **Dissociation rule** (secondary step measures):
+    * a seed that keeps item 1 (fade 20) but forms the comparison late
+      (≥ 8): if it passes 35-45 (≥ 85 %), that supports R; if it fails, that
+      supports C;
+    * a seed that forms early (≤ 5) but loses item 1 early (≤ 5): if it
+      passes, that supports C; if it fails, that supports R.
+
+    If both primary measures correlate and no seed dissociates, the result is
+    "not separated". No attempt-5 seed dissociates (by the robust rules, seed 1
+    fades at 14 and forms at 4; seed 0 fades at 1 and forms at 8), so
+    "not separated" is the likely outcome. Any result is correlational, not
+    causal.
+* **Lesion map** on a5_s0 and a5_s1 (`lesion --trials 256`, delays 4-30 only;
+  differences under about 8 points are noise). No training.
+  Both seeds are at 100 % at 4-30, so the map shows only what carries the
+  trained delays. It cannot explain the 35-45 difference between seed 0 and
+  seed 1. Dead-weight regions are reported as for a4. A lesion run at 35-45
+  would be a new idea and is out of scope.
+* **Stop rule:** attempt 6 is the last approved attempt. When it ends, stop and
+  report, whatever the pass rate: no "one more seed".
+* **Resources:** 16 cores, 16 GB. The five seeds run in parallel with
+  OMP_NUM_THREADS=3, after a memory check about a minute in. If memory is
+  short, they run in sequence instead. Eval and decode jobs for seeds that have finished
+  compete with seeds still training; that only stretches wall time. The Mac
+  stays on its charger, because `caffeinate -i` does not stop lid-closed sleep
+  on battery. On a crash rerun, the old `.partial.pt` is deleted first.
+
+## Attempt 3 — activity-dependent adaptation: what was run
+
+Already implemented and tested, off by default:
+
+```bash
+python -m brain_sim.run train --seed 0 --steps 3000 --adaptation --out brain_sim/_runs/a3_s0.pt
+python -m brain_sim.run train --seed 1 --steps 3000 --adaptation --out brain_sim/_runs/a3_s1.pt
+```
+
+`--out` is not optional here: without it `train()` falls back to
+`_runs/seed<N>.pt` and would overwrite the stage-1a checkpoints.
+
+Mechanism (`BrainRNN`, `adaptation=True`): each unit keeps a slow trace of its
+own recent output, `a <- 0.9*a + 0.1*rate`, and `gain * a` is subtracted from
+its drive. The per-region gain passes through a softplus, so the feedback can
+only ever be negative — adaptation, never runaway excitation.
+
+Why this is the one the diagnosis points at: the units holding item 1 have been
+firing continuously since the item phase, so they are exactly the units
+adaptation suppresses most. That should free the population to respond to item
+2 and lift it off 46 %, which is the precondition for any comparison.
+
+**What to check first after the run** — before even looking at accuracy, re-run
+the decoder and see whether item 2 moved:
+
+```bash
+python -m brain_sim.run decode --ckpt brain_sim/_runs/a3_s0.pt
+```
+
+If item 2 is still ~45 % and same/diff still ~50 %, adaptation has not changed
+the representation either, and all three attempts have failed. Per the brief:
+stop and report. Do not lower the thresholds and do not invent a fourth idea.
+
+## Acceptance scorecard
+
+| requirement | status |
+|---|---|
+| now ≥ 95 % | met (100 %, both seeds) |
+| recall ≥ 95 % | met (100 %, both seeds) |
+| silence before "go" ≥ 95 % on delays 35–45 | met (100 %, both seeds) |
+| match ≥ 85 % (at 4-30 and 35-45, every seed) | **not met** — attempt-5 recipe passes on **2/7 seeds** (1024 trials, 4-30 / 35-45): s0 100/82.4, s1 100/93.4, s2 100/82.9, s3 85.2/80.3, s4 64.2/54.3, s5 100/90.6, s6 100/82.1 |
+| existing tests pass | 34 pass (pytest run; 33 test functions — 7 in `tests/` + 26 in `brain_sim/tests` — one parametrised over two seeds) |
+| nothing outside `brain_sim/` changes | holds |
+
+## Artefacts in `brain_sim/_runs/` (git-ignored)
+
+| file | what |
+|---|---|
+| `base_s0.pt`, `base0.log` | 1000-step baseline, new regime — the diagnosis substrate |
+| `a1_s0.pt`, `a1_s1.pt`, `a1_s*.log` | attempt 1, 3000 steps, both seeds |
+| `a1_decode.txt` | probe-time decoding on both attempt-1 checkpoints |
+| `a2_s0.log`, `a2_s1.log` | attempt 2, killed at step 400 — logs only, no weights |
+| `a3_s0.pt`, `a3_s1.pt`, `a3_s*.log` | attempt 3, adaptation, 3000 steps, both seeds |
+| `a3_decode.txt` | probe-time decoding on both attempt-3 checkpoints |
+| `a3_lesion.log` | lesion sweep on the best checkpoint (`a3_s0`) |
+| `a3_timecourse_s0.txt`, `a3_timecourse_s1.txt` | response-window / step-by-step decode, both attempt-3 checkpoints |
+| `a3_timecourse_v2_s0.txt`, `a3_timecourse_v2_s1.txt` | same plus item 2 on different trials and group-residualised (reproduces the above exactly) |
+| `a3_timecourse_long_s0.txt`, `a3_timecourse_long_s1.txt` | v2 time course at delays 35-45 |
+| `a3_crossdelay_s0.txt`, `a3_crossdelay_s1.txt` | lost-vs-drifted: item-1 / same-diff decoders fitted on 4-30, tested on 35-45 |
+| `a3_drift_*`, `a3_premotor_*`, `a1_crossdelay_s0.txt` | diagnostics D1-D3 |
+| `a3_eval1024.txt` | a3_s0 eval on 1024 trials, like-for-like baseline for attempt 4 |
+| `a4_s0.pt`, `a4_s0.log` | attempt 4: a3_s0 continued, 1500 steps, peak lr 5e-4 |
+| `a4_eval1024.txt` | attempt 4 deciding eval |
+| `a4_timecourse_s0.txt`, `a4_timecourse_long_s0.txt` | attempt 4 time course with Premotor/SMA, delays 4-30 and 35-45 |
+| `a4_eval1024_det_run1.txt`, `_run2.txt` | deterministic eval, two processes, identical |
+| `a4_eval4096.txt`, `a3_eval4096.txt` | 4096-trial deterministic evals (best estimates) |
+| `a4_decodepass_check.txt` | decode-pass behaviour across trial seeds (70.3 % was a low draw) |
+| `a4_crossdelay_s0.txt`, `a4_lesion.log` | a4_s0 cross-delay decode and lesion map |
+| `a5_s0.pt`, `a5_s1.pt`, `a5_s*.log` | attempt 5: from scratch, 6000 steps, hold schedule, both seeds |
+| `a5_s*.pt.partial.pt` | step-5500 safety copies — never scored |
+| `a5_s0_eval1024.txt`, `a5_s1_eval1024.txt` | attempt 5 deciding evals |
+| `a5_timecourse_s*.txt`, `a5_timecourse_long_s*.txt` | attempt 5 time course, delays 4-30 and 35-45 (no Premotor/SMA) |
+| `a5_lesion_s0.log`, `a5_lesion_s1.log` | lesion map on both a5 seeds, 256 trials, delays 4-30 |
+| `a6_s{2..6}.pt`, `a6_s*.log`, `a6_driver.log` | attempt 6: attempt-5 recipe on seeds 2-6; driver log (no crashes) |
+| `a6_s*.pt.partial.pt` | step-5500 safety copies — never scored |
+| `a6_s*_eval1024.txt` | attempt 6 deciding evals |
+| `a6_timecourse_s*.txt`, `a6_timecourse_long_s*.txt` | attempt 6 time course, delays 4-30 and 35-45 |
+| `attempt6.sh`, `attempt6_analyse.py`, `a6_analysis.txt` | driver, pre-registered analysis (Spearman, average ranks, exact permutation p), its output |
+| `a6_crossdelay.py`, `a6_crossdelay_s{2,5,6}.txt`, `a6_crossdelay_summary.txt` | pre-registered cross-delay decode (RD) and its summary |
+| `seed0.pt`, `seed1.pt` | stage-1a checkpoints, old task regime — not comparable |
+
+## Stage 0 — result (automated, 2026-12-18 20:52; not yet checked by a session)
+
+Written by `brain_sim/scripts/stage0_weekend.sh`. Raw files in `_runs/stage0/`.
+
+Driver log:
+```
+[driver] start seeds=0 1 2 3 4 5 6 steps=6000 threads=2 commit=558e02b 2026-12-18 12:00:02
+[driver] seed 5 train attempt 1 exit 0 2026-12-18 20:37:57
+[driver] seed 2 train attempt 1 exit 0 2026-12-18 20:39:24
+[driver] seed 4 train attempt 1 exit 0 2026-12-18 20:39:28
+[driver] seed 3 train attempt 1 exit 0 2026-12-18 20:39:33
+[driver] seed 6 train attempt 1 exit 0 2026-12-18 20:39:59
+[driver] seed 0 train attempt 1 exit 0 2026-12-18 20:40:33
+[driver] seed 1 train attempt 1 exit 0 2026-12-18 20:40:34
+[driver] seed 5 done 2026-12-18 20:49:31
+[driver] seed 2 done 2026-12-18 20:50:38
+[driver] seed 4 done 2026-12-18 20:50:44
+[driver] seed 3 done 2026-12-18 20:50:46
+[driver] seed 6 done 2026-12-18 20:50:55
+[driver] seed 0 done 2026-12-18 20:51:05
+[driver] seed 1 done 2026-12-18 20:51:05
+[driver] all seeds finished 2026-12-18 20:51:05
+[driver] analysis written 2026-12-18 20:51:05
+[driver] review written 2026-12-18 20:52:23
+```
+
+Pre-registered analysis (`stage0_analyse.py`):
+```
+seed | ATLAS 4-30 35-45 min(oth) pass plateau(ent/left) | SHUFFLED 4-30 35-45 min(oth) pass plateau(ent/left)
+   0 | 100.0  82.4     99.4   no  1382/3127  | 100.0  97.0    100.0  yes   729/1587  |
+   1 | 100.0  93.4    100.0  yes  1111/1851  |  99.9  69.6      0.0   no  3635/3924  |
+   2 | 100.0  82.9    100.0   no  1614/3945  | 100.0  92.6    100.0  yes   509/550   |
+   3 |  85.2  80.3    100.0   no  1594/3031  | 100.0  83.6     99.4   no  1154/2596  |
+   4 |  64.2  54.3    100.0   no  1190/None  | 100.0  98.6    100.0  yes   671/783   |
+   5 | 100.0  90.6    100.0  yes  1455/1655  | 100.0  85.9    100.0  yes   522/568   |
+   6 | 100.0  82.1    100.0   no  1231/3557  | 100.0  99.8    100.0  yes   895/1122  |
+
+pass rate: atlas 2/7, shuffled 5/7 (descriptive)
+left the plateau: atlas 6/7, shuffled 7/7 (descriptive)
+
+PRIMARY (unpaired, exact two-sided Mann-Whitney 7 vs 7, alpha 0.025 each; effect = median(atlas) - median(shuffled), bootstrap 95 % CI):
+  match 4-30 : median atlas 100.0, shuffled 100.0; effect +0.0 [95% CI -14.8, +0.0]  U=20.0  p=0.4615  -> no detectable difference (prediction not refuted)
+  match 35-45: median atlas  82.4, shuffled  92.6; effect -10.2 [95% CI -17.4, +4.7]  U=11.0  p=0.0973  -> no detectable difference (prediction not refuted)
+
+LESION concentration (panel entries with cost >= 8.0 points; 256 trials, delays 4-30):
+seed | atlas: any-task  match | shuffled: any-task  match
+   0 |              8      8 |             11     10 |
+   1 |              8      8 |             12     12 |
+   2 |              9      7 |              8      6 |
+   3 |              8      8 |             11      9 |
+   4 |              8      8 |             13     11 |
+   5 |              8      8 |              7      6 |
+   6 |              8      8 |             11      9 |
+
+zero-cost entries (all three costs < 2 points), by arm:
+  atlas: Thal_MD (7/7), Striatum (7/7), GPi (7/7), Hippocampus (7/7), Amygdala (7/7), Cerebellar cortex (7/7), VTA (dopamine) (7/7), Raphe (serotonin) (7/7), Locus_Coeruleus (NE) (7/7), Thal_VA + Thal_VL (6/7), Premotor + SMA (5/7), Nuc_Basalis (ACh) (5/7)
+  shuf : GPi (7/7), Raphe (serotonin) (7/7), Nuc_Basalis (ACh) (7/7), Parietal_Assoc (6/7), VTA (dopamine) (6/7), Thal_VA + Thal_VL (5/7), Amygdala (5/7), Thal_MD (5/7), Locus_Coeruleus (NE) (4/7), Cerebellar cortex (3/7), Temporal_Assoc (3/7), Hippocampus (3/7), Premotor + SMA (2/7), Striatum (1/7)
+```
+
+### Reviewer (automated)
+
+# Stage 0 review: atlas vs shuffled wiring
+
+## 1. Verdict
+
+**`escalate`**
+
+**Trigger: the stop rule.** Stage 0 had one approved attempt and it has been used. The pre-registration says Stage 0 "then stops for written conclusions" (HANDOFF lines 127 and 133-134). This is not a sign of a failed run. The run is clean and the pre-registered verdicts were applied as written. The user now decides how to close the stage.
+
+**What I checked against the raw files:**
+- **Run:** all 7 seeds exited 0 on the first attempt, with no crashes or retries (`driver.log`). All seven logs show the same recipe and 328,997 parameters, as in the atlas arm.
+- **Evals:** every figure in the analysis table matches the 1024-trial files. The atlas re-evaluations reproduce the originals exactly.
+- **Primary test:** I recomputed both U values and the medians by hand, and they match. I did not recompute the p-values or bootstrap intervals, because I cannot run code. The verdict code matches the registered rule.
+
+| measure | atlas median | shuffled median | effect [95 % CI] | p | verdict |
+|---|---|---|---|---|---|
+| match 4-30 | 100.0 | 100.0 | 0.0 [-14.8, 0.0] | 0.46 | no detectable difference |
+| match 35-45 | 82.4 | 92.6 | -10.2 [-17.4, +4.7] | 0.097 | no detectable difference |
+
+- **Lesion counts:** recounted from the raw logs for all 7 shuffled seeds and spot-checked for the atlas. They match.
+
+## 2. Issues
+
+1. **The path-length confound is understated in the pre-registration.**
+   - HANDOFF line 121 says no structural bias towards the shuffle is known, and line 61 calls path lengths "close to the atlas". `graph_metrics.txt` does not support that:
+     - The shortest input→M1 path is 3 hops in 6 of 7 shuffles, against 4 in the atlas.
+     - Mean hops from the inputs are 3.35-3.79 in all 7 shuffles, against 4.11.
+   - This plausibly favours the shuffle, because stage 1b found that the comparison forms late.
+   - The evidence that it explains the scores is weak. Seed 3, the only shuffle with a 4-hop minimum, scores 83.6 %. But seed 6 (mean 4.38) scores 99.8 %, while seed 1 (also 4.38) scores 69.6 %.
+   - **To settle it:** correct the bias statement in the result section. Separating path length from wiring would need a path-matched shuffle, which is new training and the user's decision.
+
+2. **"No detectable difference" must not become "the wiring doesn't matter", or "shuffled is better".**
+   - The 35-45 interval allows anything from a 17-point shuffled advantage to a 5-point atlas advantage.
+   - The 4-30 test had almost no room to detect anything: 5 of 7 atlas seeds and 6 of 7 shuffled seeds sit at 100.0 %.
+   - The pass rates (5/7 vs 2/7) are descriptive. By my calculation, a two-sided Fisher test gives p ≈ 0.29.
+   - The allowed wording is "prediction not refuted".
+
+3. **The second half of the prediction looks wrong, and the analysis does not say so.**
+   - The prediction was a "similar number of panel groups". Any-task counts are 8-9 in the atlas but 11, 12, 8, 11, 13, 7 and 11 in the shuffles (median 11).
+   - Five of seven shuffles therefore spread the work over more groups. No bar was set, so this is descriptive.
+   - Striatum costs nothing in 7/7 atlas seeds but in only 1/7 shuffles. Hippocampus and cerebellar cortex go from 7/7 to 3/7.
+   - So the idleness of these regions is not simply because the task is too easy for them. It depends on where the atlas places them. That is worth stating.
+   - It does not show that they perform a biological function. In a shuffled graph the region name means little.
+   - GPi and Raphe cost nothing in all 14 networks, and nucleus basalis and VTA in nearly all. They are dead weight under either wiring.
+
+4. **Shuffled seed 1 failed in a new way that the summary hides behind "0.0".**
+   - It stays silent on 0 % of catch trials at both delay ranges. Before "go" at 35-45 it is silent only about 49 % of the time on now and recall (`shuf_s1_eval1024.txt`).
+   - This is the Part A failure, answering without waiting for "go". No atlas seed with this recipe shows it.
+   - Its 99.9 % match at 4-30 still counts in the primary test, as registered, but it is not a solved task.
+   - Its plateau marker misleads. "Entered at 3635" is really the descent from a different, higher stall: smoothed post-go loss of about 0.40-0.44 from roughly step 900 to 3400.
+
+5. **Plateau timing is tempting here and must not be counted as confirmation.**
+   - The five shuffled seeds that left before step 2500 all passed. The two that left later (2596 and 3924) both failed.
+   - This fits the open plateau-timing hypothesis, but that test is registered for atlas seeds 7-16 only. Seed 1 also failed on silence, a separate fault.
+   - Report it as an observation. Do not pool it.
+
+6. **Limits on what the lesion maps and evals can explain.**
+   - Lesion maps cover delays 4-30 only, so they say nothing about the 35-45 gap.
+   - No shuffled checkpoint has been decoded, so nothing shows why some shuffles generalise better.
+   - A `decode --timecourse` at both ranges needs no training. It would show whether the comparison forms earlier in the shuffles, as the path-length account predicts. It is outside the registered plan, so it should be pre-registered and approved first. It should also come before any new training on this question.
+
+7. **Scope of the claim.** The result concerns this atlas graph after pruning, with 36 input/output edges frozen, 32 units per region, these three tasks and a recipe tuned on the atlas. Validation of the atlas against real data is still deferred, so this is not a result about real brain wiring.
+
+## סיכום
+
+הניסוי הסתיים בלי תקלות: אימנו שבע רשתות שבהן החיבורים הפנימיים בין אזורי המוח עורבבו באקראי, והשווינו אותן לשבע הרשתות עם החיווט של האטלס. לא נמצא יתרון לחיווט של האטלס: בהמתנות ארוכות שלא היו באימון, הרשתות המעורבבות הצליחו במשימת ההשוואה בכ-93% (חציון) לעומת כ-82% באטלס. הפער הזה עדיין יכול להיות מקרי, ולכן אסור להסיק שהחיווט לא חשוב או שהמעורבב טוב יותר.
+
+יש שתי הסתייגויות. ברשתות המעורבבות הדרך מהחושים לתנועה קצרה מעט יותר, וייתכן שזה עזר להן. בנוסף, אחת מהן לא למדה לחכות לאות "עכשיו", ולכן נכשלה אף שידעה את התשובות.
+
+ממצא מעניין הוא שאזורים שלא תרמו דבר באטלס, כמו הסטריאטום, ההיפוקמפוס והמוחון, נכנסו לעבודה בחלק מהרשתות המעורבבות. כלומר, חוסר הפעילות שלהם קשור למקום שלהם בחיווט, ולא רק לכך שהמשימות קלות.
+
+הניסיון היחיד שאושר לשלב 0 נוצל, ולכן עוצרים כאן וההחלטה שלך. אני ממליץ לסגור את השלב במסקנה "לא נמצא יתרון לאטלס, והשאלה לא הוכרעה". לפני כל אימון נוסף בשאלה הזו, כדאי לשקול בדיקה בלי אימון: האם ברשתות המעורבבות ההשוואה נוצרת מוקדם יותר.
+
+## Stage 0 — result, checked by a session (2026-12-18)
+
+The automated section above was checked against the raw files in
+`_runs/stage0/`: the driver log, all 14 evals at 1024 trials, the lesion logs,
+the training logs and `graph_metrics.txt`. A second reviewer pass re-derived
+U, the exact p at 35-45 (167/3432 one-sided, so 0.0973 two-sided) and the
+Fisher p. The bootstrap intervals were not recomputed.
+
+The run was clean: every seed exited 0 on its first attempt, with no retries
+and no crashes. The one approved attempt is used, so Stage 0 stops here for
+the user's written conclusions.
+
+**Pre-registered verdict:** no detectable difference on either measure. The
+prediction is **not refuted**.
+
+| measure | atlas median | shuffled median | effect [95 % CI] | p (exact MW) |
+|---|---|---|---|---|
+| match 4-30 | 100.0 | 100.0 | 0.0 [-14.8, 0.0] | 0.46 |
+| match 35-45 | 82.4 | 92.6 | -10.2 [-17.4, +4.7] | 0.097 |
+
+**Limits on the wording:**
+* "Not refuted" does not mean "the wiring doesn't matter", and it does not
+  mean "shuffled is better".
+* The 35-45 interval runs from a 17-point shuffled advantage to a 5-point
+  atlas advantage.
+* The 4-30 measure had almost no room to show a difference: 5 of 7 atlas
+  seeds and 6 of 7 shuffled seeds score 100.0 %.
+* The full pass rates (shuffled 5/7, atlas 2/7) are descriptive. A two-sided
+  Fisher test gives p = 0.29. The count is also fragile: shuffled seed 5
+  passes at 85.9 % against the 85 % bar, with a standard error of about 1.1
+  points.
+
+**Learning speed (secondary measure, "how many leave the plateau, and when").**
+This is the largest descriptive difference between the arms.
+
+| arm | step at which each seed left the plateau | median |
+|---|---|---|
+| shuffled | 550, 568, 783, 1122, 1587, 2596, 3924 | 1122 |
+| atlas | 1655, 1851, 3031, 3127, 3557, 3945, never (seed 4) | — |
+
+* **Three shuffles (seeds 2, 4 and 5) never sat on a plateau.** Their markers
+  are artefacts of a fast, smooth descent. For example, seed 2's post-go loss
+  falls 0.257 → 0.205 → 0.139 → 0.031 over steps 400-550, and its EMA crosses
+  both thresholds within 41 steps.
+* **This runs against the stated bias.** The recipe was tuned on the atlas,
+  yet the shuffles learned faster.
+* **The 35-45 lead is confounded with it.** The shuffled arm's lead at 35-45
+  cannot be separated from its early escape, made while the learning rate was
+  still high. This is a correlation only.
+
+**Plateau timing (an observation, not a test):**
+* The five shuffles that left before step 2500 all passed. The two that left
+  later (2596 and 3924) failed.
+* This is not the contrast the open plateau-timing hypothesis is about,
+  because three of the five early seeds never plateaued at all.
+* That test is registered for atlas seeds 7-16 only, so these seeds are not
+  pooled into it. Seed 1 also failed on silence, which is a separate fault.
+
+**Path length (correcting the bias statement in part).** The
+pre-registration lists no structural bias towards the shuffle. The table it
+quotes (`mean in->M1`) is accurate, but it shows only part of the picture.
+By column of `graph_metrics.txt`:
+
+| column | atlas | shuffles | relation |
+|---|---|---|---|
+| `min in->M1` | 4 | 3 in 6 of 7 (4 in seed 3) | **shorter** |
+| `hops from in` (input to all regions) | 4.11 | 3.35-3.79 | **shorter in every shuffle** |
+| `mean in->M1` | 4.50 | 3.88-4.50 | **overlaps** (seeds 2 and 3 equal the atlas) |
+| `hops to M1` | 2.86 | 2.47-2.93 | **overlaps** |
+| reciprocity | 0.267 | 0.062-0.107 | **far lower** |
+
+Within the shuffled arm, scores do not follow path length:
+* On `hops from in`, seed 1 is among the shortest (3.38) and fails at
+  69.6 %. Seed 6 is among the longest (3.77) and scores 99.8 %. That is the
+  opposite of what a path-length advantage predicts.
+* Seed 3, the only shuffle with a 4-hop minimum, scores 83.6 %.
+* Seed 2 matches the atlas on `mean in->M1` and scores 92.6 %.
+
+So shorter paths are a named possible bias, with no support inside the arm.
+Separating them from wiring would need a path-matched shuffle, which means new
+training and is the user's decision. The pre-registration text above is left
+as it was registered.
+
+**Lesions (descriptive; no bar was set):**
+* **Groups carrying the task.** In 5 of 7 shuffles more groups carry the task
+  than in any atlas seed: any-task counts are 11, 12, 11, 13 and 11, against
+  8-9 in the atlas. Seeds 2 (8) and 5 (7) are inside or below the atlas
+  range.
+* **Idle regions:**
+  * Striatum is idle (all costs < 2 points) in 7/7 atlas seeds, against
+    1/7 shuffles. Raw logs: it costs ≥ 8 points in 5 of 7 shuffles.
+  * Hippocampus and cerebellar cortex are idle in 7/7 atlas seeds, against
+    3/7 shuffles. Each costs ≥ 8 points in 4 of 7 shuffles.
+* **The counts are threshold-sensitive.** "Idle" means under 2 points while
+  noise reaches about 8. For example, shuffled seed 5's Striatum (−6.0)
+  counts as "not idle" but is noise.
+* **Reading.** Where the atlas places these regions, not only easy tasks,
+  seems to keep them idle. In a shuffled graph a region's name carries no
+  biological meaning, so this is not evidence for a biological function.
+* **Idle under both wirings:** GPi and Raphe (14/14), nucleus basalis and VTA
+  (nearly all).
+* **Delays covered:** the lesion maps cover delays 4-30 only, so they say
+  nothing about the 35-45 gap.
+
+**Shuffled seed 1 is a new failure.** It scores 99.9 % on match 4-30, which
+counts in the primary test as registered. But it never learned to wait for
+"go", even at the trained delays:
+* catch trials: 0 % at both delay ranges;
+* silent before "go" at 4-30: 79.7 % on now trials and 78.5 % on recall
+  trials;
+* silent before "go" at 35-45: about 49 % on both;
+* pre-go loss: about 0.21-0.34 for the whole run (atlas runs reached 0.000).
+
+The Stage 1b statement "Part A is solved" holds for atlas checkpoints only.
+Seed 1's plateau marker ("entered" at 3635) is really the descent from a
+different, higher stall: post-go EMA of about 0.44 → 0.40 from roughly step
+900 to 3400.
+
+**Scope:**
+* The result is for:
+  * this pruned atlas graph, with 36 input/output edges frozen;
+  * 32 units per region;
+  * three tasks;
+  * a recipe tuned on the atlas.
+* Atlas validation is still deferred, so this says nothing about real brain
+  wiring.
+* No shuffled checkpoint has been decoded.
+
+**Open for the user:**
+1. Close Stage 0 as "no atlas advantage found; not decided".
+2. Optional diagnostic, no training: `decode --timecourse` on the shuffled
+   checkpoints at both delay ranges. It needs a pre-registration and approval
+   first. It should be read alongside the scored response window, not only
+   the probe window.
+3. A path-matched shuffle, or a learning-speed-matched comparison, needs new
+   training, so it is the user's decision.
+
+## Stage 0 — closed (user decision, 2026-12-19)
+
+**Conclusion: "no atlas advantage found; not decided".** Neither primary test
+detected a difference (match 4-30 p = 0.46; match 35-45 p = 0.097). This is
+not evidence that the wiring does not matter.
+
+**Exploratory observation (not pre-registered).** Shuffled networks left the
+training plateau much earlier:
+* shuffled median at step 1122;
+* the six atlas seeds that left did so between steps 1655 and 3945, and atlas
+  seed 4 never left;
+* three shuffles never sat on a plateau at all.
+
+Plateau exit was a registered secondary measure, but no test or bar was set
+for comparing it between arms. It is recorded as an observation, to be tested
+only in a future pre-registration.
+
+**User decisions carried forward:**
+1. **No retraining for Stage 0.** No path-matched or speed-matched rerun.
+2. **From Stage 1 on, the standard wiring control is a path-length-matched
+   shuffle.** It replaces the plain interior shuffle. Its exact matching rule
+   is part of the Stage 1 pre-registration.
+3. **Learning speed is a standard metric in every stage:** steps to plateau
+   exit and steps to criterion, pre-registered alongside accuracy (ROADMAP).
+4. **The formation-time check below is approved:** a diagnostic with no
+   training.
+
+## Stage 0 — formation-time check (pre-registration, 2026-12-19; exploratory, no training)
+
+Approved by the user. **Question, as the measure can answer it:** does the
+match answer (same/diff) become readable in M1 sooner after "go" in shuffled
+networks? The path-length account predicts it would, because shuffles have
+shorter minimum and input-to-all paths.
+
+This measures **go-to-readout latency, not when the comparison itself
+forms.** In every working atlas seed, M1 rises 2-4 steps after "go" (step 6),
+while upstream regions already rise during the probe. Stage 1b found that the
+comparison becomes readable late in the atlas network, in the response window.
+
+This is **exploratory**. Stage 0 is closed and its verdict does not change
+with this result.
+
+**Driver:** `brain_sim/scripts/stage0_formation.py`. **Only the shuffled half
+is blind.** The atlas M1 rows are in the Stage 1b reports, so the atlas
+half-rise steps can already be computed from them:
+* 4-30: about [9, 8, 9, 8, 14 or 20, 9, 10], median 9;
+* 35-45: about [9, 8, 10, 10, 20, 8, 10], median 10.
+
+The driver calls `diagnose.match_timecourse` exactly as
+`run decode --timecourse [--delay 35 45]` does:
+* 512 match trials, trial seed 4242, noise seed 0, no catch trials;
+* decoders fitted on the first half and scored on the held-out second half;
+* ridge 1;
+* per-step same/diff values read unrounded from the returned dict.
+
+It runs on the 7 atlas checkpoints (`a5_s0`, `a5_s1`, `a6_s2`-`a6_s6`) and the
+7 shuffled checkpoints (`stage0/shuf_s0`-`s6`), at delays 4-30 and 35-45.
+
+**Reproduction check (first):** each atlas M1 same row, rounded, must equal
+the M1 same row of the earlier `a5_/a6_timecourse[_long]_sS.txt` report. If
+any differs, the driver writes only the check and exits; stop and report.
+
+**Primary measure: the M1 half-rise step.**
+* **Definition:** the first step k from probe onset (0-19) at which held-out
+  M1 same/diff decoding reaches 50 + (P − 50)/2 and stays at or above it
+  through step 19.
+* **P:** the seed's own plateau, the mean over the scored window (steps
+  13-19). Using each seed's own plateau separates timing from final accuracy.
+* **Never:** a seed whose P is under 60 %, or that never meets the
+  criterion, scores 20.
+* **Timing reference:** the probe is steps 0-5, "go" comes at 6, scoring
+  starts at 13.
+
+**Test:**
+* For each range, an exact two-sided Mann-Whitney, 7 vs 7, unpaired, with
+  α 0.025 per range.
+* Effect = median(atlas) − median(shuffled), in steps, with a bootstrap 95 %
+  CI (10,000 resamples, seed 20261218).
+* **Outcomes:**
+  * "shuffled form earlier" if p < 0.025 and the effect is > 0;
+  * "atlas form earlier" if p < 0.025 and the effect is < 0;
+  * otherwise "no detectable difference".
+
+**Sensitivity (pre-registered; a reading rule, not a third test):** the
+same test, 5 vs 5, without two networks that fail a competence check known
+before the run.
+* **Atlas s4:** its M1 plateau is about 55 % at 35-45, so it barely does the
+  task.
+* **Shuffled s1:** catch 0 %; it never learned to wait for "go".
+
+The two push the ranks in the same direction ("shuffled earlier"), for
+reasons unrelated to wiring. Rule: "shuffled form earlier" is reported as
+such only if the sensitivity test also gives p < 0.025 with effect > 0.
+Otherwise the result is reported as "depends on atlas s4 / shuffled s1".
+"Atlas form earlier" needs no matching rule, because removing these two
+networks can only make that outcome harder to reach. The driver applies this
+rule itself and prints the final verdict.
+
+**Secondary (descriptive only):**
+* The M1 fractional crossing: linearly interpolated at the same threshold,
+  to cut down ties. It gets the same test, but it is descriptive.
+* PFC and Temporal_Assoc half-rise steps, **read within each arm only.** In a
+  shuffled graph a region's name has no positional meaning, so they are not
+  compared across arms.
+* Spearman ρ over all 14 networks between the M1 half-rise step and the
+  plateau-exit step (atlas seed 4 = 6000).
+
+**Caveats, stated in advance:**
+* **M1 is the readout region,** so its response-window decoding tracks
+  behaviour by construction. Its *timing* is still informative. PFC and
+  Temporal_Assoc are an upstream check within each arm only.
+* **The resolution is about the size of the expected effect.**
+  * Working atlas seeds span steps 8-10.
+  * About half of the crossings are within about 1 point of the threshold.
+  * Single-step decoding on 256 trials is noisy by about ±3 points.
+  * A one-hop shorter path predicts about one step.
+  * So **"no detectable difference" is not evidence against the path-length
+    account.**
+  * The smallest possible p is 2/3432 for 7 vs 7, and 2/252 for 5 vs 5.
+* **Shuffled seed 1 is included in the primary test and excluded in the
+  sensitivity test.** It never learned to wait for "go" (see the checked
+  write-up).
+* **A positive result would not isolate path length.** Learning speed and
+  reciprocity differ between the arms too.
+* **One run.** No other seeds, regions, thresholds or options are tried.
+  Nothing is refitted after the numbers are seen.
+
+**Outputs:**
+* `_runs/stage0/fe_{atlas,shuf}_s{S}_{short,long}.txt`: the standard
+  time-course reports.
+* `_runs/stage0/fe_summary.txt`: this analysis.
+
+### Stage 0 formation-time check — result (2026-12-19): no "shuffled earlier" verdict
+
+Driver committed before the run (840dfd7). Outputs:
+`_runs/stage0/fe_summary.txt` and 28 reports, `fe_{atlas,shuf}_s{S}_{short,long}.txt`.
+**Reproduction check:** passed, with 14/14 atlas M1 rows identical to the
+Stage 1b reports. The reviewer recomputed all 28 half-rise steps and the U
+values.
+
+**Erratum to the pre-registration** (the registered text above is left as it
+was): the sensitivity test is **6 vs 6**, not "5 vs 5", because one network is
+removed from each arm. Its minimum p is 2/924. The driver ran 6 vs 6
+correctly; only the label was wrong, also in `fe_summary.txt` and the
+driver's print line. No reading changes.
+
+**Registered verdicts** (M1 half-rise step, from probe onset):
+
+| range | atlas median | shuffled median | effect [95 % CI] | p (7 vs 7) | sensitivity 6 vs 6 | verdict |
+|---|---|---|---|---|---|---|
+| 4-30 | 9 | 7 | +2 [0, +4] | 0.042 | +1.5, p 0.14 | no detectable difference |
+| 35-45 | 10 | 7 | +3 [0, +3] | 0.0198 | +2.5, p 0.067 | depends on atlas s4 / shuffled s1 |
+
+* **Neither verdict is "shuffled form earlier".**
+* **Direction.** All four estimates put the shuffles 1.5-3 steps earlier, and
+  every CI reaches 0. So the direction is consistent but not established.
+  * The 35-45 CI of [0, +3] is an artefact of whole-step medians. It does
+    not exclude zero.
+* **Atlas s4 drives the 35-45 primary result.** Its M1 plateau is 55 %, so it
+  ranks slowest because it barely does the task, not because of the value 20.
+  This is why the sensitivity rule exists.
+* **Measurement noise.** Several crossings are within about 1 point of the
+  threshold. As registered, there is no rerun with other trial seeds.
+
+**Descriptive only (not registered; not evidence either way):**
+* **Fractional crossing:** same direction, +1.6 steps at 4-30 and +2.8 at
+  35-45. Its p values are not to be read as "nearly significant".
+* **What M1 timing means differs between arms.** At step 5 (the last probe
+  step, before "go"):
+  * M1 same/diff is at 61-71 % in 4 of 7 shuffles (s2, s4, s5 and s6, in at
+    least one range);
+  * no atlas network exceeds 54 %, with noise of about ±3 points.
+
+  So in several shuffles M1 already carries the answer before "go". The
+  measure is best called "the step at which M1 reaches half of its own final
+  decoding", not a go-triggered latency.
+* **The effect is too large for a pure path-length story.** The
+  pre-registration reasoned that one hop is about one step, but the estimates
+  are 2-3 steps.
+* **Learning speed vs path length:**
+  * Pooled over 14 networks, the rank correlation between M1 half-rise and
+    plateau exit is +0.58 at 4-30 and +0.71 at 35-45. This mostly reflects
+    the gap between the arms, so it cannot separate three accounts: wiring,
+    more training after an earlier exit, and path length.
+  * Within the shuffled arm without s1, half-rise follows plateau exit
+    almost in order: [6, 6, 7, 8, 9, 9] against [550, 1122, 568, 783, 1587,
+    2596].
+  * It does not follow path length:
+    * s2 has the atlas's mean in->M1 (4.50) but rises at 6;
+    * s0 has a 3-hop minimum but rises at 9.
+* **PFC and Temporal_Assoc, within each arm only:**
+  * Atlas: a cascade towards M1 around "go", with Temporal_Assoc (median 6) ≤
+    PFC (7-8) < M1 (9-10).
+  * Shuffles: no cascade. Temporal_Assoc is late (medians 12 and 9), PFC
+    spreads from 4 to 20, and M1 (7) is as early as or earlier than both.
+  * In a shuffled graph region names have no positional meaning. So this
+    shows only that the atlas cascade order is not kept.
+
+**Must not be claimed:**
+* "shuffled networks form the comparison earlier";
+* "this supports the path-length account";
+* "atlas wiring slows the readout";
+* anything about real brain wiring;
+* the fractional crossing or the within-arm correlation as evidence;
+* any change to the Stage 0 verdict, which stays "no atlas advantage found;
+  not decided".
+
+A comparison matched for training since plateau exit would need retraining,
+because only final checkpoints were kept. That is the user's decision, and
+Stage 0 is closed.
+
+## Stage 1 — task battery (pre-registration, 2026-12-19, rev. 3; user decisions 2026-12-20; step 1 (code) approved, nothing trained)
+
+**User decisions, 2026-12-20** (they settle every [USER] item below):
+1. **Attempts: 3.** The pilot, the main run, and a reserve that is used only
+   if the pilot fails. **A failed main run is a result, not a reason to use
+   the reserve.**
+2. **No without-feature arm (accepted deviation).** Stage 1 adds tasks, not a
+   model feature, so there is no "without" arm. This deviates from the
+   ROADMAP rule and is recorded here as such.
+3. **Task cues go through MGB.**
+4. **Only step 1 of §7 is approved:** code and tests, with no training.
+   The pilot plan and its time estimate go to the user before any run.
+* **Branch:** the name `sim-stage-1` was already taken by the first brain_sim
+  commit (d0e4e03, from before the roadmap numbering, already on origin). This
+  stage uses `sim-stage-1-battery`, created from `sim-stage-0`.
+
+
+* **Branch:** `sim-stage-1-battery` (see above), created from `sim-stage-0`. `master` is unchanged.
+* **Revision 2** addresses the reviewer's 13 points on revision 1.
+* **Revision 3** addresses its second pass: the real attempt-5 schedule,
+  per-condition bars, 7 vs 7 as the primary test, a saved feasibility output,
+  lesion compute, and the reversal mapping.
+* **Decisions only the user can make** are marked **[USER]**.
+
+**Question (ROADMAP stage 1).** With a broader battery, do more brain regions
+do measurable work? And does the wiring comparison still show no atlas
+advantage across the full battery, now against the path-length-matched
+shuffle? Stage 1b and Stage 0 found about 8 of 20 lesion groups carrying the
+three working-memory tasks. Basal ganglia, cerebellum, hippocampus, amygdala
+and the modulators cost nothing on every atlas seed.
+
+### 0. Already checked (no training)
+
+**Path-matched shuffle: feasible.** Output: `_runs/stage1/pathmatch_feasibility.txt`,
+with a copy of the script beside it. The script moves into
+`brain_sim/scripts/` with the code. The rule uses the unrounded atlas values:
+* `min in->M1` equals the atlas value (4);
+* |`mean in->M1` − 4.5| ≤ 0.15;
+* |`hops from in` − 4.108696| ≤ 0.15.
+
+Method: a constrained chain that starts from the atlas and proposes the same
+degree- and sign-preserving interior swaps, with the 36 terminal edges frozen.
+A swap is accepted only if both the path rule and the on-path rule still
+hold, until there are 10 accepted swaps per interior edge.
+
+| measure | result |
+|---|---|
+| seeds meeting the rule | 7/7 |
+| plain shuffles (the Stage 0 control) meeting the rule | 0/7 |
+| atlas interior edges kept | 19-25 of 189 (10-13 %) |
+| acceptance rate of valid swaps | about 82 % |
+| `mean in->M1` | 4.38-4.62 |
+| `hops from in` | 3.97-4.08 |
+| `hops to M1` (not matched) | 2.52-2.74, against 2.86 |
+| reciprocity (not matched) | 0.053-0.116, against 0.267 |
+
+* The 87-90 % rewiring shows that the path rule does not keep the network
+  close to the atlas.
+* Reciprocity and `hops to M1` remain differences between the arms, and are
+  named as such.
+
+### 1. What is built (code + tests; needs approval as a feature) — [USER]
+
+**1a. The Yang et al. battery of 20 tasks.** Source: Yang, Joglekar, Song,
+Newsome & Wang 2019, Nat. Neurosci. 22:297-306. It is ported to this model's
+inputs and outputs:
+
+* **Inputs.** They still enter only through the frozen sensory relays.
+  * Modality 1 is an 8-direction ring into LGB, replacing the 8 one-hot
+    items.
+  * Modality 2 is an 8-direction ring into MGB.
+  * Fixation and rule cues (one channel per task, 23 in all) also enter
+    through MGB.
+  * **Known lesion confound:** lesions of MGB or Aud_Cortex hit every task.
+  * **[USER]** Rule cues through MGB (the current convention) or through a
+    separate relay. Recommended: MGB.
+* **Output.** The existing 9-class M1 readout. Classes 0-7 are directions,
+  and class 8 means fixate / no response.
+* **Scoring change (written now).**
+  * For DMS, DNMS, DMC and DNMC and for the stop-cue task, class 8 is a valid
+    answer on non-response trials. Accuracy there takes the argmax over all 9
+    classes.
+  * All other tasks keep today's argmax over classes 0-7.
+  * **Always-silent baselines:** answering class 8 every time scores about
+    50 % on the match family and 25 % on stop-cue. That is why these tasks get
+    per-condition bars in §3.
+* **Timeline, in steps.** Fixation 4, stimulus 1 for 6, then delay 1 of 4-30
+  steps (35-45 held out).
+  * **Two-stimulus tasks** (Dly DM ×5 and the DMS family) add stimulus 2 for
+    6 steps, then a fixed delay 2 of 4 steps. The held-out range applies to
+    delay 1 only.
+  * **Response:** 14 steps; the first 7 are unscored.
+  * **Trial length:** at most 64 steps in training and 79 at held-out delays.
+  * **RT tasks:** fixation stays on, and the stimulus appears after 4-30
+    steps. The 7 steps after stimulus onset are unscored, and the next 7 are
+    scored.
+* **Catch trials:** 15 %. "Go", or in RT tasks the stimulus, never arrives,
+  and the network must stay silent throughout.
+* **DM stimulus strengths** are chosen so that the ideal-observer accuracy
+  under the input noise is ≥ 95 % for each DM task. This is computed and
+  recorded before training, so the 85 % bar is reachable. **This is a
+  deviation from Yang:** the DM tasks are easier than in the original.
+
+**1b. Three added tasks,** with neutral names and a stated mechanism. They
+are aimed at idle regions, but **a positive lesion result would not show the
+biological role.** Stage 0 found that idleness depends on topology. Under
+backprop, the "feedback" input is just another context input.
+* **Interval reproduction:**
+  * two MGB clicks, 4-12 steps apart. Intervals 14-16 are held out and
+    reported descriptively only;
+  * the network outputs class 0, starting that many steps after the second
+    click;
+  * correct if the onset is within ±2 steps and the output is silent before.
+    (**Pre-data change, 2026-12-20:** ±max(1, 0.2 × interval) steps; see
+    "Interval tolerance".)
+* **Feedback-cued reversal:**
+  * 3 rounds of 8 steps each (**pre-data change, 2026-12-20: 13 steps**, see
+    "User decisions, second set");
+  * each round shows one LGB stimulus at direction 0 or 4, at random;
+  * **round 1** is answered by the default mapping, which is to respond at
+    the stimulus direction, so it can always be answered;
+  * after round 1, an MGB cue (2 channels: "keep" or "reverse") sets the
+    mapping for rounds 2-3: the same direction for "keep", the opposite
+    (0 ↔ 4) for "reverse";
+  * scored on rounds 2-3, with "keep" and "reverse" trials each ≥ 85 %.
+* **Stop cue:**
+  * a Go trial in which, on 25 % of trials, a stop tone arrives 1-4 steps
+    after the target;
+  * on those trials the correct output is class 8 throughout.
+
+**1c. Path-matched shuffle** (user decision), as in §0:
+`shuffle_sim_graph(..., match_paths=True)`.
+* Tests: the existing 10, plus "every result meets the path rule" and "≥ 75 %
+  of interior edges rewired".
+* If a seed fails the rule, that is reported before training. The rule is
+  not loosened.
+
+**1d. Learning-speed logging:**
+* per-task rolling training accuracy (non-catch trials, scored as in the
+  evaluation) every 50 steps;
+* checkpoint evaluation every 500 steps, 256 trials per task.
+
+### 2. Runs, and a fixed recipe and length
+
+* **Recipe, fixed now.** The real attempt-5 schedule with existing code,
+  stretched to a fixed length of **12,000 steps** for both the pilot and the
+  main run: `--lr 3e-3 --adaptation --schedule hold --hold 900 2500 3e-4 1000
+  --steps 12000`. That gives:
+  * linear warm-up to 3e-3 over 900 steps;
+  * cosine decay to 3e-4 by step 2500;
+  * a hold at 3e-4 to step 11,000;
+  * a cosine anneal over the last 1000 steps.
+
+  Only the hold at the low rate is longer than in attempt 5.
+* **Attempt 1, the pilot:** atlas seed 0 only.
+  * It checks that the battery is learnable (H1 on one seed) and measures
+    s/step at the longest trials.
+  * It is **not** a test, and nothing is compared with it.
+  * It sets nothing: neither the length nor any bar.
+* **Attempt 2, the main run:** 7 atlas seeds (0-6) and 7 path-matched
+  shuffled seeds (0-6), with wiring seed = training seed. The recipe is
+  identical in both arms.
+* **Reserve attempt:** usable only if the pilot fails H1. The user picks one
+  recipe change, and the pilot repeats. That change is tuned on the atlas, so
+  it is a bias towards the atlas.
+* **Compute, upper bound:**
+  * Stage 0 ran at 6 s/step at T = 56 with 7 concurrent jobs. At T = 64 that
+    is about 7 s/step.
+  * 12,000 steps then take about 23 h per batch of 7, and there are 2
+    batches.
+  * Lesions: 21 conditions × 23 tasks × 2 × 1024 trials is about 990k
+    trials per network. At the Stage 0 rate of about 2k trials per minute per
+    process, that is about 8-9 h per network, so about 18 h of wall time for
+    14 networks run 7 at a time.
+  * Checkpoint evaluations add a few hours.
+  * Total about 65-70 h, so about 3 days of wall time, in two or three
+    unattended runs. The dry run times one training step at T = 64/79 and one
+    lesion pass.
+  * **Censoring:** a fixed 12,000-step length censors slow seeds. Steps to
+    criterion is then capped at 12,000.
+
+### 3. Measures and bars (fixed now; they do not move)
+
+**Per-task criterion, on 512 held-out trials at the trained delays:**
+* Go, RT Go, Dly Go, Anti, RT Anti and Dly Anti: **≥ 95 %**, matching the
+  Stage 1b bar for the easy tasks now and recall.
+* All other tasks: **≥ 85 %**.
+* **Per-condition bars:**
+  * stop-cue: go trials ≥ 85 % **and** stop trials ≥ 85 % class 8;
+  * DMS, DNMS, DMC and DNMC: match trials ≥ 85 % **and** non-match trials
+    ≥ 85 %;
+  * feedback-cued reversal: "keep" ≥ 85 % **and** "reverse" ≥ 85 %.
+
+  These per-condition bars are new.
+* For every task, silence before go (fixation-off) must be **≥ 95 %**,
+  which is the Stage 1b value. Catch success must be **≥ 85 %**, which is a
+  new bar: the Stage 1b scorecard had none.
+* **Stated openly:** Stage 1b also required ≥ 85 % at delays 35-45 on every
+  seed. That requirement is **not** part of this criterion. Generalisation is
+  measured separately (H3, primary 2). This is a new and lower learnability
+  bar than Stage 1b's.
+
+**H1, learnability:**
+* **A seed learns the battery if:**
+  * ≥ 18 of the 20 Yang tasks meet the criterion, **and**
+  * all 3 added tasks meet it.
+
+  The added tasks are reported separately.
+* **H1 passes only if all 7 atlas seeds learn the battery.** The pass rate is
+  reported task by task.
+* **Gate:** if fewer than 5 of 7 atlas seeds learn the battery, H2-H4 are
+  descriptive only.
+
+**H2, more regions do work (the main hypothesis):**
+* **Panel:** the current 20 lesion-panel groups.
+* **When a group "carries" a task:** its accuracy cost is ≥ 8 points on
+  1024 trials (trial seed A), **and** ≥ 8 points again on an independent
+  1024-trial set (trial seed B). The bar is replication, not 23 single
+  looks.
+  * At 1024 trials, the paired SE of a cost is about 1-1.5 points, so 8
+    points is about 5-6 SE.
+* **The baseline is recomputed under the same rule before any Stage 1 data.**
+  It is the 7 Stage 0 atlas checkpoints on now, recall and match, and is a
+  lesion diagnostic with no training. The 12-of-20 bar is about 1.5 × that
+  baseline, and is fixed now at 12.
+  * If the recomputed baseline is ≥ 10, the bar becomes "baseline + 4". This
+    is fixed now, and is the only data-dependent element.
+* **Bar 1:** on every atlas seed that learned the battery, ≥ 12 of 20 groups
+  carry at least one task.
+* **Bar 2:** on every such seed, at least one of {Striatum, Cerebellar
+  cortex, Hippocampus, Amygdala, VTA} carries a task. It need not be the same
+  group on every seed; each group is reported per seed.
+* **Pass:** both bars hold, and all 7 atlas seeds learned the battery (H1).
+  Otherwise H2 is reported as not passed, with the full counts.
+* **Delays covered:** lesions are at the trained delays only.
+
+**H3, wiring.** Atlas vs path-matched shuffle, **all 7 vs 7 seeds** (the
+primary test, as in Stage 0).
+* **Reading rule:** a "wiring difference" verdict stands only if the same
+  test, restricted to the seeds that learned the battery, gives p < 0.025
+  with the same sign. Otherwise it is reported as "depends on seeds that did
+  not learn".
+* **Test:** unpaired exact two-sided Mann-Whitney, α 0.025 each, with the
+  median difference and a bootstrap 95 % CI.
+* **Primary 1:** mean accuracy over the 23 tasks at the trained delays. A
+  ceiling is likely, as in Stage 0, and this is stated now.
+* **Primary 2:** mean accuracy at held-out delays 35-45 over the 11 delay
+  tasks: Dly Go, Dly Anti, Dly DM1, Dly DM2, Ctx Dly DM1, Ctx Dly DM2, MultSen
+  Dly DM, DMS, DNMS, DMC and DNMC.
+* **Prediction:** no detectable difference (Stage 0). If p ≥ 0.025, the only
+  allowed wording is "not refuted".
+* **Lesion concentration:** compared between arms descriptively.
+
+**H4, learning speed** (the ROADMAP standard metric). It is a test, and a
+family separate from H3, with α 0.025 per measure.
+* **Steps to criterion:** the first 500-step checkpoint at which the seed
+  meets the H1 learning definition on the 256-trial evaluation. A seed that
+  never does scores 12,000.
+* **Time to half-way** (this replaces "plateau exit", which does not carry
+  over to 23 tasks):
+  * the first step at which the rolling battery-mean training accuracy
+    exceeds the midpoint between its value at step 200 and 85 %;
+  * 200 if it is already ≥ 85 % at step 200;
+  * 12,000 if never.
+* **Descriptive only:** per-task steps to criterion, and per-task plateau
+  exits.
+* **Predictions:**
+  * **No difference** if Stage 0's speed gap came from path length, because
+    the shuffle is now path-matched.
+  * **"Shuffled faster"** would point to another property, for example
+    reciprocity.
+  * **"Atlas faster"** would point to a path-matched advantage for the atlas.
+* This tests the path-length explanation of the Stage 0 observation. It is
+  not a replication of that observation.
+
+### 4. Controls versus the ROADMAP rules — [USER]
+
+* **Shuffled-wiring control:** included, path-matched.
+* **≥ 5 seeds:** 7 per arm.
+* **Without-feature control: deviation.** No model feature is added in this
+  stage. The input/output change (rings, about 25 more MGB channels) is a
+  model change, but the old I/O cannot run the new tasks, so there is no
+  "without" arm. **[USER]** Accept this deviation.
+* **Every seed must pass:** H1 and H2 require 7/7. The 5/7 gate decides only
+  whether H2-H4 are read as tests.
+
+### 5. Attempts and stop rule — [USER]
+
+* **Proposed: 3 attempts:** the pilot, the main run, and the reserve, which
+  is only for a failed pilot.
+* **Crashes:** as in Stage 0. One retry, then a crash-only fix.
+* After the main run, Stage 1 stops for written conclusions, whatever the
+  result.
+
+### 6. Known biases
+
+* **Towards the atlas:**
+  * the recipe and timing come from six attempts on the atlas;
+  * the reserve recipe change would also be tuned on the atlas.
+* **Between the arms:**
+  * reciprocity is lower in the shuffle;
+  * `hops to M1` is 0.1-0.3 shorter.
+* **Not comparable with Stage 1b:** the ring I/O replaces one-hot items, so
+  the numbers cannot be compared.
+* **The added tasks** are our own designs, with uncalibrated difficulty.
+* **MGB carries every cue,** which is the lesion confound in §1a.
+
+### 7. Order of work, each step only after approval
+
+1. Code 1a-1d with tests; the DM ideal-observer table. Then the reviewer.
+2. The H2 baseline under the replication rule: a lesion diagnostic on the
+   Stage 0 atlas checkpoints, with no training.
+3. A dry run: 30 steps per arm, the full pipeline, and s/step at T = 64/79.
+4. The pilot (attempt 1). Then the reviewer, and a report.
+5. The main run (attempt 2), only after the user's go-ahead.
+
+## Stage 1 — step 1 done: code and tests (2026-12-20; nothing trained)
+
+**Code** on `sim-stage-1-battery`:
+* `battery.py`: the 23-task battery, its scoring, the per-task criterion
+  (`task_passes`, `learns_battery`), and the DM ideal observer;
+* `stage1.py`: training with learning-speed logging, evaluation, lesions,
+  the DM table and a timing benchmark (CLI `python -m brain_sim.stage1`);
+* `core.py`: `shuffle_sim_graph(..., match_paths=True)` and `path_metrics`;
+* `model.py`, `run.py`: I/O sizes are now constructor and checkpoint
+  fields. Old checkpoints load unchanged; a6_s2 was checked.
+  `lesion_sweep` takes a trial seed, which the H2 baseline needs.
+* `scripts/pathmatch_feasibility.py` (moved here) and
+  `scripts/stage1_pilot.sh` (dry and run modes; not run).
+
+**Tests:** 112 pass (44 old, 68 new in `tests/test_battery.py`). The
+library's path-matched shuffle reproduces the §0 feasibility table exactly,
+seed by seed: 1890 swaps, and the same edges kept and path values.
+
+**Details the pre-registration left open, fixed now, before any run:**
+* **Inputs:** MGB has 36 channels, which is 32 more than before (§1a said
+  "about 25"):
+  * ring 8;
+  * fixation 1;
+  * rule cues 23;
+  * click, "keep", "reverse" and stop tone, 1 each.
+  
+  Gaussian input noise of 0.1 is on every channel at every step.
+* **Go:** fixation off. RT tasks keep fixation on, and the stimulus appears
+  at step 4 + (4-30). Non-delayed stimuli stay on to the end of the trial.
+  The Go family, the DMS family and stop cue use modality 1 or 2 at random.
+* **DM:**
+  * the two stimuli are 90-270° apart;
+  * mean strength U(0.8, 1.2), strengths m(1 ± c), with c from
+    {0.06, 0.12, 0.24, 0.48} and a random sign;
+  * Ctx DM: the same two directions in both modalities, with independent
+    coherences;
+  * MultSen DM: the signs agree across the two modalities and the sizes are
+    independent.
+* **Stop cue: interpretation.** §1b says the tone comes "1-4 steps after the
+  target". Here that is read as 1-4 steps after **go** (fixation off), the
+  countermanding convention. Read as after stimulus onset, the tone would
+  come 10 or more steps before go, and the task would become remembering an
+  instruction. The tone stays on to the end of the trial.
+  * **Correction (reviewer, 2026-12-20):** this reading does **not** demand a
+    reactive stop. The 7 steps after go are neither scored nor trained, so
+    answering and then stopping costs nothing. The tone is still on in the
+    scored window, so the task is in effect "tone present → class 8".
+  * Only the scored window (go+7 to go+14) is class 8. The plan's "class 8
+    throughout" holds only for that window.
+  * A tone at go+4 reaches the readout at go+8, one step into the scored
+    window.
+  * **The choice between the two readings goes back to the user.**
+* **Reversal** (superseded by the pre-data change to 13-step rounds, below):
+  * rounds of 8 steps; the stimulus is on for all 8, fixation is off for the
+    last 4, and the last 2 are scored;
+  * a 2-step cue comes between rounds 1 and 2;
+  * the 2 steps after each response window are not scored (the return to
+    fixation);
+  * a trial is correct if both rounds 2 and 3 are correct.
+* **Interval:**
+  * fixation stays on all trial;
+  * click 1 comes at 4 + (4-20) steps;
+  * the answer (class 0) is due one interval after click 2 and is trained to
+    10 steps past that point;
+  * the loss skips the ±2-step band around the due step;
+  * in a catch trial, click 2 never comes;
+  * scoring follows §1b: the first non-SILENT step must be class 0 and within
+    ±2 steps of the due step. (**Superseded** by the pre-data change to a
+    proportional window, below.)
+* **Batches:** 64 trials, cycling through the 23 tasks from a random offset.
+  Catch trials are spread evenly (10 per batch), and padding is to the
+  longest trial.
+* **Criterion (§3):** silence ≥ 95 % and catch ≥ 85 % are checked **per
+  task**. Accuracy uses the logits averaged over the scored window, as
+  before.
+* **Learning speed:**
+  * "rolling" training accuracy = per task, over the preceding 50-step block;
+    the battery mean is the mean over the 23 tasks;
+  * time to half-way therefore has 50-step resolution;
+  * checkpoint evaluations use the fixed evaluation seed 31337, and the
+    global RNG is saved and restored around them. A test checks that the
+    training stream is unchanged.
+* **Wiring seed = training seed;** data seed = seed + 1.
+
+**DM ideal observer** (`stage1 observer`; 20,000 trials per task, seed 0). It
+is a matched filter that sees only the first 6 steps of each stimulus, which
+is a lower bound for the non-delayed DM tasks. The bar is ≥ 95 %; every task
+passes:
+
+| task | accuracy | task | accuracy |
+|---|---|---|---|
+| DM1 | 98.7 % | Dly DM1 | 98.8 % |
+| DM2 | 98.7 % | Dly DM2 | 98.9 % |
+| Ctx DM1 | 98.8 % | Ctx Dly DM1 | 98.9 % |
+| Ctx DM2 | 99.0 % | Ctx Dly DM2 | 98.7 % |
+| MultSen DM | 99.9 % | MultSen Dly DM | 99.9 % |
+
+**Timing.** Measured with forward and backward passes only, no optimiser
+step, nothing saved; batch 64 at T = 64, 2 threads each:
+
+| run | time per step | eval trials per second |
+|---|---|---|
+| 1 process alone | 1.1-1.2 s | 129 |
+| 7 at once | 6.5 s | 32 |
+
+Throughput barely grows with concurrency.
+
+### Pilot plan (attempt 1) — PROPOSED, waiting for the user
+
+1. **Dry run:** `scripts/stage1_pilot.sh dry`. Both arms, 30 steps each,
+   checkpoint evaluations every 10 steps, 16-trial evaluations. It checks the
+   whole pipeline, the logs and the JSON outputs. About 5 minutes. It is not a
+   result.
+2. **Pilot:** `scripts/stage1_pilot.sh run`. Atlas seed 0 alone, the fixed
+   recipe (12,000 steps), then the 512-trial evaluation: trained delays,
+   delays 35-45 and intervals 14-16.
+   * **Estimate:** 12,000 × about 1.2 s is about 4 h. 24 checkpoint
+     evaluations (5,888 trials each) add about 20 min, and the final
+     evaluation about 5 min. **About 4.5 h; upper bound 6 h.**
+   * **Reported:** H1 on seed 0 (the per-task table, per condition,
+     silence, catch), time to half-way, steps to criterion, and the measured
+     time per step.
+   * **Not a test.** Nothing is compared with it, and it sets no bar or
+     length.
+   * **If the pilot fails H1,** the user picks one recipe change, and the
+     pilot repeats (the reserve). A failed main run is a result, not a reason
+     to use the reserve.
+3. **Not part of the pilot:** the H2 baseline (§7 step 2, a no-training
+   lesion diagnostic on the Stage 0 checkpoints, about 1 h) waits for
+   approval. It can run alongside the pilot.
+4. **Main-run estimate, updated with the measured times:**
+   * training: 12,000 × 6.5 s is about 22 h per batch of 7, so about 43 h
+     for 2 batches;
+   * lesions: about 990k trials at 32 trials per second is about 8.6 h per
+     network, so about 17 h for 14 networks;
+   * **total about 62-65 h,** within the §2 estimate.
+
+### Reviewer on step 1 (2026-12-20): revise. What was done, and what waits for the user
+
+**Measured: input-to-readout latency is 4 steps.** On untrained atlas and
+path-matched models, with noise off, the logits first change 4 steps after
+fixation goes off. This matches the pre-registered `min in->M1` of 4.
+A new test asserts that every trained answer step comes at least 4 steps
+after the go it depends on.
+* 22 of 23 tasks pass this test.
+* **Reversal fails it,** marked as an expected failure until the user decides.
+
+**1. The reversal catch bar cannot be met as built (must be fixed before
+the pilot).**
+* In round 1, fixation goes off at step 8, and the output is trained on
+  steps 10-11. It cannot see fixation-off before step 12.
+* So in round 1 a catch trial cannot be told apart from a normal trial.
+  Reversal catch success would be near 0, against the 85 % bar.
+* Then no seed in either arm could learn the battery (H1 needs all 3 added
+  tasks).
+* The catch definition is not loosened. Options:
+  * **(a)** Keep 3 rounds of 8 steps, with fixation off at round step 1
+    instead of 4, and the last 2 steps scored. That gives 5-6 steps between
+    go and the scored steps (the battery-wide figure is 7).
+  * **(b)** Lengthen the rounds to the battery-wide 7 unscored steps. This
+    changes a pre-registered task.
+* **User decides.**
+
+**2. Order:** §3 and §7 put the H2 baseline (no training, lesions on the 7
+Stage 0 atlas checkpoints, about 1 h) **before any Stage 1 data**. The pilot
+plan above had it run alongside the pilot; that is withdrawn.
+* It runs before the dry run and the pilot, once the user approves. The
+  user approved step 1 only; the reviewer approves the diagnostic.
+* Trial seeds: 1024 trials each at two seeds far apart, not differing by a
+  multiple of 101.
+* Rule: a group carries a task only if the cost is ≥ 8 points on both seeds.
+* Output saved.
+
+**3. Done:** the dry run now also covers:
+* a 16-trial lesion pass on both dry checkpoints;
+* one timed training step at T = 64 and one at T = 79
+  (`bench --held-out`).
+
+**4. Done:** stop-cue wording corrected above. The choice of reading goes to
+the user.
+
+**5. Done:** a descriptive column, `response_rate`. It is the fraction of
+non-catch trials with an answer due where class 8 does not win the scored
+window. It is not a bar: the scoring of the 8 direction classes is the
+pre-registered convention.
+
+**6. Done:** a missing (NaN) per-condition value now fails `task_passes`.
+
+**7. To state when reporting** (no change):
+* 512 evaluation trials include 15 % catch trials, so about 77 catch trials
+  per task. With 69 noisy per-task checks, "H1 7/7" is fragile. This is the
+  same in both arms.
+* The DM tasks will sit near the ceiling.
+* The H2 count is also reported without LGB, MGB, V1 and Aud_Cortex
+  (descriptive only).
+* Interval accuracy is reported per interval (I = 4 is at the latency
+  floor).
+* Checkpoint evaluations add about 1.2 h per network to the main run, for a
+  total of about 65-68 h.
+
+
+### User decisions, 2026-12-20 (second set), and pre-data changes
+
+1. **Reversal: option (b), a pre-data change to the pre-registration.**
+   * Rounds are lengthened so the response has 7 unscored steps, like every
+     other task. Each round has 4 steps with fixation on, then 9 with fixation
+     off: 7 unscored and 2 scored. Rounds are therefore 13 steps, not 8.
+   * **Reason:** an equal timing margin across tasks, so a reversal failure
+     reflects the task and not the timing.
+2. **Stop cue: option (A).** The tone comes 1-4 steps after go.
+   * **Stated plainly:** this tests "tone present → stay silent". It does
+     **not** test cancelling an answer that has already started. The 7
+     steps after go are neither scored nor trained.
+3. **Approved:**
+   * the H2 baseline now;
+   * then, once the fixes pass the timing test and the reviewer, the dry run
+     and the pilot (atlas seed 0), run unattended.
+
+**H2 baseline: statistic fixed before the run.**
+* Script: `scripts/stage1_h2_baseline.py`.
+* Trial seeds: 9999 and 123457, 1024 trials each.
+* Rule: a group carries a task only if the cost is ≥ 8 points at both seeds.
+* Per checkpoint: the number of the 20 groups that carry at least one of
+  now, recall and match.
+* §3 does not say how the 7 checkpoints are combined. **The baseline is the
+  maximum over the 7 checkpoints.** This is the conservative choice: it can
+  only raise the H2 bar, never lower it. Median and per-checkpoint counts are
+  reported too.
+
+### How neuroscience experiments handle the same issues (CLAUDE.md rule, 2026-12-20)
+
+Stage 1 adds **no fix to the model**, only tasks. For each task-design
+choice, how experiments handle the same issue:
+
+**Response latency: why every task has 7 unscored steps, and why reversal
+changed.**
+* **In animals:** answers are scored only after a reaction-time allowance.
+  * Saccades follow the go signal by a reaction time of a few hundred ms
+    (no source cited here), and the analysis window starts after that.
+  * The allowance exists because real circuits have conduction and synaptic
+    delays.
+* **In this model:** the counterpart is the measured 4-step latency from
+  input to readout.
+  * 7 unscored steps cover it in every task, now reversal included
+    (decision b).
+  * With 8-step rounds, reversal had demanded an answer before go could
+    reach the output. No experiment scores that.
+
+**Catch trials (go never comes, so stay silent).**
+* Catch trials are standard in psychophysics and in the stop-signal
+  literature, to measure guessing and anticipation. They are scored as
+  "no response".
+
+**Stop cue (decision A).**
+* **The stop-signal paradigm** (Logan & Cowan 1984, Psychol. Rev.
+  91:295-327) and saccade countermanding in monkeys (Hanes & Schall 1995,
+  Vis. Neurosci. 12:929-937):
+  * the stop signal comes at a stop-signal delay **after** the go cue;
+  * often, in human studies, the delay is set by a staircase so that about
+    half of stop trials fail (consensus guide: Verbruggen et al. 2019,
+    eLife 8:e46323); monkey countermanding studies such as Hanes & Schall
+    used a set of fixed delays;
+  * the measure is the latency of the stop process.
+* **Ours differs on two counts, as stated:**
+  * the delay is fixed at 1-4 steps, with no staircase;
+  * the answer is not scored during the first 7 steps.
+* So the task tests "tone present → stay silent", not cancelling a started
+  answer.
+
+**Reversal.**
+* **Classic reversal learning** (e.g. Izquierdo, Suda & Murray 2004,
+  J. Neurosci. 24:7540-7548): the animal learns the reversal from reward
+  feedback over many trials.
+* **Cued rule switching:** an explicit cue tells the animal which rule
+  applies (Wallis, Anderson & Miller 2001, Nature 411:953-956, with
+  abstract "same / different" rules in PFC).
+* **Our task is the second kind:** the switch is signalled by a cue within
+  the trial. It is not learned from reward. This was named in §1b ("Under
+  backprop, the 'feedback' input is just another context input").
+
+**Interval reproduction.**
+* **Ready-set-go** (Jazayeri & Shadlen 2010, Nat. Neurosci. 13:1020-1026):
+  two cues mark an interval, and the subject reproduces it after the second
+  cue.
+* The produced interval is analysed as a continuous variable: bias and
+  variability that scale with the interval. Productions were rewarded inside
+  a window whose width scaled with the sample interval.
+* **Ours** (pre-data change, below) uses a proportional window,
+  ±max(1, 0.2 × interval) steps. The per-interval accuracy is reported
+  descriptively.
+
+**Yang et al. tasks.**
+* They follow the source (Yang et al. 2019): fixation off as go, rule cues
+  throughout the trial, and response windows after fixation offset.
+* **Deviations, already stated:** discrete directions, easier DM
+  coherences, and timing in steps.
+
+### H2 baseline — result (2026-12-20; no training)
+
+* **Run:** `scripts/stage1_h2_baseline.py` on the 7 Stage 0 atlas
+  checkpoints, 1024 trials at trial seeds 9999 and 123457.
+* **Rule:** a group carries a task only if the cost is ≥ 8 points at both
+  seeds.
+* **Output:** `_runs/stage1/h2base/` (the summary and per-checkpoint JSON).
+
+| checkpoint | groups carrying ≥ 1 task |
+|---|---|
+| a5_s0 | 8/20 |
+| a5_s1 | 8/20 |
+| a6_s2 | 9/20 (adds Thal_VA + Thal_VL, on match) |
+| a6_s3 | 8/20 |
+| a6_s4 | 8/20 |
+| a6_s5 | 8/20 |
+| a6_s6 | 8/20 |
+
+* **Baseline:** the maximum, as fixed before the run, is **9** (median 8).
+  This is below 10, so **H2 bar 1 stays at 12 of 20**.
+* **Groups that carry a task on every checkpoint:** LGB, MGB, V1,
+  Aud_Cortex, PFC, Parietal_Assoc, Temporal_Assoc and TRN.
+* **Groups that carry a task on no checkpoint (11):** Premotor + SMA,
+  Thal_MD, Striatum, GPi, Hippocampus, Amygdala, the cerebellar cortex and
+  all four modulator nuclei. (Corrected after review: the first version left
+  out Premotor + SMA and Thal_MD.) Check: 8 + 1 (Thal_VA + Thal_VL, on one
+  checkpoint) + 11 = 20.
+* **H2 bar 2 baseline is 0 of 7.** None of the five bar-2 groups (Striatum,
+  cerebellar cortex, Hippocampus, Amygdala, VTA) carries a task on any
+  checkpoint.
+* **Two checkpoints never learned match well.** Intact match accuracy at the
+  two trial seeds:
+  * a6_s4: 64.2 % / 63.7 %. A lesion can cost at most about 14 points
+    there. Premotor + SMA cost 6.3 and 10.3, which fails the replication
+    rule.
+  * a6_s3: 85.2 % / 86.5 %.
+  
+  On the 5 checkpoints at 100 %, the counts are 8, 8, 9, 8, 8: still max 9,
+  and the bar is still 12.
+* **"1024 trials"** means about 864 scored trials per task (catch trials
+  excluded). The §3 SE estimate of about 1-1.5 points is a little optimistic
+  at that n.
+* Of the 8 groups, 4 are sensory (LGB, MGB, V1, Aud_Cortex). Without them,
+  the count is 4-5 (descriptive only, as the reviewer asked for Stage 1).
+
+### Interval tolerance: a pre-data change (user decision, 2026-12-20)
+
+**Change:** the interval-reproduction window is ±k × interval, with a fixed
+**k = 0.2** and a minimum of ±1 step. It replaces the fixed ±2 steps of
+§1b. In whole steps:
+
+| interval | tolerance |
+|---|---|
+| 4-9 | ±1 |
+| 10-12 | ±2 |
+| 14 (held out) | ±2 |
+| 15-16 (held out) | ±3 |
+
+The loss skips the same band around the due step.
+
+**Basis:**
+1. **Jazayeri & Shadlen 2010** (Nat. Neurosci. 13:1020-1026, Methods,
+   "Psychophysical procedures"):
+   * the reward window was scaled with the sample interval, with a
+     proportionality constant k;
+   * k was set by an adaptive one-up/one-down staircase (±0.015 per trial),
+     which gave about 50 % rewarded trials.
+2. **We fix k = 0.2:**
+   * 0.2 is the middle of the human Weber range, 0.1-0.3, that the paper
+     quotes in its Methods;
+   * it is **not** a fitted value; the fitted values are shown only in a
+     figure, which we could not read;
+   * a pre-registered test needs a fixed bar, so a staircase cannot be used.
+
+**Rounding:** the window is rounded **down** to whole steps, with a minimum of
+1, so in practice it is 11-25 % of the interval: 25 % at 4, 11 % at 9, 20 %
+at 10, 17 % at 12. Per-interval accuracy is computed for reporting only
+(`acc_I<n>` in the evaluation); it is not a bar.
+
+**Effect:** stricter than ±2 for intervals 4-9, the same for 10-12. No other
+change. `battery.interval_tolerance`, with tests.
+
+
+## Stage 1 pilot (attempt 1) — result (automated; not yet reviewed)
+
+Atlas seed 0, the fixed recipe, 12,000 steps. **Learns the battery: False** (Yang 17/20, added 0/3). Not a test; nothing is compared with it.
+
+* time to half-way: 1100; steps to criterion: 12000
+* training time: 1.34 s/step on average (checkpoint evaluations included)
+* mean over 23 tasks 91.2%; 11 delay tasks at 35-45 92.3%; interval at 14-16 0.7%
+
+| task | acc | conditions | silence | catch | response rate | passes |
+|---|---|---|---|---|---|---|
+| Go | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| RT Go | 99.1% | - | 98.9% | 75.0% | 99.8% | no |
+| Dly Go | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Anti | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| RT Anti | 99.3% | - | 99.0% | 76.3% | 99.8% | no |
+| Dly Anti | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| DM1 | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| DM2 | 98.4% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx DM1 | 99.1% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx DM2 | 97.9% | - | 99.9% | 100.0% | 100.0% | yes |
+| MultSen DM | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly DM1 | 95.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly DM2 | 94.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx Dly DM1 | 92.7% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx Dly DM2 | 90.6% | - | 100.0% | 98.7% | 100.0% | yes |
+| MultSen Dly DM | 98.4% | - | 100.0% | 100.0% | 100.0% | yes |
+| DMS | 99.8% | match 100.0%, nonmatch 99.5% | 100.0% | 100.0% | 100.0% | yes |
+| DNMS | 90.1% | match 97.7%, nonmatch 82.5% | 100.0% | 100.0% | 82.5% | no |
+| DMC | 100.0% | match 100.0%, nonmatch 100.0% | 100.0% | 100.0% | 100.0% | yes |
+| DNMC | 98.2% | match 98.6%, nonmatch 97.7% | 100.0% | 100.0% | 97.7% | yes |
+| Interval | 23.9% | - | 85.7% | 22.4% | nan% | no |
+| Reversal | 24.5% | keep 15.9%, reverse 33.8% | 99.9% | 93.4% | 100.0% | no |
+| Stop cue | 95.6% | go 100.0%, stop 83.0% | 100.0% | 100.0% | 100.0% | no |
+
+Interval accuracy by interval (descriptive): 4 45.2%, 5 44.2%, 6 49.1%, 7 26.3%, 8 16.9%, 9 11.3%, 10 7.7%, 11 11.8%, 12 8.2%, 14 (held out) 0.0%, 15 (held out) 1.9%, 16 (held out) 0.0%
+
+Held-out delays 35-45 (descriptive here): Dly Go 100.0%, Dly Anti 100.0%, Dly DM1 87.4%, Dly DM2 90.6%, Ctx Dly DM1 90.4%, Ctx Dly DM2 83.3%, MultSen Dly DM 97.5%, DMS 98.9%, DNMS 69.7%, DMC 99.8%, DNMC 98.2%
+
+
+## Stage 1 pilot (attempt 1) — post-pilot diagnostics (no training)
+
+Run on `_runs/stage1/pilot/atlas_s0.pt` with `scripts/stage1_pilot_diag.py`, model noise on as in `evaluate_battery`, trial seeds 4242-4244 (`_runs/` is git-ignored: diag.json and diag_extra.json stay local; key numbers are quoted here). Approved by the reviewer as diagnostics; nothing here is a bar or changes the pre-registered result (512 trials, seed 31337: Yang 17/20, added 0/3, H1 fails).
+
+Correction to the first report: the early checkpoint "NaN" catch values for interval and reversal were 0.0, not NaN. Interval's `response_rate` is NaN by design (no scored windows; not used by `task_passes`); the table should print "-".
+
+**Reviewer verdict on the pilot: escalate.** H1 fails, and the diagnostics say a recipe change alone is unlikely to rescue reversal or interval.
+
+* **D1/D2 reversal (1024 trials).** Round 1 100 % correct. Rounds 2-3 at chance per round (52-54 %; every answer is 0 or 4). The task is a pure XOR of cue × stimulus with keep/reverse balanced, so any cue-blind strategy scores exactly 50 % per round, and training gives no partial credit, which fits training accuracy flat at chance for 12,000 steps. Regardless of cue, round 2 tends to differ from round 1 and round 3 tends to return to it: P(answer = round-1 answer) 0.37 / 0.40 (keep / reverse) in round 2 and 0.60 / 0.61 in round 3 (first draw). A second draw is weaker for reverse trials: P(round-3 answer = round-2 answer) 0.40 / 0.52. Ridge decoding from all-region rates (2-fold held out; computed before the intercept fix below, which barely affects balanced binary targets): cue 98.6 % before the round-2 response, 83 % in the round-2 scored window, 76 % in round 3; current stimulus 98-100 %; the correct answer only 55.6 % / 52.9 %, matching behaviour. Both inputs are held; their conjunction is not formed. Go/Anti is the same XOR and was learned, but there the rule input stays on all trial; here the cue is a 2-step pulse.
+* **D3 interval.** The first response is always class 0, about 5 steps after the most recent click: median first-response minus due step by I = 4..12: +2, 0, −1, −2, −3, −5, −9, −10, −9. For I ≥ 9 the click-1 timer often fires before click 2 (19-41 %). Produced time (first response − click 2) vs I: slope 0.11, intercept 4.6, but this uses only responses after click 2 and drops the premature ones, concentrated at long I, so it understates the failure. Catch trials: silent 32 % (22.4 % in the D5 draw); first speech 7-12 steps after click 1. A 2-consecutive-step re-score barely helps. It is a fixed-latency timer, not interval reproduction.
+* **D6 interval decode** (rerun after fixing a ridge bug: the intercept was penalised and the target not centred, which gave a spurious R² of −2). Short (4-7) vs long (9-12) is decodable at 81 % from the rates at click 2 + 0..2 and click 2 + 3..4, and equally (81 %) at the step before click 2, when the network has not yet seen click 2. Held-out R² of a linear decode of I: 0.23 (click 2 + 0..2), 0.47 (click 2 + 3..4). A short/long signal is present at click 2 at the same strength as just before it, so it is consistent with elapsed time since click 1 (time since trial start also correlates with I, about 0.47). There is no evidence that an interval estimate is stored at click 2, and behaviour does not use it in any case (the network answers a fixed time after the latest click). Showing a stored-but-unused interval would need a cross-decode (train on catch trials, test on real ones); not run.
+* **D4 RT catch failures (1024 catch trials each).** RT Go 71 %, RT Anti 74 % silent. Wrong answers spread over all 8 classes (no class-0 excess, so not leakage from interval), mostly at steps 30-49, late in the longest waits: anticipation driven by elapsed time. The 256-trial checkpoint "rise" (66 → 87 %) is within noise (about 38 catch trials each) and is not supported by the larger samples, so RT catch is "unclear", not "under-trained". Stop trials (0 → 78-82 %) and DNMS non-match are the only credible under-trained cases.
+* **D5 re-evaluation, 1024 trials, seed 4242.** Yang 18/20 (DNMS non-match 85.2 % passes here vs 82.5 % in the pre-registered evaluation: borderline); RT Go / RT Anti catch 70.4 / 75.0 % fail; interval 24.7 %, reversal 27.1 % (keep 17.1, reverse 38.4), stop trials 81.9 %. Descriptive; it does not replace the pre-registered 17/20.
+* **D7 adaptation zeroed at evaluation** (softplus gain set to 0 in memory only; the checkpoint file was not modified; the network was trained with adaptation). The network largely falls silent on tasks that need an answer: response rate reversal 0.0, stop go-trials 0.07, DNMS 0.009, DNMC 0.07, DMC 0.24, RT Go 0.47, RT Anti 0.44; reversal silence drops to 93.7 %. Accuracies collapse (Dly DM 65-85 %, DMS 85 % with match 76 %, DNMS 48 %, DMC 62 %, DNMC 51 %, RT Go 92 %, RT Anti 79 %, stop 31 %, interval 9 %). The D7 reversal statistics read the 8-direction argmax while the network is choosing silence, so they cannot be interpreted. The test cannot attribute the alternation to adaptation.
+
+Options for the user (each from the reviewer; none chosen):
+(A) reserve with a recipe change (e.g. 24k steps; basis 2, a backprop training-budget artifact): aimed at stop and DNMS only; H1 likely still fails on reversal and interval.
+(B) redesign reversal (e.g. keep the keep/reverse cue on through rounds 2-3, like Yang's rule inputs): a post-data task change on an atlas seed, adding to the pro-atlas bias; removes the memory demand the task was meant to test. D6 gives no stored interval to build on: interval is in the same position as reversal, a fixed-latency answer is a stable solution, and a recipe change is not aimed at it.
+(C) make the added tasks descriptive in H1 (a bar change).
+(D) close Stage 1 with conclusions from the pilot.
+Still open: what happens if the reserve pilot also fails.
+
+## Stage 1 reserve (attempt 3): pre-registration (written before any reserve run)
+
+**User decisions (2026-12-20):** use the reserve with the changes below, all fixed here before any run; the reviewer checks this pre-registration, then the run goes unattended. If the reserve fails: option D, close Stage 1, write up conclusions, and map each failed task to its roadmap stage (interval → Stage 6, cerebellum). No further attempts.
+
+**1. Reversal redesign: the keep/reverse cue stays on from its onset to the end of the trial** (`battery._reversal`; before: a 2-step pulse). Round 1 still precedes the cue and is always "report the stimulus" (the initial block); the cue, once given, stays on through rounds 2-3, as Yang et al.'s rule inputs stay on all trial.
+* *How neuroscience experiments handle it.* In block-design reversal paradigms (serial reversal learning, e.g. Izquierdo et al. 2004, J. Neurosci. 24:7540) there is no cue: the animal infers the current contingency from reward and holds it across a block, which carries more memory load, not less; that paradigm supports the reversal *shaping* (item 2), not the sustained cue. The sustained cue follows cued-context paradigms: Yang et al. 2019 give rule inputs on all trial, and in Mante et al. 2013 (Nature 503:78) the fixation-point colour/shape gives the context and stays on until the go signal (to verify against the paper). The original 2-step pulse added a cue-memory demand that those cued paradigms do not have.
+* *Justification:* the original design did not match the neuroscience task. *Disclosure:* this change was decided after the pilot, whose diagnostics showed reversal at chance with the cue decodable but not combined with the stimulus. It is therefore a post-pilot change on an atlas seed, and it removes the cue-memory part of the task. The path-matched arm (item 5) runs in parallel under the same change to guard against it favouring the atlas.
+* Unchanged: the 2 post-response "return" steps exempt from the silence check (shorter than the 4-step latency; reviewer note, silence was 99.9 % in the pilot, so left as is and recorded here).
+
+**2. Shaping of the three added tasks (training only).** A shaping level c rises linearly from 0 at step 1 to 1 at step 8,000 (`SHAPING_STEPS`) and stays 1 after; every evaluation (checkpoint, final, held-out) uses the full task (c = 1). At c = 1 the trials are identical to the unshaped battery (tested).
+* Stop: stop-tone delay after go drawn from 1 .. 1 + round(3c) steps (c = 0: always 1 step, the earliest and easiest; c = 1: 1-4).
+* Interval: with probability 1 − c only the two extreme intervals (4 or 12, equally), else the full range 4-12. A fixed-latency answer (the pilot's failure mode, D3) scores at most 50 % at c = 0 (tested). (Revised before any run, on review: the first draft started from 4-6, where the pilot's fixed latency scores 100 %, i.e. it would have trained the failure.) Precedent: two-interval timing tasks (e.g. Wang, Narain, Hosseini & Jazayeri 2018, Nat. Neurosci. 21:102 — to verify).
+* Reversal: P(reverse trial) = 0.5c (c = 0: keep trials only, i.e. initial discrimination; c = 1: 0.5).
+* Yang tasks are not shaped.
+* *How neuroscience experiments handle it.* Animals are trained by shaping, successive approximations from an easy version to the full task (Skinner 1953, *Science and Human Behavior*). Reversal paradigms train the initial discrimination before introducing reversals (e.g. Izquierdo et al. 2004). Stop-signal training in rats introduces stop signals at short delays first and lengthens them (Eagle & Robbins 2003, Behav. Neurosci. 117:1302 — procedure to verify against the paper). In trained RNNs, curricula from easy to hard are the machine-learning analogue (Kepple, Engelken & Rajan 2022, ICLR, "Curriculum learning as a tool to uncover learning principles in the brain").
+* *Basis (CLAUDE.md):* a training procedure with an experimental analogue (shaping), not a brain mechanism; labelled as such.
+* *Effect on H4 (learning speed):* time to half-way is computed from training-accuracy blocks, which during the first 8,000 steps include shaped (easier) added tasks; steps to criterion uses the full-task checkpoint evaluations. Both arms are shaped identically, so comparisons are unaffected, but neither number is comparable with the pilot.
+
+**3. 24,000 steps** (`RESERVE_STEPS`). Hold schedule unchanged in its parameters (warm-up 900, decay to 3e-4 by 2,500, hold until 23,000, final 1,000-step decay); the "never" value for both speed measures is 24,000. *Basis:* (2), the training budget is an artifact of backprop.
+
+**4. Unchanged:** interval task (at c = 1), all bars, H1-H4, catch fraction, noise, timing, the 512-trial evaluation at seed 31337, data seed = seed + 1.
+
+**5. Two arms in parallel:** atlas seed 0 and path-matched shuffled seed 0 (wiring seed 0, the Stage 1 shuffle rule), 3 threads each. **The reserve passes if the atlas arm meets H1**, the same rule as the pilot; the path-matched arm is reported beside it as a guard against the redesign favouring the atlas, not as a second chance. With one seed per arm nothing is compared statistically. **Locked by the user (2026-12-20, before launch): the atlas network must pass. This rule cannot be changed after launch.** A pass or fail of the path-matched arm does not change the verdict.
+
+**6. If the reserve fails (the atlas arm does not meet H1):** close Stage 1 (option D), no further attempts. Write-up maps each failed task to its roadmap stage (interval → Stage 6, cerebellum; others as the write-up finds).
+
+**Run plan.** `scripts/stage1_reserve_chain.sh` under `caffeinate -dims`: dry run (30 steps per arm, shaping over 20, eval at 16 trials, summary code exercised), then the run (both arms in parallel), the 512-trial evaluation of both, automated summaries appended here, commit of HANDOFF only, push of the stage branch only. Timing: 2 parallel arms at 3 threads ≈ 1.2 s/step each (bench), ≈ 1.35 s/step with checkpoint evaluations → about 9 h, plus about 15 min of evaluation.
+
+**7. After a pass.** The main run's recipe is decided by the user after the reserve result (*assumption: the user was asked and did not answer; nothing is committed here*). If it uses the reserve recipe, the "never" value in §3 becomes 24,000 and the compute estimate roughly doubles (about 5 days).
+
+**Deviation logged:** the brief allowed "one recipe change" for the reserve; the user chose four (reversal cue, shaping, 24k steps, a parallel path-matched arm). Also: even if all three added tasks pass, H1 may fail on the Yang tasks: RT Go / RT Anti catch (D4: 71 / 74 %) is not targeted by any change.
+
+**Infrastructure (not a pre-registration change; user request):** full training state (weights, optimizer, scheduler, step, logs, RNG states; shaping follows from the step) saved every 1,000 steps as `<out>.state.<step>.pt`, last two kept; clean stop by creating `brain_sim/_runs/STOP` (each arm saves its state and exits with code 75); continue with `caffeinate -dims brain_sim/scripts/stage1_reserve_chain.sh resume`. Tested bit-identical (unit test: stop at 5, resume to 8 == uninterrupted; dry run: stop at 20, resume to 30 == uninterrupted 30; CLI STOP file + `--resume` exercised in the dry run).
+
+## Stage 1 reserve (attempt 3) — atlas seed 0 result (automated; not yet reviewed)
+
+Atlas seed 0, reserve recipe (24,000 steps, shaping, reversal cue on to trial end). **Learns the battery: False** (Yang 20/20, added 2/3). 
+
+* time to half-way: 1000; steps to criterion: 24000
+* training time: 1.34 s/step on average (checkpoint evaluations included)
+* mean over 23 tasks 96.1%; 11 delay tasks at 35-45 95.0%; interval at 14-16 0.9%
+
+| task | acc | conditions | silence | catch | response rate | passes |
+|---|---|---|---|---|---|---|
+| Go | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| RT Go | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly Go | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Anti | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| RT Anti | 99.8% | - | 99.9% | 97.4% | 100.0% | yes |
+| Dly Anti | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| DM1 | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| DM2 | 99.8% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx DM1 | 99.1% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx DM2 | 99.3% | - | 100.0% | 100.0% | 100.0% | yes |
+| MultSen DM | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly DM1 | 96.8% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly DM2 | 93.8% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx Dly DM1 | 95.4% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx Dly DM2 | 95.4% | - | 100.0% | 100.0% | 100.0% | yes |
+| MultSen Dly DM | 99.1% | - | 100.0% | 100.0% | 100.0% | yes |
+| DMS | 100.0% | match 100.0%, nonmatch 100.0% | 100.0% | 100.0% | 100.0% | yes |
+| DNMS | 99.8% | match 100.0%, nonmatch 99.5% | 100.0% | 100.0% | 99.5% | yes |
+| DMC | 99.8% | match 100.0%, nonmatch 99.6% | 100.0% | 100.0% | 100.0% | yes |
+| DNMC | 100.0% | match 100.0%, nonmatch 100.0% | 100.0% | 100.0% | 100.0% | yes |
+| Interval | 31.4% | - | 87.7% | 28.9% | - | no |
+| Reversal | 100.0% | keep 100.0%, reverse 100.0% | 100.0% | 98.7% | 100.0% | yes |
+| Stop cue | 100.0% | go 100.0%, stop 100.0% | 100.0% | 100.0% | 100.0% | yes |
+
+Interval accuracy by interval (descriptive): 4 42.9%, 5 74.4%, 6 52.8%, 7 34.2%, 8 16.9%, 9 14.5%, 10 20.5%, 11 23.5%, 12 14.3%, 14 (held out) 0.7%, 15 (held out) 1.3%, 16 (held out) 0.7%
+
+Held-out delays 35-45 (descriptive here): Dly Go 100.0%, Dly Anti 99.8%, Dly DM1 91.3%, Dly DM2 90.6%, Ctx Dly DM1 92.0%, Ctx Dly DM2 86.0%, MultSen Dly DM 95.2%, DMS 99.8%, DNMS 90.6%, DMC 100.0%, DNMC 99.8%
+
+
+## Stage 1 reserve (attempt 3) — path-matched shuffled seed 0 result (automated; not yet reviewed)
+
+Path-matched shuffled wiring seed 0, reserve recipe (24,000 steps, shaping, reversal cue on to trial end). **Learns the battery: False** (Yang 18/20, added 2/3). 
+
+* time to half-way: 1450; steps to criterion: 24000
+* training time: 1.34 s/step on average (checkpoint evaluations included)
+* mean over 23 tasks 93.7%; 11 delay tasks at 35-45 89.3%; interval at 14-16 2.1%
+
+| task | acc | conditions | silence | catch | response rate | passes |
+|---|---|---|---|---|---|---|
+| Go | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| RT Go | 95.2% | - | 99.2% | 80.3% | 100.0% | no |
+| Dly Go | 99.8% | - | 100.0% | 100.0% | 100.0% | yes |
+| Anti | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| RT Anti | 75.7% | - | 99.4% | 88.2% | 99.5% | no |
+| Dly Anti | 99.5% | - | 100.0% | 100.0% | 100.0% | yes |
+| DM1 | 99.8% | - | 100.0% | 100.0% | 100.0% | yes |
+| DM2 | 98.9% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx DM1 | 99.1% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx DM2 | 98.6% | - | 100.0% | 100.0% | 100.0% | yes |
+| MultSen DM | 100.0% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly DM1 | 95.4% | - | 100.0% | 100.0% | 100.0% | yes |
+| Dly DM2 | 90.6% | - | 100.0% | 96.1% | 100.0% | yes |
+| Ctx Dly DM1 | 94.3% | - | 100.0% | 100.0% | 100.0% | yes |
+| Ctx Dly DM2 | 88.5% | - | 99.9% | 96.1% | 100.0% | yes |
+| MultSen Dly DM | 97.7% | - | 100.0% | 100.0% | 100.0% | yes |
+| DMS | 99.5% | match 100.0%, nonmatch 99.0% | 100.0% | 98.7% | 100.0% | yes |
+| DNMS | 96.3% | match 99.1%, nonmatch 93.5% | 99.9% | 96.1% | 93.5% | yes |
+| DMC | 98.9% | match 98.6%, nonmatch 99.1% | 100.0% | 100.0% | 98.6% | yes |
+| DNMC | 99.1% | match 99.1%, nonmatch 99.1% | 100.0% | 97.4% | 99.1% | yes |
+| Interval | 27.3% | - | 86.5% | 23.7% | - | no |
+| Reversal | 100.0% | keep 100.0%, reverse 100.0% | 100.0% | 100.0% | 100.0% | yes |
+| Stop cue | 100.0% | go 100.0%, stop 100.0% | 100.0% | 100.0% | 100.0% | yes |
+
+Interval accuracy by interval (descriptive): 4 45.2%, 5 62.8%, 6 50.9%, 7 28.9%, 8 28.8%, 9 11.3%, 10 7.7%, 11 7.8%, 12 8.2%, 14 (held out) 3.0%, 15 (held out) 2.5%, 16 (held out) 0.7%
+
+Held-out delays 35-45 (descriptive here): Dly Go 98.2%, Dly Anti 96.1%, Dly DM1 88.1%, Dly DM2 86.2%, Ctx Dly DM1 89.2%, Ctx Dly DM2 78.9%, MultSen Dly DM 94.0%, DMS 91.1%, DNMS 75.7%, DMC 91.1%, DNMC 93.6%
+
+
+## Stage 1 — closing (2026-12-21)
+
+**Verdict.** Stage 1 is closed under the stop rule the user locked before the reserve launch: the atlas network failed H1 in the pilot (attempt 1) and in the reserve (attempt 3), so option D applies, with no further attempts. The main run (attempt 2, 7 atlas + 7 path-matched seeds) was never run. **H2, H3 and H4 were therefore not tested; they did not fail.** Reviewer verdict on the reserve: correct under the locked rule.
+
+**Reserve record (completing the automated summaries).**
+* Atlas seed 0: Yang 20/20, added 2/3. Reversal 100 % (keep and reverse) and stop 100 % (go and stop). **Interval fails all three of its bars:** accuracy 31.4 % (bar 85 %), silence before the answer 87.7 % (bar 95 %), catch 28.9 % (bar 85 %, n = 76). Not borderline; a larger re-evaluation cannot change the verdict and was not run. Checkpoint evaluations (`_runs/stage1/reserve/atlas_s0.speed.json`, checkpoint evaluations every 500 steps, 256 trials each, about 218 scored per task) show interval rising from about 6-15 % before step 6,000 to about 20-23 % by step 12,000, then drifting at 21-28 % over steps 18k-24k. That is a description only; the stop rule forbids more steps.
+* Path-matched seed 0: Yang 18/20, added 2/3. RT Go fails on catch only (80.3 %, 61 of 76; accuracy 95.2 %). RT Anti fails on **accuracy** (75.7 %; catch 88.2 % passes), a different failure from the pilot's catch anticipation. Reversal and stop 100 %, interval 27.3 %.
+* **Stop and resume.** The run was stopped by the STOP file at 20:34:23 (atlas at step 16,678, path-matched at 16,672) and resumed at 21:33:05 on the same commit db979a0, a gap of about 59 minutes. The logs continue at the saved step, the elapsed-time counter carries over (the pause is not counted; 1.34 s/step = 32,103 s / 24,000), speed.json has each training block once and exactly 48 checkpoint evaluations. The state files at the resume point were later rotated out (only steps 22,000 and 23,000 are kept), so bit-identity of this run rests on the unit test and the dry-run check, not on a re-check after the fact. `_runs/stage1/reserve/*_s0.pt.partial.pt` are 500-step partial checkpoints from training, not results; do not evaluate them.
+
+**D3 on the reserve checkpoints (no training, seed 4242, 1024 trials).** Interval is still a fixed-latency answer, as in the pilot: shaping from the extreme intervals did not break it.
+* Atlas: produced time (first response − click 2) vs interval, slope 0.17, intercept 4.1 (pilot 0.11 / 4.6), using only responses after click 2. Median first response minus due step for I = 4..12: +1, 0, −1, −2, −3, −4, −8, −11, −10. At I ≥ 10 the network answers before click 2 on 28-49 % of trials. Catch trials: silent 32 %; when the network speaks, the first response is mostly 7-12 steps after click 1 (about 60 % of catch first responses), with a tail to about 30 steps.
+* Path-matched: slope 0.08, intercept 4.4; the same profile (answers before click 2 on 36-49 % of trials at I ≥ 10; catch silent 31 %).
+* The first answer is always class 0. The timing is not one latency after "the latest click": when it waits for click 2 it answers about 4-5 steps after it, but at long intervals and on catch trials it answers 7-12 steps after click 1 without waiting. Read together: a roughly fixed latency from trial events with no scaling by the interval. (The pilot D3 sentence "a fixed latency after the latest click" has the same over-simplification; this description supersedes it.)
+
+**Atlas vs path-matched: exploratory only (n = 1 per arm).** The pre-registered H3/H4 tests (7 vs 7, Mann-Whitney) cannot be run. Allowed wording: *on one seed per arm, the path-matched network learned more slowly and generalised slightly worse; this is unreplicated and was not tested.* Figures: Yang 20 vs 18; held-out delays 35-45, 95.0 vs 89.3 %; time to half-way 1,000 vs 1,450 steps. The path-matched arm was still at Yang 0/20 at step 7,000 (atlas 17/20) and reached 18/20 only at step 21,000 (atlas 20/20 at 11,500), so the held-out gap partly reflects training progress, not wiring alone. This runs opposite to the Stage 0 exploratory observation (shuffled left the plateau faster), also n = 1.
+
+**What Stage 1 did and did not show.**
+1. **Interval timing is the common failure** (pilot and reserve, both arms): a roughly fixed latency from trial events (see D3 above), not interval reproduction. **Mapped to Stage 6 (cerebellum)**, whose ROADMAP test is "timing tasks and cerebellar lesions". *Caveat on time scale:* **the model has no defined time scale.** Its units integrate with α = 0.3 per step and no step duration in ms was ever fixed. Under the convention of Yang et al. 2019 (τ = 100 ms, α = dt/τ), α = 0.3 would mean dt ≈ 30 ms, so 4-12 steps ≈ 0.12-0.36 s, the sub-second range classically linked to the cerebellum. But that is a convention applied after the fact, not a calibration. If the intervals were instead read as supra-second, timing work points more to the striatum and medial frontal cortex (e.g. Wang, Narain, Hosseini & Jazayeri 2018, Nat. Neurosci. 21:102, on medial frontal cortex), and **Stage 4 (basal ganglia) is a co-candidate**. Fixing a step duration is an open question for Stage 6.
+2. **RT catch anticipation is not a failed task.** It failed on the pilot atlas (75 / 76 %), passes on the reserve atlas (100 / 97.4 %) and fails on reserve path-matched RT Go (80.3 %). This **corrects the pilot D4 reading** ("unclear, not under-trained") and the reserve deviation note ("not targeted by any change"): on one atlas seed it passed under the reserve recipe; which change mattered (longer training, schedule, shaping or the seed's trial stream) is untested. If it needs a home later, premature responding and response inhibition would point to Stage 4 (basal ganglia go/no-go); a candidate with a source still to find, not a finding.
+3. **Reversal and stop pass at 100 % on both arms**, so at ceiling they say nothing about wiring. **Reversal passed only in the redesigned form** (cue held on), which is a cued XOR like Anti: neither reward-based learning nor contingency inference. **Stage 1's "learning from reward" goal (ROADMAP) was not met** and must not be claimed. **Action selection** (ROADMAP's third Stage 1 addition) was not tested by any added task either: stop cue is "tone present → stay silent", a cued withholding, not a choice between competing actions.
+4. **The main Stage 1 question is open.** ROADMAP's Stage 1 test is a lesion map on every task, with success = more regions doing measurable work. H2 is formally void (no seed met H1). The descriptive lesion map of the reserve atlas checkpoint under the H2 rule is in the next section (n = 1, descriptive); it cannot pass or fail H2. Amygdala and LC act as one chain on this checkpoint (chain check, reading (a)): 12 groups in the table, 11 if the chain is counted once. Read it with three caveats: (a) the Stage 0 baseline (max 9, median 8 groups) was measured on 3 tasks, the map on 23, and more tasks give more chances to cross 8 points, so the counts are not like-for-like; (b) the rule counts accuracy cost only, so a lesion that breaks catch trials or pre-answer silence without costing accuracy is not counted; (c) interval's intact accuracy is about 31 %, which caps any lesion cost on it at about 31 points (five of the six groups listed for interval drive it to about 0 %; Premotor + SMA to about 7-11 %).
+5. **Deviations and pro-atlas bias, for the record.** The reserve carried four changes where the brief allowed one recipe change (user decision). The reversal redesign was decided after the pilot, on an atlas seed. The whole recipe (learning rate, schedule, shaping) was tuned on atlas seeds. The path-matched arm ran in parallel under the same changes as a guard, with one seed.
+
+**Not done:** Stage 2 is not opened; it stays closed until the roadmap is revised (user decision, 2026-12-21).
+
+## Stage 1 closing diagnostic — lesion map, reserve atlas seed 0 (automated run 2026-12-21 at commit 482d054; reviewed 2026-12-21; descriptive only, n = 1, not an H2 test)
+
+*The reviewer's wording edits below (headline bullet, chain caveat, inactive groups, interval reading) were applied by hand after the automated commit d521784; the table is unchanged.*
+
+Descriptive only (H1 failed; n = 1). Pre-registered H2 rule: cost >= 8% at both trial seeds (9999, 123457), 1024 trials each, trained delays. Checkpoint `brain_sim/_runs/stage1/reserve/atlas_s0.pt`.
+
+* **12 of 20 groups carry at least one task.** That equals the number H2 bar 1 asks for, but it is **not an H2 result**: H2 is void because no seed met H1, and this is one checkpoint. The count is not like-for-like with the Stage 0 baseline (max 9, median 8), which was measured on 3 tasks, not 23; more tasks give more chances to cross 8 points. Two of the 12 (Amygdala, Locus_Coeruleus) act as one chain (tested: chain check below, reading (a)). Serial relays are counted separately: LGB and V1 have near-identical costs, and MGB and Aud_Cortex overlap.
+* **8 of 20 groups carry no task:** Thal_MD, Thal_VA + Thal_VL, Striatum, GPi, Hippocampus, Cerebellar cortex, VTA, Raphe. None of the basal ganglia, cerebellum, hippocampus, dopamine or serotonin nuclei does measurable work on this task set, which weakens any "connectome-constrained" reading of Stage 1.
+* Without LGB, MGB, V1, Aud_Cortex: 8 of 16.
+* Bar-2 groups carrying a task: Amygdala (Stage 0 baseline: none on any of 7 checkpoints). **Tested in the chain check below (reading (a)): this credit runs through Amygdala's drive into LC, and what it removes is the drive to answer, not task information — true for Stop and DMS, not for Reversal (see the chain check).** The Amygdala and LC rows are near-identical (DMS 9/11 vs 9/11, Reversal 36/33 vs 35/31, Stop 14/14 vs 15/14). In the wiring, Amygdala excites LC (`brain/builder.py:1221`, glutamatergic) and LC acts only as a gain on PFC, Aud_Cortex and RF (`builder.py:1217-1220`; `gain = 1 + tanh(mod_pre)`, `model.py:224-227`); a lesion zeroes a region's output (`model.py:175`), so either lesion removes most of LC's learned gain. In the seed-9999 JSON the cost is the network going quiet: Reversal answers on only 40-41 % of trials (keep trials stay 100 %, reverse trials fall to 33-34 %), Stop go trials 80-81 % (stop trials 100 %), DMS match trials 85-87 %; the same pattern as pilot D7 (adaptation zeroed → silence). If the two are one serial chain, the count is 11 independent groups, not 12. DMS at seed A (9) clears the 8-point bar by one point: marginal. A combined Amygdala + LC lesion, or cutting only the Amygdala → LC tract, would settle it (no training, minutes); run at the user's request; see below.
+
+| group | tasks carried (cost seed A / seed B, points) |
+|---|---|
+| LGB (visual relay) | Go (43/44), RT Go (44/44), Dly Go (44/41), Anti (44/42), RT Anti (46/44), Dly Anti (43/44), DM1 (87/85), Ctx DM1 (69/69), Dly DM1 (85/86), Ctx Dly DM1 (86/82), MultSen Dly DM (32/34), DMS (39/42), DNMS (38/39), DMC (44/44), DNMC (30/28), Reversal (77/77), Stop cue (36/38) |
+| MGB (auditory relay) | Go (49/47), RT Go (66/65), Dly Go (66/65), Anti (94/94), RT Anti (90/89), Dly Anti (91/93), DM1 (14/14), DM2 (87/85), Ctx DM1 (12/13), Ctx DM2 (53/51), MultSen DM (14/11), Dly DM1 (50/47), Dly DM2 (84/82), Ctx Dly DM1 (47/49), Ctx Dly DM2 (61/58), MultSen Dly DM (49/54), DMS (49/54), DNMS (56/53), DMC (51/54), DNMC (52/50), Interval (30/31), Reversal (73/68), Stop cue (76/75) |
+| V1 | Go (43/44), RT Go (44/44), Dly Go (44/41), Anti (44/42), RT Anti (46/44), Dly Anti (43/44), DM1 (87/85), Ctx DM1 (71/71), Dly DM1 (85/86), Ctx Dly DM1 (86/81), MultSen Dly DM (32/34), DMS (40/41), DNMS (37/39), DMC (44/44), DNMC (29/27), Reversal (77/77), Stop cue (36/38) |
+| Aud_Cortex | Go (44/44), RT Go (50/49), Dly Go (45/46), Anti (94/93), RT Anti (93/93), Dly Anti (93/94), DM2 (87/87), Ctx DM2 (50/47), Dly DM1 (38/39), Dly DM2 (83/83), Ctx Dly DM1 (40/36), Ctx Dly DM2 (49/47), MultSen Dly DM (40/37), DMS (51/48), DNMS (81/83), DMC (67/64), DNMC (73/73), Interval (30/30), Reversal (82/80), Stop cue (58/56) |
+| PFC | Go (84/83), RT Go (82/80), Dly Go (87/88), Anti (87/85), RT Anti (79/78), Dly Anti (89/88), DM1 (87/89), DM2 (82/82), Ctx DM1 (87/88), Ctx DM2 (83/81), MultSen DM (83/83), Dly DM1 (83/84), Dly DM2 (81/80), Ctx Dly DM1 (87/84), Ctx Dly DM2 (80/80), MultSen Dly DM (86/86), DMS (48/52), DNMS (55/53), DMC (49/52), DNMC (50/50), Interval (30/31), Reversal (100/100), Stop cue (75/75) |
+| Parietal_Assoc | Anti (17/15), Dly Anti (16/18), DNMS (11/11), DMC (12/11), DNMC (14/13) |
+| Temporal_Assoc | Go (64/66), RT Go (60/58), Dly Go (63/63), Anti (81/78), RT Anti (85/84), Dly Anti (89/88), DM1 (51/55), DM2 (87/87), Ctx DM1 (51/52), Ctx DM2 (63/65), MultSen DM (53/52), Dly DM1 (62/62), Dly DM2 (82/82), Ctx Dly DM1 (60/60), Ctx Dly DM2 (57/60), MultSen Dly DM (64/61), DMS (49/47), DNMS (68/71), DMC (55/56), DNMC (61/59), Interval (30/31), Reversal (99/99), Stop cue (61/60) |
+| Premotor + SMA | Dly DM1 (11/11), Ctx Dly DM1 (10/9), DMS (20/17), DNMS (33/37), DNMC (9/9), Interval (19/24), Reversal (29/27) |
+| Thal_MD | - |
+| Thal_VA + Thal_VL | - |
+| Striatum | - |
+| GPi | - |
+| Hippocampus | - |
+| Amygdala | DMS (9/11), Reversal (36/33), Stop cue (14/14) |
+| Cerebellar cortex | - |
+| TRN | Go (18/17), RT Go (52/52), Dly Go (17/17), Anti (37/35), RT Anti (55/51), Dly Anti (53/54), DM1 (35/34), Ctx DM1 (28/31), Dly DM1 (61/58), Ctx Dly DM1 (57/55), MultSen Dly DM (24/24), DMS (47/50), DNMS (51/48), DMC (48/50), DNMC (49/48), Interval (29/31), Reversal (77/73), Stop cue (76/75) |
+| VTA (dopamine) | - |
+| Raphe (serotonin) | - |
+| Locus_Coeruleus (NE) | DMS (9/11), Reversal (35/31), Stop cue (15/14) |
+| Nuc_Basalis (ACh) | Anti (20/19), RT Anti (20/21), Dly Anti (21/23) |
+
+Interval: intact accuracy 30.3% / 31.3%; groups carrying it: MGB (auditory relay), Aud_Cortex, PFC, Temporal_Assoc, Premotor + SMA, TRN.
+
+Interval behaviour is a fixed-latency answer, not timing (D3), so these six groups carry that fixed-latency answer, not interval reproduction. Five of the six drive interval to about 0 %; Premotor + SMA (cost 19/24) leaves about 7-11 %.
+
+
+## Stage 1 closing diagnostic — Amygdala / LC chain check: pre-registration (written before the run)
+
+Requested by the user after the lesion map (reviewer's proposal): no training, descriptive, n = 1. Checkpoint `brain_sim/_runs/stage1/reserve/atlas_s0.pt`, trial seeds 9999 and 123457, 1024 trials, trained delays. Conditions: intact, Amygdala (L+R), LC (L+R), Amygdala + LC, and the tract cut (`W_tract` set to zero on Amygdala_L → LC_L and Amygdala_R → LC_R only; both regions stay active, Amygdala keeps its outputs to Nuc_Accumbens, PAG and VTA). Script `brain_sim/scripts/stage1_amyg_lc.py`.
+
+**"Same cost" means within ±5 points at both seeds** (the noise band used elsewhere in this file), on every task carried by Amygdala or LC in the lesion map (DMS, Reversal, Stop cue). Readings, fixed now:
+* (a) Tract cut ≈ Amygdala ≈ LC ≈ combined: the Amygdala credit runs through the Amygdala → LC tract. Annotated as one chain; the lesion-map table keeps 12.
+* (b) Tract cut costs about 0 (< 5 points) while combined ≈ LC: "one chain" is not supported. The Amygdala cost would come from its other outputs, or from removing LC's varying (not resting) input, since LC keeps bias, recurrence and noise after the cut.
+* (c) Combined exceeds either alone by more than 5 points: partly separate contributions; keep 12.
+* (d) Tract cut between 0 and the Amygdala cost (outside the band on both sides): "partial", nothing more.
+
+The intact, Amygdala and LC rows must reproduce the lesion map JSONs (expected exact; any gap is reported). Response rates and the keep/reverse, go/stop split are reported. No further conditions (e.g. clamping LC to its mean rate) without the user's decision.
+
+## Stage 1 closing diagnostic — Amygdala / LC chain check, reserve atlas seed 0 (automated run 2026-12-21, commit ced886f; reviewed 2026-12-21; descriptive only, n = 1; pre-registered reading (a))
+
+*Tables are the automated output, unchanged; the response-rate caption and the reading below were edited/added by hand after review.*
+
+Descriptive only (n = 1, no training). Checkpoint `brain_sim/_runs/stage1/reserve/atlas_s0.pt`, trial seeds (9999, 123457), 1024 trials each. Tracts cut: Amygdala_L -> Locus_Coeruleus_L, Amygdala_R -> Locus_Coeruleus_R. Cost = intact − lesioned accuracy, points (seed A / seed B); "carried" = ≥ 8 at both seeds.
+
+| condition | tasks carried | DMS | Reversal | Stop cue |
+|---|---|---|---|---|
+| Amygdala | 3 | 9/11 | 36/33 | 14/14 |
+| LC | 3 | 9/11 | 35/31 | 15/14 |
+| Amygdala + LC | 3 | 9/11 | 36/32 | 14/14 |
+| tract cut Amygdala -> LC | 3 | 9/11 | 36/32 | 14/14 |
+
+Response rate, seed A: share of trials with an answer due (DMS match, Reversal keep and reverse, Stop go; catch, DMS non-match and stop trials excluded) on which silence does not win any scored window:
+
+| condition | DMS | Reversal | Stop cue |
+|---|---|---|---|
+| intact | 100 | 100 | 100 |
+| Amygdala | 88 | 40 | 81 |
+| LC | 86 | 41 | 80 |
+| Amygdala + LC | 87 | 40 | 81 |
+| tract cut Amygdala -> LC | 87 | 41 | 81 |
+
+Per-condition accuracy, % (seed A / seed B):
+
+| condition | Reversal keep | Reversal reverse | Stop go | Stop stop | DMS |
+|---|---|---|---|---|---|
+| intact | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 |
+| Amygdala | 100/100 | 33/34 | 81/82 | 100/100 | 91/89 |
+| LC | 100/100 | 34/38 | 80/82 | 100/100 | 90/89 |
+| Amygdala + LC | 100/100 | 33/36 | 81/82 | 100/100 | 91/89 |
+| tract cut Amygdala -> LC | 100/100 | 33/37 | 81/82 | 100/100 | 91/89 |
+
+Reproduction check against the lesion map (`atlas_s0_lesion_<seed>.json`), largest |accuracy difference| over all tasks:
+* seed 9999, intact: 0.000 points
+* seed 9999, Amygdala: 0.000 points
+* seed 9999, LC: 0.000 points
+* seed 123457, intact: 0.000 points
+* seed 123457, Amygdala: 0.000 points
+* seed 123457, LC: 0.000 points
+
+**Reading (a), as pre-registered.** At both seeds, all four conditions cost the same on all three tasks, well inside the ±5-point band. The largest cost spread is 2 points (Reversal, seed B, 31-33). The Amygdala credit in the lesion map runs through the Amygdala → LC tract. Amygdala's other outputs (Nuc_Accumbens, PAG, VTA) do no measurable work on these tasks. Annotation only: the lesion-map table keeps 12 groups, or 11 if this chain is counted once.
+
+**What the cost is.** On Stop it is silence when an answer is due: go-trial accuracy equals the go response rate (81/82 %), and stop trials stay 100 %. On DMS it is mostly silence on match trials (87/83 %), plus about 5 points of errors on non-match trials, where the correct answer is silence. On Reversal it is *not* silence. Reversal is scored over the 8 directions (`battery.py` `classes9` covers only the match family and stop), so a silent trial is not counted wrong, and keep trials stay 100 % even though only about 40 % of answer-due trials are answered. The whole cost is on reverse trials (33-38 %): the network largely fails to apply the reverse cue. Whether the silent trials and the wrong reverse trials coincide was not measured.
+
+**What "one chain" does and does not mean.** In this graph Amygdala is LC's only input (`brain/builder.py:1221`), so after the cut LC runs on its own bias, recurrence and noise. The result shows that this self-generated LC output is worth no more than a silent LC. It does not separate LC's resting (mean) level from its trial-by-trial variation; clamping LC to its intact mean would, and that was not run (pre-registration). It does not show that Amygdala sends task information, since its drive could be a steady level. It is a property of this graph, not a test of biology: a real LC receives many inputs, including prefrontal and brainstem ones (Aston-Jones & Cohen 2005, Annu. Rev. Neurosci. 28:403; Schwarz & Luo 2015, Curr. Biol. 25:R1051).
+
+## Stage 1 — closed (user decision, 2026-12-21)
+
+**Stage 1 is closed. No more checks** (user decision, after the lesion map and the Amygdala / LC chain check). The two optional checks the reviewer listed (a per-trial cross-tab of silent vs wrong reverse trials, and clamping LC to its intact mean) were **not run** and will not be.
+
+**Final record.**
+* **Verdict:** H1 failed on the atlas network in the pilot (attempt 1) and the reserve (attempt 3); option D applied under the rule the user locked before launch. H2, H3 and H4 were not tested; they did not fail. The main run (attempt 2) was never run.
+* **Failed task:** interval reproduction (atlas 31 %, bar 85 %): a roughly fixed-latency answer (slope 0.17; path-matched 0.08). Mapped to Stage 6 (cerebellum), Stage 4 (basal ganglia) a co-candidate; the model has no defined time scale.
+* **Unmet Stage 1 goals:** learning from reward and action selection were not tested by any task that passed.
+* **Descriptive lesion map (n = 1, not an H2 test):** 12 of 20 groups carry a task (11 counting Amygdala → LC as one chain); 8 groups do no measurable work (Thal_MD, Thal_VA + VL, Striatum, GPi, Hippocampus, Cerebellar cortex, VTA, Raphe).
+* **Atlas vs path-matched:** exploratory only, one seed per arm.
+
+**Next step:** Stage 2 stays closed until the roadmap is revised (user decision). Nothing is running. Branch `sim-stage-1-battery`; master unchanged.
+
+## Note (2026-12-21): ROADMAP stage numbers changed
+
+ROADMAP.md was reordered on 2026-12-21 ("mechanisms before comparisons"). Stage numbers in this file before this note use the **old** order; the Stage 1 closing record is left as written. Mapping, old → new:
+
+| old | new |
+|---|---|
+| 0 Control infrastructure | 0 (done) |
+| 1 Task battery | 1 (closed, failed the bar) |
+| — | 2 Time scale (new) |
+| — | 3 Atlas validation (new) |
+| 2 Short-term synaptic plasticity | 6 Short-term plasticity, hippocampus and BTSP |
+| 3 Biological learning (three-factor, BTSP) | 4 Combined learning with dopamine (three-factor); BTSP → 6 |
+| 4 Basal ganglia as action selectors | 4 Combined learning with dopamine |
+| 5 Hippocampus | 6 Short-term plasticity, hippocampus and BTSP |
+| 6 Cerebellum | 5 Timing mechanism (cerebellum, or basal ganglia + frontal cortex, per the Stage 2 time scale) |
+| 7 Spikes | 8 Spikes |
+| — | 7 The big comparison: 7 vs 7 on the full battery |
+
+So in the Stage 1 closing: "interval → Stage 6 (cerebellum)" now reads **Stage 5 (timing mechanism)**; "Stage 4 (basal ganglia) a co-candidate" now reads **Stage 4 (dopamine / basal ganglia) or the basal-ganglia branch of Stage 5**. Stage 2 (time scale) is not opened; it stays closed until the user decides.
+
