@@ -1,5 +1,7 @@
 # Handoff — stage 1b (branch `sim-stage-1b`)
 
+**Stage 2 is closed (user decision, 2026-12-21): one model step = 30 ms** (biological convention: unit τ = 100 ms, synaptic/NMDA). Definition only; nothing trained. See "Stage 2 — closed" at the end. Branch `sim-stage-2-timescale`; not yet merged into master.
+
 **Stage 1 is closed (user decision, 2026-12-21).** H1 failed under the
 locked rule (option D); H2-H4 were not tested. No further checks will be run.
 Stage 2 stays closed until the roadmap is revised. See "Stage 1 — closing" and
@@ -2884,3 +2886,210 @@ ROADMAP.md was reordered on 2026-12-21 ("mechanisms before comparisons"). Stage 
 
 So in the Stage 1 closing: "interval → Stage 6 (cerebellum)" now reads **Stage 5 (timing mechanism)**; "Stage 4 (basal ganglia) a co-candidate" now reads **Stage 4 (dopamine / basal ganglia) or the basal-ganglia branch of Stage 5**. Stage 2 (time scale) is not opened; it stays closed until the user decides.
 
+## Stage 2 — PROPOSED (2026-12-21; time scale: what one model step represents)
+
+*Proposal only. Not approved, not pre-registered, nothing run. Needs the user's decision and a reviewer check before anything starts.*
+
+Branch `sim-stage-2-timescale`, created from master a494511. Stage 2 is open only to write this proposal.
+
+### Question
+- The model updates each unit with α = 0.3 per step (x ← 0.7x + 0.3·input). Adaptation uses β = 0.1. No step length in ms was ever fixed.
+- Goal: fix dt (ms per step) once, with sources, and record what every task epoch then means in seconds.
+- Default: no training. This is a definition plus checks on saved networks.
+
+### Three independent anchors, each with a source
+1. **Unit time constant.** Under the rate-model convention α = dt/τ, dt = 0.3·τ.
+   - τ ≈ 100 ms (synaptic/NMDA-dominated rate units: Wang 2002 Neuron 36:955; Yang et al. 2019 Nat. Neurosci. 22:297, τ = 100 ms) gives dt ≈ 30 ms.
+   - τ ≈ 10-30 ms (membrane time constant: McCormick et al. 1985 J. Neurophysiol. 54:782) gives dt ≈ 3-9 ms.
+2. **Measured network timescale.** Fit the autocorrelation decay of each region's activity in the saved Stage 1 networks (no training). Compare against the intrinsic timescales measured in monkey cortex, about 50-350 ms and rising up the hierarchy (Murray et al. 2014 Nat. Neurosci. 17:1661). The dt that maps model decays onto those values is anchor 2.
+3. **Task durations.** Convert our epochs (stimulus 6, delay 4-30 and 35-45, response 14, interval 4-12, reversal round 13 steps) to ms under candidate dt values.
+   - Compare with the paradigms they imitate: Yang's epoch lengths, monkey DMS delays of about 1-2 s, reaction times of about 200-400 ms, and interval reproduction at about 0.5-1.2 s (Jazayeri & Shadlen 2010 Nat. Neurosci. 13:1020).
+   - Every epoch figure above will be checked in the source papers before it goes into HANDOFF.
+- Adaptation as a cross-check: β = 0.1 means τ_a = 10 steps. Compare with spike-frequency adaptation of about 0.1 to several s (Benda & Herz 2003 Neural Comput. 15:2523).
+
+### How the choice is made (pre-registered in HANDOFF before any check runs)
+- If the three anchors overlap: take dt from that overlap, stated as one number with a range.
+- If they conflict: the user picks the anchor. The choice is labelled per CLAUDE.md, as a biological mechanism (with source) or as a convention.
+- Expected tension: at dt ≈ 30 ms the interval task is 0.12-0.36 s and the long delays are ≤ 1.35 s, shorter than the monkey paradigms. This is reported, not fixed here.
+
+### Outputs
+- One dt in ROADMAP and HANDOFF, plus a `dt_ms` field in the run metadata (an engineering change, no effect on dynamics).
+- A ms table for every task epoch, with a plausibility flag against its paradigm.
+- Consequences for later stages:
+  - Stage 5: is our interval sub-second (cerebellum) or supra-second (basal ganglia and frontal cortex)? (Buhusi & Meck 2005 Nat. Rev. Neurosci. 6:755)
+  - Stage 6: how many steps the BTSP window (about 2-4 s, Bittner 2017) spans, and what trial length that implies.
+
+### Not in Stage 2 unless you decide
+- Changing α, β or task step counts. Each would change the model or tasks, so it needs retraining and the shuffled-wiring and without-feature controls, ≥ 5 seeds.
+- Any training run.
+
+### Process
+- The reviewer checks this plan and the pre-registration first. Anchor 2 runs only after that (a free diagnostic, no training).
+- Commits go to the stage branch only. master is not touched without your approval.
+
+### Open for you
+- Is a definition-only stage acceptable, or should Stage 2 also retime the tasks to the chosen dt (a training stage)?
+- How many attempts are allowed for Stage 2, if any training is added?
+
+## Stage 2 — user decisions (2026-12-21)
+
+1. **Stage 2 is definition only.** No retiming of tasks. The consequences (task epochs in ms, the mismatch with monkey paradigms, the BTSP window in steps, the compute cost of longer trials) are recorded for Stages 5 and 6 to act on, with their own controls.
+2. **No training runs in Stage 2.** The anchor-2 check on saved networks is allowed after the reviewer approves.
+3. Every citation and number is verified against the papers before the pre-registration is written.
+
+## Stage 2 — source verification (2026-12-21, before the pre-registration)
+
+Checked against the papers' own text (full text read: Yang and Wang from the PDFs, Murray and Bittner from the PMC author manuscripts). Items that could not be read are marked and are **not used in any decision rule**.
+
+* **Yang, Joglekar, Song, Newsome & Wang 2019, Nat. Neurosci. 22:297–306, doi 10.1038/s41593-018-0310-2.** Verified (Methods): "τ = 100 ms is the neuronal time constant. Real neurons typically have shorter time constants around 20 ms, here the 100 ms time constant mimics the slower synaptic dynamics on the basis of NMDA receptors" (citing Wang 2002); "α ≡ Δt/τ … We use a discretization step Δt = 20 ms" (so α = 0.2); recurrent noise σ_rec = 0.05. Epochs, in ms: Go stimulus U(500, 1500); RT Go U(500, 2500); Dly Go / Dly Anti delay U{200, 400, 800, 1600}; DM-family stimulus U{400, 800, 1600}; Dly DM family stimuli 300 each, delay U{200, 400, 800, 1600}; matching family delay U{200, 400, 800, 1600}. Results: memory held "throughout a delay period of up to 5 s (50 times the single-unit time constant)". Fixation and go-epoch durations were not found in the extracted text and are not used.
+* **Wang 2002, Neuron 36:955–968.** Verified: NMDA decay "τ_NMDA = 100 ms" (the longest synaptic time constant in the model; other receptor time constants "from a few to tens of milliseconds", AMPA τ_syn ≈ 1–3 ms in the discussion of integration); membrane time constants τ_m = C_m/g_L = 20 ms for excitatory cells and 10 ms for interneurons (model parameters).
+* **McCormick, Connors, Lighthall & Prince 1985, J. Neurophysiol. 54:782–806.** **Not verified** (publisher returns 403). Dropped from the plan; the membrane values come from Wang 2002 and Yang 2019 instead.
+* **Murray et al. 2014, Nat. Neurosci. 17:1661–1663, doi 10.1038/nn.3862.** Verified (Online Methods also: "We set Δ = 50 ms; results were similar for changes of ±20%"): "Within each dataset, the intrinsic timescales differed across areas, in the range of 50–350 ms"; sensory shorter, parietal intermediate, prefrontal longer, "ACC consistently showing the longest timescale"; OFC departs from the anatomical hierarchy. Method: spike-count autocorrelation across trials (Pearson R between time bins, mean-subtracted), bins Δ = 50 ms, fit R(kΔ) = A[exp(−kΔ/τ) + B] by least squares starting at the lag of maximum decrease, population-level fit, foreperiod (fixation) epoch only, foreperiods ≥ 500 ms. **Per-area τ values are only in Fig. 1d and were not read**; only the 50–350 ms range and the ordering are used.
+* **Jazayeri & Shadlen 2010, Nat. Neurosci. 13:1020–1026, doi 10.1038/nn.2590.** Verified: Ready-Set-Go time reproduction, sample intervals from discrete uniform priors, "Short", "Intermediate", "Long" partially overlapping. **Interval ranges not verified verbatim** (Methods not readable here; a secondary summary gives 494–847, 671–1023, 847–1200 ms, 11 values each, 6 human subjects). Reported as unverified; not used in a rule.
+* **Benda & Herz 2003, Neural Comput. 15:2523–2564.** Citation verified; **adaptation time-constant ranges not verified** (server down; Scholarpedia certificate expired). The adaptation cross-check reports τ_a in ms without a biological comparison.
+* **Buhusi & Meck 2005, Nat. Rev. Neurosci. 6:755–765, doi 10.1038/nrn1764.** Verified (key points): interval timing depends on the striatum but not the cerebellum; the cerebellum is usually charged with millisecond timing and the basal ganglia with interval timing.
+* **Bittner, Milstein, Grienberger, Romani & Magee 2017, Science 357:1033–1036.** Verified: slices τ_b = 1.31 ± 0.22 s (n = 42), τ_f = 0.69 ± 0.11 s (n = 20); potentiation significant for nearly 4 s backward and more than 2 s forward; in vivo kernel rise ~3 s, decay ~2 s. (The ROADMAP's BTSP numbers match.)
+
+## Stage 2 — pre-registration (2026-12-21; definition only, no training)
+
+**Question.** What duration does one model step represent? The model integrates with α = 0.3 per step (`model.py`, x ← 0.7x + 0.3·input) and adaptation with β = 0.1; no dt was fixed.
+
+**Anchor 1 — unit time constant (α = dt/τ, Yang 2019 convention).** τ = 100 ms (the NMDA-like synaptic convention Yang uses for this model class, after Wang 2002) gives **dt = 30 ms**. τ = 10–20 ms (membrane, Wang 2002 model values; Yang's "around 20 ms") gives dt = 3–6 ms. The membrane reading is reported but not preferred: rate units that integrate synaptic input follow the slow synaptic time constant (Yang's stated reason); this is a convention, labelled as such.
+
+**Anchor 3 — task durations matched to the paradigms the battery imitates (Yang 2019).** dt such that our epochs equal Yang's: delays 4–30 steps ↔ 200–1600 ms gives dt = 50–53 ms; Dly DM stimuli 6 steps ↔ 300 ms gives 50 ms. Band: **50–53 ms.** (Our tasks were not built to Yang's ms values; this band says what dt would make them coincide.)
+
+**Anchor 2 — measured network timescale vs Murray 2014 (the only check that runs; no training).** *Revised after review, before any run.*
+* Checkpoints: `_runs/stage1/reserve/atlas_s0.pt` (atlas) **gives the anchor-2 band**; `pm_s0.pt` (path-matched shuffle; its region names carry no anatomy) is a control for whether the ordering comes from the wiring and enters no band. n = 1 each, so the ordering is descriptive.
+* Probe = the trained condition closest to Murray's foreperiod: an **RT Go catch trial** (`battery.py` `_trial`, `rt` and `catch`): fixation channel on and the `rt_go` rule channel on for the whole trial, no stimulus; input noise 0.1 on every visual and auditory channel at every step (as in `Battery.sample`). Primary length **T = 48 steps**, the longest RT Go catch trial in training (4 + 30 + 14). The first 20 steps are discarded (onset transient; adaptation starts at 0 with τ_a = 10 steps), leaving 28 analysed steps (lags 1–27). 512 trials, seed 4242. Secondary, reported for information: the same with the `rt_anti` rule.
+* **Sources of trial-to-trial variability:** input noise 0.1 (white, every input channel, enters only via LGB/MGB) and model noise 0.05 (white, added to x after the leak step, not α-scaled; `model.py`). Initial x and adaptation trace are zero and deterministic.
+* **State check:** the fraction of analysed steps on which M1's 9-class argmax is not SILENT is reported; if it exceeds 5 %, the network is not in a fixation state and the anchor-2 estimate is flagged as such.
+* **Stationarity check (secondary, information only):** the same probe at T = 80; across-trial variance per step per region, and the fit on steps 20–48 vs 48–80. Steps 48–80 are beyond any trained fixation-only period.
+* Statistic: per region, L and R hemispheres **pooled** (2 × 32 units, as in the decoding convention), L and R also reported separately as a check. Per unit, across-trial Pearson R between steps i and j (activity mean-subtracted across trials at each step), lags k = |i − j| ≥ 1 only. Units with zero across-trial variance at a step are excluded from the pairs involving it, and their count is reported. R averaged over units and pairs at each lag; population fit R(k) = A[exp(−k/τ) + B] by least squares from the lag of maximum decrease of R (Murray's method).
+* τ is accepted in **[1, 9.3] steps** (1 to window/3); outside that range the estimate is "unreliable" and enters no band. Fits with the maximum lag capped at 10 are reported beside the full-window fit (Murray's foreperiods spanned about 10–30 bins of 50 ms). For reference, the leak alone gives −1/ln 0.7 ≈ 2.8 steps.
+* Murray areas present in the atlas: PFC (LPFC), OFC, Cingulate (ACC), Parietal_Assoc (LIP), S1. V1 is reported alongside as the visual-sensory reference (Murray's visual area is MT, not in the atlas).
+* Anchor-2 band (atlas only): dt_lo = 50 ms / τ_min, dt_hi = 350 ms / τ_max (τ in steps) over the mapped regions with an accepted estimate. If dt_lo > dt_hi the band is empty: "no single dt maps the model's range onto Murray's". The ordering (sensory < parietal < prefrontal, cingulate longest) is reported descriptively for both checkpoints.
+
+**Decision rule (fixed now; it will not be re-read after anchor 2 runs, e.g. as "two of three agree").**
+* Each anchor gives a band: anchor 1 = {30 ms} (NMDA convention), anchor 3 = [50, 53] ms, anchor 2 = [dt_lo, dt_hi].
+* If all non-empty bands share a value after widening each by ×/÷ 1.25 (a labelled convention; Murray report that their results "were similar for changes of ±20 %" in bin size), dt = the geometric mean of the overlap, reported with the overlap as its range.
+* Otherwise: no automatic choice. The anchors and their bands go to the user, who picks; the choice is labelled per CLAUDE.md (a convention, or a biological mechanism with its source).
+* **Anchors 1 and 3 already fail the rule:** the nearest edges are 30 and 50 ms, 50/30 = 1.67 > 1.25² = 1.5625 (30 × 1.25 = 37.5 < 50 / 1.25 = 40). **The outcome is therefore fixed: a user choice, whatever anchor 2 shows.** Anchor 2 is information for that choice, not an input that can trigger the automatic choice.
+* Anchor 3 uses only Yang's delay endpoints (discrete {200 … 1600} mapped onto our continuous 4–30) and the Dly DM 300 ms stimulus. Left out, because our single 6-step stimulus cannot match a variable duration: Go stimulus U(500, 1500) ms → 83–250 ms per step; DM stimulus {400, 800, 1600} → 67–267 ms; RT Go U(500, 2500) → 83–417 ms. Reported to the user with the rest.
+
+**Recorded consequences (computed for the chosen dt; shown here for 30 and 50 ms).**
+* Task epochs: delay 4–30 steps = 120–900 ms (30 ms) / 200–1500 ms (50 ms), vs Yang 200–1600 ms; held-out delays 35–45 = 1.05–1.35 s / 1.75–2.25 s; stimulus 6 steps = 180 / 300 ms; response window 14 steps = 420 / 700 ms; interval 4–12 steps = 120–360 / 200–600 ms; reversal round 13 steps = 390 / 650 ms; longest trial 64 steps = 1.9 / 3.2 s.
+* Interval: sub-second under both (120–360 or 200–600 ms), the side Buhusi & Meck assign to the cerebellum (millisecond timing); Stage 5 decides with its own controls.
+* Adaptation: τ_a = 1/β = 10 steps = 300 / 500 ms (no verified biological comparison).
+* BTSP (Bittner 2017, in vivo kernel ~3 s before + ~2 s after = ~5 s): 167 steps at 30 ms, 100 steps at 50 ms, vs the current longest trial of 64. From the slice data (nearly 4 s backward + more than 2 s forward, ~6 s): about 200 / 120 steps. A Stage-6 trial must span at least that.
+* Compute: BPTT time and memory scale linearly with trial length T. Stage 1 trained at 1.34 s/step (two arms in parallel at 3 threads each) with T ≤ 64 (24,000 steps ≈ 8.9 h per seed). A 167-step trial would cost about 2.6× (≈ 3.5 s/step, ≈ 23 h per seed for 24,000 steps on this machine); 100 steps about 1.6× (≈ 14 h). Scaling by the longest trial in a batch is a rough proxy. Retiming Yang's epochs exactly at 30 ms (delays up to 53 steps, stimuli up to 83) would lengthen trials similarly. Estimates; not measured.
+
+**Outputs.** The chosen dt written into ROADMAP (Stage 2 line) and here; a `dt_ms` field added to run metadata (engineering change; no effect on dynamics; tests updated). Nothing else in the model or tasks changes.
+
+**Not in Stage 2.** No change to α, β or task step counts; no training. One attempt: if anchor 2 cannot be estimated, the decision uses anchors 1 and 3 only.
+
+## Stage 2 — anchor 2 result: intrinsic timescales of the saved networks (automated run at commit dd583ad, output dc34033; reviewed 2026-12-21; descriptive only, n = 1 per arm; information for the user's choice of dt, not an input to an automatic choice)
+
+*The reviewer's wording edits (the reading at the end of this section) were applied by hand; the tables are the automated output, unchanged. "Dead units" = units whose rate is exactly 0 on every trial at ≥ 1 analysed step (ReLU); they are excluded from the pairs touching those steps, so τ is the τ of the remaining units (PFC at most 34 units, OFC at most 19).*
+
+Descriptive (n = 1 per arm, no training). Probe: RT Go catch trial, 512 trials, seed 4242, first 20 steps discarded. τ in steps; accepted in [1, window/3]. Fit from the lag of maximum decrease (grid least squares).
+
+**atlas/primary_rt_go_T48** (M1 non-silent on 0.4% of analysed steps)
+
+| region | τ full | τ lags ≤ 10 | τ L | τ R | start lag | R(1) | dead units |
+|---|---|---|---|---|---|---|---|
+| PFC | 5.85 | 5.95 | 6.18 | 5.40 | 2 | 0.886 | 30/64 |
+| OFC | 6.02 | 20.77 (unreliable) | 5.31 | 5.87 | 4 | 0.956 | 45/64 |
+| Cingulate | 2.53 | 2.75 | 2.35 | 2.74 | 1 | 0.623 | 18/64 |
+| Parietal_Assoc | 2.39 | 2.89 | 2.38 | 2.41 | 1 | 0.747 | 1/64 |
+| S1 | 3.22 | 3.39 | 3.12 | 3.30 | 1 | 0.688 | 7/64 |
+| V1 | 2.44 | 2.70 | 2.39 | 2.48 | 1 | 0.694 | 1/64 |
+
+**pathmatched/primary_rt_go_T48** (M1 non-silent on 9.5% of analysed steps; > 5 %: not a fixation state, flagged)
+
+| region | τ full | τ lags ≤ 10 | τ L | τ R | start lag | R(1) | dead units |
+|---|---|---|---|---|---|---|---|
+| PFC | 3.48 | 4.80 | 5.31 | 1.76 | 1 | 0.789 | 45/64 |
+| OFC | 4.34 | 5.25 | 3.80 | 5.83 | 1 | 0.775 | 45/64 |
+| Cingulate | 5.72 | 15.66 (unreliable) | 6.26 | 4.38 | 2 | 0.876 | 54/64 |
+| Parietal_Assoc | 3.64 | 7.27 | 4.36 | 2.94 | 2 | 0.884 | 45/64 |
+| S1 | 6.66 | 12.60 (unreliable) | 6.42 | 6.76 | 1 | 0.851 | 42/64 |
+| V1 | 3.35 | 4.13 | 2.67 | 3.91 | 1 | 0.780 | 22/64 |
+
+**atlas/secondary_rt_anti_T48** (M1 non-silent on 0.6% of analysed steps)
+
+| region | τ full | τ lags ≤ 10 | τ L | τ R | start lag | R(1) | dead units |
+|---|---|---|---|---|---|---|---|
+| PFC | 5.47 | 6.45 | 5.22 | 5.44 | 1 | 0.848 | 30/64 |
+| OFC | 6.04 | 9.98 (unreliable) | 6.02 | 6.69 | 4 | 0.924 | 46/64 |
+| Cingulate | 2.52 | 2.72 | 2.33 | 2.74 | 1 | 0.624 | 18/64 |
+| Parietal_Assoc | 2.41 | 2.91 | 2.37 | 2.45 | 1 | 0.749 | 1/64 |
+| S1 | 3.20 | 3.38 | 3.11 | 3.29 | 1 | 0.687 | 7/64 |
+| V1 | 2.42 | 2.68 | 2.35 | 2.48 | 1 | 0.695 | 1/64 |
+
+**pathmatched/secondary_rt_anti_T48** (M1 non-silent on 6.0% of analysed steps; > 5 %: not a fixation state, flagged)
+
+| region | τ full | τ lags ≤ 10 | τ L | τ R | start lag | R(1) | dead units |
+|---|---|---|---|---|---|---|---|
+| PFC | 3.55 | 5.11 | 5.40 | 1.84 | 1 | 0.798 | 44/64 |
+| OFC | 4.25 | 5.14 | 3.80 | 5.51 | 1 | 0.775 | 45/64 |
+| Cingulate | 6.57 | 12.57 (unreliable) | 8.60 | 4.65 | 1 | 0.869 | 53/64 |
+| Parietal_Assoc | 3.25 | 6.11 | 4.44 | 3.00 | 3 | 0.882 | 45/64 |
+| S1 | 8.31 | 24.06 (unreliable) | 9.78 (unreliable) | 6.76 | 1 | 0.875 | 40/64 |
+| V1 | 3.36 | 4.14 | 2.66 | 3.95 | 1 | 0.780 | 22/64 |
+
+**Anchor-2 band (atlas, primary):** dt_lo = 50 / 2.39 = 20.9 ms, dt_hi = 350 / 6.02 = 58.1 ms → band [20.9, 58.1] ms. Regions used: PFC 5.85, OFC 6.02, Cingulate 2.53, Parietal_Assoc 2.39, S1 3.22.
+
+*atlas, all regions with an accepted τ, shortest to longest:* Thal_MD 1.57, LGB 1.91, Parietal_Assoc 2.39, V1 2.44, Cingulate 2.53, M1 2.81, Temporal_Assoc 2.92, MGB 3.22, S1 3.22, Vermis 3.28, Wernicke 3.29, Thal_Ant 3.32, Aud_Cortex 3.51, Cerebellar_Ctx_Motor 3.54, Mammillary_Bodies 3.71, Thal_VL 3.97, Inf_Olive 4.14, Pontine_Nuclei 4.14, Cerebellar_Ctx_Sensory 4.29, Habenula 4.39, Entorhinal_Ctx 4.65, Broca 4.82, TRN 4.90, Caudate 4.97, SNc 5.12, SNr 5.22, Nuc_Basalis 5.22, STN 5.61, PFC 5.85, OFC 6.02, Locus_Coeruleus 6.11, SMA 6.24, GPi 6.34, Red_Nucleus 6.45, Amygdala 6.58, Hippocampus 6.73, Nuc_Accumbens 6.94, Putamen 6.94, Premotor_Ctx 7.37, PAG 7.39, Septal_Nuclei 8.40, RF 8.99.
+
+*pathmatched, all regions with an accepted τ, shortest to longest:* Thal_VL 2.63, Locus_Coeruleus 2.96, LGB 3.10, V1 3.35, Cerebellar_Ctx_Sensory 3.44, RF 3.46, PFC 3.48, Amygdala 3.60, Parietal_Assoc 3.64, M1 3.67, SNr 4.05, Temporal_Assoc 4.07, Caudate 4.14, Vermis 4.14, OFC 4.34, Red_Nucleus 4.53, Mammillary_Bodies 4.61, Cerebellar_Ctx_Motor 4.62, Premotor_Ctx 4.69, Pontine_Nuclei 4.78, MGB 4.86, Thal_Ant 5.03, Nuc_Basalis 5.20, Septal_Nuclei 5.34, SMA 5.39, TRN 5.40, Nuc_Accumbens 5.52, Cingulate 5.72, Aud_Cortex 5.93, GPi 5.96, Hippocampus 6.15, Putamen 6.24, Inf_Olive 6.42, Thal_MD 6.51, S1 6.66, SNc 6.95, Broca 7.36, Habenula 7.39, PAG 8.06, Entorhinal_Ctx 8.64, STN 8.68, Wernicke 8.86.
+
+**Stationarity (T = 80, rt_go; information only).**
+
+| region | τ steps 20-48 | τ steps 48-80 | mean var 20-48 | mean var 48-80 |
+|---|---|---|---|---|
+| atlas PFC | 6.36 | 11.20 (unreliable) | 0.1369 | 0.8581 |
+| atlas OFC | 6.23 | 9.21 | 0.04298 | 0.3812 |
+| atlas Cingulate | 2.54 | 2.32 | 0.003007 | 0.003178 |
+| atlas Parietal_Assoc | 2.41 | 2.48 | 0.004052 | 0.003508 |
+| atlas S1 | 3.22 | 3.71 | 0.002972 | 0.004971 |
+| atlas V1 | 2.48 | 2.40 | 0.001699 | 0.001152 |
+| atlas M1 non-silent | 21.1% (steps 20-80) | | | |
+| pathmatched PFC | 3.86 | 6.30 | 0.04498 | 0.6563 |
+| pathmatched OFC | 4.35 | 4.61 | 0.008857 | 0.01085 |
+| pathmatched Cingulate | 6.68 | 5.77 | 0.03757 | 0.08692 |
+| pathmatched Parietal_Assoc | 3.21 | 5.09 | 0.008474 | 0.07274 |
+| pathmatched S1 | 6.88 | 6.73 | 0.02038 | 0.06091 |
+| pathmatched V1 | 3.28 | 3.43 | 0.01716 | 0.01541 |
+| pathmatched M1 non-silent | 37.8% (steps 20-80) | | | |
+
+**Reading (reviewed).**
+* **The rule was applied as fixed.** Anchors 1 (30 ms) and 3 (50–53 ms) disagree, so the user picks dt. Anchor 2 is information for that choice.
+* **What the band means.** [20.9, 58.1] ms is the set of dt for which every mapped area's τ, in ms, falls inside Murray's pooled 50–350 ms: our shortest area maps to 50 ms and our longest to 350 ms. It is built from the extremes, not a per-area match (Murray's per-area values, Fig. 1d, were not read). The model's spread is 6.02 / 2.39 ≈ 2.5×, Murray's 7×: **the band is wide because the model's hierarchy is compressed, not because it agrees.** At 30 ms our mapped areas span 72–181 ms; at 50 ms, 120–301 ms. Containing both 30 and 50 means anchor 2 does not tell anchors 1 and 3 apart; it is not a third vote for either.
+* **The lower edge is the unit leak, not network dynamics.** Cingulate 2.53, Parietal_Assoc 2.39 and V1 2.44 sit below the leak-only 2.8 steps (S1 3.22), and their across-trial variance (0.0017–0.004) is at the level the injected model noise alone gives. These regions show leak-filtered private noise, so dt_lo ≈ 50 / 2.4–2.8 restates α = 0.3 (a property of our method). The lower edge is not independent of anchor 1.
+* **The upper edge is effectively PFC's.** OFC's curve is not an exponential: R falls almost linearly (0.956, 0.888, 0.802, 0.707, …), dips to about −0.19 near lag 20 and recovers; the fit has A = 1.93, B = −0.12 (implied R(0) ≈ 1.70, impossible for a correlation), starts at lag 4, and the lags ≤ 10 fit gives 20.8. It passed the [1, 9.3] filter only because the filter does not check fit shape. PFC fits cleanly (5.85; lags ≤ 10: 5.95): 350 / 5.85 = 59.8 ms, so the upper edge is about 58–60 ms either way. A > 1 with B < 0 is common in the JSON (A of 1.5–4.5 in many regions); the fit form is often misspecified here, possibly by an adaptation undershoot (τ_a = 10 steps) — untested.
+* **PFC and OFC are non-stationary inside the analysed window.** In the T = 80 run, PFC variance rises from 0.0026 at step 0 to 0.053 at step 18, averages 0.137 over steps 20–48 and 0.858 over 48–80 (OFC: 0.0015 → 0.016 → 0.043 → 0.381). Variance grows throughout, including within 20–48; trajectories drifting apart across trials inflate R at long lags, so the "long τ" of PFC/OFC may partly be slow drift, not an intrinsic timescale.
+* **Sampling spread.** The T = 80 run's steps 20–48 are the same probe with different noise draws: PFC 6.36 vs 5.85, OFC 6.23 vs 6.02 (about 5–9 %); dt_hi would be 350 / 6.36 = 55 ms.
+* **Ordering does not reproduce Murray, and the control cannot speak to it.** Only PFC/OFC come out long; Cingulate is among the shortest (Murray: ACC longest), parietal ≈ V1. Long τ also appears in Putamen 6.94, Hippocampus 6.73, Amygdala 6.58, GPi 6.34 and Septal 8.40, regions the Stage 1 lesion map found carry no task (OFC and Cingulate were not lesion groups): long timescales here are not tied to task work. The path-matched arm is flagged (M1 non-silent 9.5 %; 40–54 of 64 units dead in most mapped regions). With n = 1 per arm nothing can be said about whether the ordering comes from the wiring.
+* **Beyond the trained length the network leaves the fixation state.** M1 non-silent, recomputed by step range (same seed): atlas 0.7 % over steps 20–48 and **38.9 % over 48–80**; path-matched 10.2 % and 62.0 %. The lags ≤ 10 fits are information only (with 10 lags, τ above about 3–4 is poorly constrained).
+* **Consequence for Stages 5 and 6 (added):** at T = 80 the atlas network no longer holds fixation, so any longer Stage 5/6 trial needs retraining with its own controls, not just longer evaluation.
+
+## Stage 2 — user decision on dt (2026-12-21)
+
+**dt = 30 ms per model step.** Anchor 1: the unit time constant is read as τ = 100 ms, the slow synaptic (NMDA) time constant (Wang 2002, Neuron 36:955; Yang et al. 2019, Nat. Neurosci. 22:297, which uses the same convention for this model class), so dt = α·τ = 0.3 × 100 ms. **Label (CLAUDE.md): a biological convention** — the mechanism is real (NMDA-dominated synaptic integration), but mapping our rate unit's single time constant onto it is a modelling convention, not a measurement. Anchor 3 (50–53 ms) and anchor 2 (an uninformative 21–58 ms band) are recorded above and were not chosen.
+
+* Recorded in code as `brain_sim.model.DT_MS = 30.0`, saved as `dt_ms` in checkpoints and Stage-1-style run metadata. Metadata only: it does not enter the dynamics (tests: 147 pass).
+* **Open issue for Stage 6 (not a reason to change dt):** at 30 ms the BTSP window (in vivo kernel ~5 s; slice data ~6 s) spans about 167–200 steps against today's longest trial of 64; BPTT time and memory scale with trial length, about 2.6–3.1× per step (≈ 23–28 h per seed for 24,000 steps on this machine, a rough estimate), and the atlas network does not hold fixation beyond its trained length (M1 non-silent 38.9 % over steps 48–80), so longer trials need retraining with their own controls.
+* **Stage 5 candidate added to ROADMAP (user decision):** region-specific time constants following the cortical hierarchy of timescales (Murray et al. 2014, Nat. Neurosci. 17:1661; Chaudhuri, Knoblauch, Gariel, Kennedy & Wang 2015, Neuron 88:419–431, doi 10.1016/j.neuron.2015.09.008 — citation verified), tested with the usual controls.
+
+## Stage 2 — closed (user decision, 2026-12-21)
+
+**Stage 2 is closed.** Definition only, as decided; no training was run.
+
+**Final record.**
+* **Result:** one model step = 30 ms (biological convention, unit τ = 100 ms, NMDA; Wang 2002; Yang 2019).
+* **Under 30 ms:** delays 4–30 steps = 0.12–0.9 s (held-out 35–45 = 1.05–1.35 s); stimulus 180 ms; response window 420 ms; interval task 0.12–0.36 s (sub-second, the cerebellar side in Buhusi & Meck 2005); reversal round 390 ms; longest trial 1.9 s; adaptation τ_a = 300 ms. Shorter than the paradigms the battery imitates (Yang's delays 0.2–1.6 s; stimuli 0.3–2.5 s).
+* **Anchor 2 (descriptive, n = 1):** the trained network's regional timescales span only about 2.4–6 steps (72–181 ms at 30 ms) against Murray's 50–350 ms; the shortest regions show only the unit leak; ACC is not the slowest. This motivates the Stage 5 candidate above.
+* **Unverified, used in no rule:** Jazayeri & Shadlen 2010 interval ranges; Benda & Herz 2003 adaptation ranges.
+* **Open for Stage 6:** the compute cost of BTSP-length trials (above).
+
+**Next step:** the user decides. Stage 3 (atlas validation) is next in ROADMAP order. Nothing is running. Branch `sim-stage-2-timescale`; master unchanged since a494511.

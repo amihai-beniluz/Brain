@@ -34,7 +34,7 @@ from .battery import (ADDED_TASKS, ALL_TASKS, DELAY_TASKS, N_AUDITORY,
                       DM_TASKS, IMPLEMENTATION_NOTES, learns_battery,
                       responded, silent_steps, trial_correct)
 from .core import SimGraph, build_sim_graph, shuffle_sim_graph
-from .model import BrainRNN
+from .model import DT_MS, BrainRNN
 from .run import (LESION_PANEL, hold_schedule_lambda, load_checkpoint,
                   save_checkpoint, trial_loss, _wiring_of)
 
@@ -219,7 +219,7 @@ def train_battery(seed: int = 0, pathmatched: bool = False,
             "lr": lr, "batch_size": batch_size, "adaptation": adaptation,
             "schedule": "hold", "hold": hold, "data_seed": data_seed,
             "eval_seed": EVAL_SEED, "eval_trials": eval_trials,
-            "shaping_steps": shaping_steps}
+            "shaping_steps": shaping_steps, "dt_ms": DT_MS}
     print(f"[train] {json.dumps(meta)} params="
           f"{sum(p.numel() for p in model.parameters()):,}", flush=True)
 
