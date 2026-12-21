@@ -144,7 +144,8 @@ _S = {
     "Tolbert1979": ("113235", "Tolbert, Bantli & Bloedel 1979, Exp Brain Res 36:563", "monkey", "3H-leucine anterograde + HRP",
                     "lateral hemisphere injections: anterogradely labelled Purkinje axons and terminals in ventrolateral dentate"),
     "GonzaloRuiz1990": ("2289174", "Gonzalo-Ruiz & Leichnetz 1990, Brain Res Bull 25:919", "Cebus monkey", "HRP implant (antero + retro)",
-                        "interpositus efferents: contralateral VPLo, VLc, CL; magnocellular (less parvicellular) red nucleus; "
+                        "interpositus efferents: contralateral VPLo, VLc, CL; magnocellular (less parvicellular) red nucleus; ... "
+                        "contralateral NRTP and basilar pontine nuclei, and dorsal (DAO) and medial (MAO) accessory olivary nuclei; "
                         "heaviest retrograde label in Purkinje cells of paramedian cortex lateral to the vermis, lobules IV-VIII"),
     "Haines1991": ("1665319", "Haines 1991, Anat Embryol 184:255", "squirrel monkey", "lesion + silver degeneration",
                    "x zone (1.7-2.5 mm off midline, lobules IV-VI) projects to medial posterior interposed nucleus; A zone to medial nucleus"),
@@ -170,8 +171,6 @@ _S = {
                    "(densest), SMA, area 24, area 8, posterior parietal"),
     "Ralston1994": ("7534317", "Ralston 1994, J Comp Neurol 350:657", "macaque", "degeneration + WGA-HRP anterograde, EM",
                     "about 90% of corticorubral axons end in the parvocellular red nucleus; M1 hand-area terminals studied"),
-    "KultasIlinsky2003b": ("12541315", "Kultas-Ilinsky et al. 2003, J Comp Neurol 457:133", "rhesus monkey", "BDA anterograde",
-                           "M1 injections: anterograde labelling in VL, VA, CM, CL and others"),
     "Ambardekar2003": ("12732248", "Ambardekar et al. 2003, Neuroscience 118:1033", "macaque", "receptor autoradiography (background)",
                        "intrinsic thalamic GABAergic systems in primate motor thalamus are local circuit neurons and axons of the "
                        "reticular thalamic nucleus"),
@@ -182,10 +181,27 @@ _S = {
     "Kobayashi2020": ("31846755", "Kobayashi et al. 2020, Neuroscience 426:88", "mouse", "background statement",
                       "GABAergic inputs from Purkinje cells to the cerebellar nuclei"),
     "Bhagwandin2024": ("38962882", "Bhagwandin et al. 2024, J Comp Neurol 532:e25652", "31 mammal species incl. primates", "VGLUT2 immunolocalization (background)",
-                       "vesicular glutamate transporter 2 is 'a known marker of core thalamocortical axon terminals'"),
+                       "vesicular glutamate transporter 2 is 'a known marker of core thalamocortical axon terminals'; 31 species; "
+                       "'In primate primary motor cortex ... the core thalamocortical projections terminated throughout layer 3'"),
     "Kase2026": ("41889992", "Kase et al. 2026, bioRxiv 2025.09.12.675921 (preprint)", "macaque", "recording (background statement)",
                  "'In primates, glutamatergic Cb efferents from the deep cerebellar nuclei and GABAergic BG efferents from "
                  "the GPi terminate in distinct subregions of VL'"),
+    "Schmahmann2004": ("15368534", "Schmahmann, Rosene & Pandya 2004, J Comp Neurol 478:248", "rhesus monkey", "isotope anterograde after physiological mapping",
+                       "M1 and SMA injections: 'Each motor region has unique terminations in the ipsilateral basis pontis and "
+                       "nucleus reticularis tegmenti pontis'"),
+    "Brodal1981": ("7276256", "Brodal & Brodal 1981, J Comp Neurol 201:375", "macaque", "HRP retrograde",
+                   "olivocerebellar projection 'appears to be purely crossed'; intermediate anterior lobe and paramedian lobule "
+                   "-> rostral DAO (C1, C3) or rostral MAO (C2); lateral cerebellum -> principal olive (D1, D2); vermal "
+                   "lobules -> caudal MAO (zone A); 'relatively sparse data' on afferents to the monkey olive"),
+    "Whitworth1986": ("3754784", "Whitworth & Haines 1986, Brain Res 372:55", "squirrel monkey", "WGA-HRP retrograde",
+                      "anterior lobe injections label the contralateral inferior olive; intermediate areas -> rostral MAO "
+                      "subgroup a and medial DAO; lateral parts -> principal olive"),
+    "Stanton2001": ("11241384", "Stanton, Gonzalez & Jia 2001, J Comp Neurol 432:169", "macaque", "degeneration + 3H amino acid anterograde",
+                    "dentate and interpositus anterior project to the nucleus reticularis tegmenti pontis (RTP); M1 also "
+                    "projects somatotopically to RTP"),
+    "Ambardekar1999": ("10501458", "Ambardekar et al. 1999, Neuroscience 93:1339", "rhesus monkey",
+                       "TRN lesion + receptor autoradiography", "anterodorsal TRN lesions reduce GABA-B binding in MD and in "
+                       "VAdc/VAmc (nuclei receiving input from that TRN sector); no change elsewhere"),
 }
 
 
@@ -413,7 +429,7 @@ PROVENANCE.update({
 })
 
 
-# ── Batch 3: cerebellum (21 connections); DRAFT, under review ──────────────
+# ── Batch 3: cerebellum (21 connections) ─────────────────────────────────────
 PROVENANCE.update({
     "Cerebellar_Ctx_Motor->Dentate|same": dict(
         outcome="supported", existence="B", sign_level="C", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
@@ -427,87 +443,106 @@ PROVENANCE.update({
              "-> medial posterior interposed (degeneration). Capped at B by the row. Sign C."),
     "Cerebellar_Ctx_Motor->Vermis|mid": dict(
         outcome="U (no source)", existence="U", sign_level="U", sign=None, atlas_sign=0, strength="none (no quantitative measure)", sources=[],
-        flags=["doubtful (user list)", "remove proposal", "see proposal P1"],
+        flags=["doubtful (user list)", "remove proposal (no source, not a contradiction)", "promoted edge (sign 0 -> +1)", "see proposal P1", "side: n/a (midline)"],
         note="No source found for cortico-cortical fibres between hemisphere and vermis; Purkinje axons project to "
-             "nuclei (records above). Atlas sign 0, promoted to +1."),
+             "nuclei (records above). No dedicated primate search was run for such a projection; the corticonuclear "
+             "and olivocerebellar abstracts read (Tolbert 1979, Haines 1991, Gonzalo-Ruiz 1990, Brodal 1981) report "
+             "Purkinje output to nuclei only. Counter-argument: parallel fibres run several mm along a folium and "
+             "cross the vermis/paravermis border, an intrinsic glutamatergic coupling between Vermis and "
+             "Cerebellar_Ctx_Sensory (not a projection; no source read for it). Origin: builder.py comments show these "
+             "four edges were added to join the two hemi-loops into one circuit, an engineering fix with no biological "
+             "basis (type 3). Effect of removal: Vermis keeps no core edge unless Vermis->Interposed_Fastigial and/or "
+             "Inf_Olive->Vermis (missing list, both B) are added, so it would leave the core (item 11). Atlas sign 0, promoted to +1."),
     "Cerebellar_Ctx_Sensory->Vermis|mid": dict(
         outcome="U (no source)", existence="U", sign_level="U", sign=None, atlas_sign=0, strength="none (no quantitative measure)", sources=[],
-        flags=["doubtful (user list)", "remove proposal", "see proposal P1"], note="As Cerebellar_Ctx_Motor->Vermis."),
+        flags=["doubtful (user list)", "remove proposal (no source, not a contradiction)", "promoted edge (sign 0 -> +1)", "see proposal P1", "side: n/a (midline)"], note="As Cerebellar_Ctx_Motor->Vermis."),
     "Vermis->Cerebellar_Ctx_Motor|mid": dict(
         outcome="U (no source)", existence="U", sign_level="U", sign=None, atlas_sign=0, strength="none (no quantitative measure)", sources=[],
-        flags=["doubtful (user list)", "remove proposal", "see proposal P1"], note="As above."),
+        flags=["doubtful (user list)", "remove proposal (no source, not a contradiction)", "promoted edge (sign 0 -> +1)", "see proposal P1", "side: n/a (midline)"], note="As above."),
     "Vermis->Cerebellar_Ctx_Sensory|mid": dict(
         outcome="U (no source)", existence="U", sign_level="U", sign=None, atlas_sign=0, strength="none (no quantitative measure)", sources=[],
-        flags=["doubtful (user list)", "remove proposal", "see proposal P1"], note="As above."),
+        flags=["doubtful (user list)", "remove proposal (no source, not a contradiction)", "promoted edge (sign 0 -> +1)", "see proposal P1", "side: n/a (midline)"], note="As above."),
     "Dentate->Red_Nucleus|cross": dict(
         outcome="supported", existence="A", sign_level="U", sign=None, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Stanton1980"), flags=["single source"],
+        sources=_src("Stanton1980"), flags=["side not stated (atlas/textbook)", "single source"],
         note="Anterograde degeneration in macaque: dentate -> parvocellular red nucleus via the brachium conjunctivum "
              "(crossing not stated in the abstract). Sign: no source read (U)."),
     "Dentate->TRN|same": dict(
         outcome="U (no source)", existence="U", sign_level="U", sign=None, atlas_sign=+1, strength="none (no quantitative measure)", sources=[],
-        flags=["doubtful (user list)", "remove proposal"],
-        note="Cerebellothalamic sources read (Asanuma 1983) list VPLo, VLc, VLps, X and CL, not TRN (absence in an "
-             "abstract, not proof)."),
+        flags=["doubtful (user list)", "remove proposal (no source, not a contradiction)"],
+        note="Cerebellothalamic sources read (Asanuma 1983a/b, Stanton 1980, Gonzalo-Ruiz 1990) list VPLo, VLc, VLps, X, "
+             "CL, red nucleus, RTP, pons and olive, not TRN (absence in an abstract, not proof). Searches: "
+             "'(dentatorubral OR dentatothalamic OR cerebellothalamic OR cerebellorubral) AND monkey'; '(reticular "
+             "nucleus OR reticular thalamic) AND (ventral lateral OR VL OR motor thalamus) AND monkey' found no "
+             "dentate -> TRN report."),
     "Dentate->Thal_VL|cross": dict(
         outcome="supported", existence="A", sign_level="B", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Kase2026", "Asanuma1983b", "Asanuma1983a", "Stanton1980"), flags=["definitional"],
+        sources=_src("Kase2026", "Asanuma1983b", "Asanuma1983a", "Stanton1980"), flags=["sign source is a preprint", "side stated (contralateral)", "definitional"],
         note="Dense contralateral dentate input to VPLo, VLc, VLps and X (Thal_VL row). Definitional: Thal_VL is "
              "defined as the cerebellar-recipient territory. Sign: primate deep cerebellar efferents to VL glutamatergic (preprint background statement, B)."),
     "Inf_Olive->Cerebellar_Ctx_Motor|cross": dict(
         outcome="supported", existence="B", sign_level="U", sign=None, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Xiong2010", "Nagao1997"), flags=[],
-        note="Crus I/II injections label principal olive neurons (side not stated); climbing fibres to ventral "
-             "paraflocculus are completely contralateral (Nagao). Capped at B by the row. Sign U."),
+        sources=_src("Brodal1981", "Whitworth1986", "Xiong2010", "Nagao1997"), flags=["side stated (crossed)"],
+        note="HRP in lateral cerebellum labels the principal olive, and the projection 'appears to be purely crossed' "
+             "(Brodal 1981); lateral lobules IV-V -> contralateral principal olive (Whitworth 1986). A evidence, capped "
+             "at B by the row. Sign U."),
     "Inf_Olive->Cerebellar_Ctx_Sensory|cross": dict(
-        outcome="supported", existence="C", sign_level="U", sign=None, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Apps2000"), flags=["non-primate only (cat), treated as rodent-only fallback", "single source"],
-        note="No primate source found (searches: olivocerebellar/climbing fibre AND intermediate/paravermal/C zone AND "
-             "monkey/primate). Cat: paravermal C1 zone receives climbing fibres from rostromedial DAO. Cap C."),
+        outcome="supported", existence="B", sign_level="U", sign=None, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Brodal1981", "Whitworth1986"), flags=["side stated (crossed)"],
+        note="Intermediate anterior lobe and paramedian lobule injections label rostral DAO (C1, C3) or rostral MAO (C2), "
+             "purely crossed (Brodal 1981, macaque HRP); intermediate lobules IV-V -> contralateral rostral MAO and "
+             "medial DAO (Whitworth 1986). A evidence, capped at B by the Cerebellar_Ctx_Sensory row. The earlier cat "
+             "fallback (Apps 2000) is no longer used because primate data exist."),
     "Interposed_Fastigial->Red_Nucleus|cross": dict(
         outcome="supported", existence="A", sign_level="U", sign=None, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Stanton1980", "GonzaloRuiz1990"), flags=["interposed only (no fastigial source)"],
+        sources=_src("Stanton1980", "GonzaloRuiz1990"), flags=["side not stated (atlas/textbook)", "interposed only (no fastigial source)"],
         note="Interpositus anterior -> magnocellular red nucleus (degeneration, macaque); interpositus HRP -> "
              "magnocellular RN (Cebus). Sign U."),
     "M1->Inf_Olive|same": dict(
         outcome="supported", existence="C", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("SaintCyr1983", "Swain2020"), flags=["non-primate only (cat)", "single source"],
-        note="No primate source found (searches: cortico-olivary/corticoolivary AND monkey/primate). Cat: area 4 and 6 "
+        sources=_src("SaintCyr1983", "Swain2020"), flags=["non-primate only (cat, treated as rodent-only fallback; alternative U)", "single source", "side stated (mainly ipsilateral, cat)"],
+        note="No primate source found (searches: cortico-olivary/corticoolivary AND monkey/primate; 'inferior olive AND "
+             "(motor cortex OR precentral) AND (monkey OR macaque)'; Brodal 1981 notes 'relatively sparse data' on "
+             "afferents to the monkey olive). Cat treated as the rodent-only fallback (cap C; alternative reading U, "
+             "for the user at closure). Cat: area 4 and 6 "
              "layer V -> mainly ipsilateral MAO and PO/DAO. Cap C. Sign: cortical glutamate (C)."),
     "M1->Pontine_Nuclei|same": dict(
-        outcome="supported", existence="B", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Kelly2003", "Swain2020"), flags=["transsynaptic only", "single source"],
-        note="Anterograde transneuronal H129 from M1 arm area labels granule cells 'via the pons'. Amendment 2: "
-             "transsynaptic tracing alone does not prove a direct edge. Survival argument: a second-order label in "
-             "granule cells implies first-order pontine neurons receiving M1 input, and the pontine nuclei are the "
-             "named relay; capped at B. Brodal 1978 (corticopontine, rhesus) has no abstract and was not read. Sign C."),
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Schmahmann2004", "Kelly2003", "Swain2020"), flags=["side stated (ipsilateral)"],
+        note="Conventional anterograde isotope tracer from physiologically mapped M1 (Schmahmann 2004): terminations "
+             "in the ipsilateral basis pontis. Kelly & Strick 2003 (transneuronal) is supporting only and not counted "
+             "(amendment 2). Sign C (cortical glutamate extrapolated across neuron classes)."),
     "M1->Red_Nucleus|same": dict(
         outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Burman2000", "Ralston1994", "Swain2020"), flags=[],
+        sources=_src("Burman2000", "Ralston1994", "Swain2020"), flags=["side stated (ipsilateral)"],
         note="Anterograde: densest corticorubral input from ipsilateral area 4 (Burman); M1 hand area -> RN (Ralston). Sign C."),
     "M1->Thal_VL|same": dict(
         outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Asanuma1983b", "KultasIlinsky2003b", "Swain2020"), flags=[],
+        sources=_src("Asanuma1983b", "KultasIlinsky2003", "Swain2020"), flags=["side not stated (atlas/textbook)"],
         note="Corticothalamic terminations from area 4 in VPLo-VLc (Asanuma); BDA from M1 labels VL. Sign C."),
     "Pontine_Nuclei->Cerebellar_Ctx_Motor|cross": dict(
         outcome="supported", existence="B", sign_level="U", sign=None, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Nagao1997", "Xiong2010", "Kelly2003"), flags=[],
+        sources=_src("Nagao1997", "Xiong2010", "Kelly2003"), flags=["side stated (contralateral, ventral paraflocculus; placing it in the lateral hemisphere row is a judgement)"],
         note="Ventral paraflocculus injections label numerous contralateral pontine neurons; crus I/II injections label "
              "pontine neurons. Capped at B by the row. Sign U."),
     "Red_Nucleus->Inf_Olive|same": dict(
         outcome="supported", existence="A", sign_level="U", sign=None, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Burman2000"), flags=["single source"],
+        sources=_src("Burman2000"), flags=["side not stated (atlas/textbook)", "single source"],
         note="Retrograde tracer in the inferior olive labels parvocellular rubro-olivary neurons (macaque). Side not "
              "stated in the abstract. Sign U."),
     "TRN->Dentate|same": dict(
         outcome="U (no source)", existence="U", sign_level="U", sign=None, atlas_sign=-1, strength="none (no quantitative measure)", sources=[],
-        flags=["doubtful (user list)", "remove proposal"],
-        note="No source found for a TRN projection outside the thalamus."),
+        flags=["doubtful (user list)", "remove proposal (no source, not a contradiction)"],
+        note="No source found for a TRN projection outside the thalamus. Searches: '(thalamic reticular nucleus OR "
+             "reticular nucleus of the thalamus) AND monkey AND (anterograde OR retrograde OR PHA-L)'; the interpositus "
+             "afferent abstract read (Gonzalo-Ruiz 1990, retrograde) names no TRN source."),
     "TRN->Thal_VL|same": dict(
-        outcome="supported", existence="B", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
-        sources=_src("Ambardekar2003"), flags=["single source"],
-        note="Primate background statement: TRN axons are one of the intrinsic GABAergic systems of the motor thalamus. "
-             "No tracer source read: B. Sign B."),
+        outcome="supported", existence="C", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("Ambardekar2003", "Ambardekar1999"), flags=["background statement only (existence)", "mapping not specific to Thal_VL", "side not stated"],
+        note="Only a primate background statement: TRN axons are one of the intrinsic GABAergic systems of the motor "
+             "thalamus, which covers VA as well as VL. The one TRN lesion study read (Ambardekar 1999) lesioned only the "
+             "anterodorsal TRN sector and shows effects in MD and VAdc/VAmc (Thal_VA); it says nothing about VL either way. No tracer source found (search: 'Ilinsky IA AND Ambardekar AV AND "
+             "Kultas-Ilinsky K AND reticular'). Existence C (background statement, mapping not specific). Sign B."),
     "Thal_VL->M1|same": dict(
         outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
         sources=_src("Bhagwandin2024", "SchellStrick1984", "Shindo1995", "Asanuma1983b"), flags=[],
@@ -567,10 +602,21 @@ MISSING_PATHWAYS = {
     "batch3": [
         ("Interposed_Fastigial->Thal_VL", "A", "Asanuma1983b, GonzaloRuiz1990", "interpositus -> contralateral VPLo/VLc "
          "(dense); fastigial bilateral, restricted"),
-        ("Dentate->Pontine_Nuclei / NRTP", "A", "Stanton2001", "dentate and interpositus -> NRTP (not the basilar pontine row)"),
+        ("Dentate->NRTP", "no atlas region, not an add candidate", "Stanton2001", "dentate and interpositus -> NRTP "
+         "(NRTP is not in the basilar Pontine_Nuclei row)"),
         ("Interposed_Fastigial->Inf_Olive", "A", "GonzaloRuiz1990", "interpositus -> DAO and MAO (nucleo-olivary)"),
-        ("Dentate->Thal_CL / intralaminar", "A", "Asanuma1983b", "each deep nucleus projects to CL (no atlas node)"),
-        ("Premotor_Ctx/SMA->Red_Nucleus", "A", "Burman2000", "corticorubral terminals from SMA, area 8, area 24 (SMA row) as well as area 4"),
+        ("Dentate->Thal_CL (intralaminar)", "no atlas region, not an add candidate", "Asanuma1983b", "each deep nucleus projects to CL"),
+        ("SMA->Red_Nucleus", "A", "Burman2000", "corticorubral terminals from SMA"),
+        ("Cingulate->Red_Nucleus", "B", "Burman2000", "area 24 (Cingulate row B)"),
+        ("PFC->Red_Nucleus", "C", "Burman2000", "area 8 (PFC row C)"),
+        ("Parietal_Assoc->Red_Nucleus", "B or C (posterior parietal areas not numbered)", "Burman2000", "posterior parietal"),
+        ("SMA->Pontine_Nuclei", "A", "Schmahmann2004", "SMA -> ipsilateral basis pontis"),
+        ("Vermis->Interposed_Fastigial", "B", "Haines1991", "A zone (vermis) -> medial (fastigial) nucleus; Vermis row B. "
+         "Without it (and Inf_Olive->Vermis), removing the four doubtful vermis edges isolates Vermis (item 11)"),
+        ("Inf_Olive->Vermis", "B", "Brodal1981", "vermal lobules V, VII, VIII receive from caudal MAO (zone A); Vermis row B; "
+         "would give Vermis an input"),
+        ("Interposed_Fastigial->Pontine_Nuclei", "A", "GonzaloRuiz1990", "interpositus -> contralateral basilar pontine nuclei "
+         "(especially dorsal and peduncular)"),
     ],
 }
 

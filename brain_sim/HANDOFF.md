@@ -3693,3 +3693,54 @@ The other missing pathways (A unless noted) are in MISSING_PATHWAYS["batch2"]:
 - Temporal_Assoc->Caudate/Putamen C.
 
 Batch 3 (cerebellum) is in provenance.py as a draft under review.
+
+## Stage 3: subcortical batch 3 (cerebellum), graded and reviewed (2026-12-22)
+
+Records are in `brain/provenance.py`. The reviewer asked for revisions in round 1 (8 issues) and round 2 (3 small
+fixes; it said no further round was needed once those were applied). All are applied. Strength is "none (no
+quantitative measure)" for every record.
+
+| connection | outcome | existence | sign level | flags |
+|---|---|---|---|---|
+| Cerebellar_Ctx_Motor->Dentate | supported | B (row cap) | C | single source |
+| Cerebellar_Ctx_Sensory->Interposed_Fastigial | supported | B (row cap) | C | |
+| 4 x Cerebellar cortex <-> Vermis | U | U | U | doubtful; remove (no source); promoted; builder type-3 fix; P1 |
+| Dentate->Red_Nucleus (crossed) | supported | A | U | single source; side not stated |
+| Dentate->TRN | U | U | U | doubtful; remove (no source) |
+| Dentate->Thal_VL (crossed) | supported | A | B (preprint) | definitional; side stated |
+| Inf_Olive->Cerebellar_Ctx_Motor (crossed) | supported | B (row cap) | U | side stated |
+| Inf_Olive->Cerebellar_Ctx_Sensory (crossed) | supported | B (row cap) | U | side stated |
+| Interposed_Fastigial->Red_Nucleus (crossed) | supported | A | U | interposed only; side not stated |
+| M1->Inf_Olive | supported | C (cat fallback; alternative U) | C | single source |
+| M1->Pontine_Nuclei | supported | A | C | side stated |
+| M1->Red_Nucleus | supported | A | C | side stated |
+| M1->Thal_VL | supported | A | C | side not stated |
+| Pontine_Nuclei->Cerebellar_Ctx_Motor (crossed) | supported | B (row cap) | U | side via paraflocculus (judgement) |
+| Red_Nucleus->Inf_Olive | supported | A | U | single source; side not stated |
+| TRN->Dentate | U | U | U | doubtful; remove (no source) |
+| TRN->Thal_VL | supported | C (background only) | B | mapping not specific |
+| Thal_VL->M1 | supported | A | C | |
+
+Rule reading for the user at closure: cat data are treated like the rodent-only fallback (only when no primate data
+exist, capped at C). This applies to M1->Inf_Olive. The alternative reading would make it U.
+
+Missing pathways (MISSING_PATHWAYS["batch3"]):
+- Level-A add candidates: Interposed_Fastigial->Thal_VL, Interposed_Fastigial->Inf_Olive,
+  Interposed_Fastigial->Pontine_Nuclei, SMA->Red_Nucleus and SMA->Pontine_Nuclei.
+- Listings: Vermis->Interposed_Fastigial B, Inf_Olive->Vermis B, Cingulate->Red_Nucleus B, Parietal->Red_Nucleus B/C
+  and PFC->Red_Nucleus C.
+- Not add candidates because there is no atlas region: Dentate->NRTP and Dentate->CL.
+
+Effect on the core: if the four doubtful vermis edges are removed and neither Vermis listing is added, Vermis
+leaves the core (item 11).
+
+## Stage 3: batches 1-3 summary (54 subcortical connections), 2026-12-22
+
+- Existence: A 29, B 12, C 3, U 9, not tested 1 (Habenula->VTA, indirect via RMTg).
+- Sign: A 5, B 18, C 16, U 15.
+- Single source for existence: 14.
+- No source at all: 8, all doubtful with remove proposals (Thal_VA<->Thal_VL, 4 vermis edges, Dentate->TRN,
+  TRN->Dentate).
+- Re-sign proposals: Amygdala->VTA, Habenula->VTA and Nuc_Accumbens->Habenula.
+- Conflict: GPi->Thal_VL against the locked VA/VL split.
+- Batch 4 (36 connections) waits for the user's approval.
