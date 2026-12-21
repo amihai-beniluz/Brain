@@ -3246,3 +3246,168 @@ The reviewer returned "proceed", with three clarifications to write in before an
 5. **"Absent, fewer than 3 pairs"** is its own outcome: Markov tested 1–2 pairs and all were zero. It is reported separately from "not tested", goes to the user like a U, and changes no proposal rule.
 6. **Primary strength.** The weak-only flag and the fraction connected at ≥ 10⁻⁴ both use the primary strength: the value as given if the file is averaged, otherwise the arithmetic mean with absent counted as 0. Markov's geometric mean is reported for information only.
 7. **Flags reach the user.** The closing report lists the weak-only, "mixed" and "conflict" connections separately, alongside the U list and the proposals. Each list needs the user's decision under closing rule 1.
+
+## Stage 3 — region-to-area matching table (work item 1; draft for review)
+
+User decision (2026-12-21): keep the LC rodent-only rule as written. Start work item 1, the matching table; the reviewer checks it, and it is committed before any connection data are downloaded.
+
+**Table:** `brain/area_map.py` (data only), with tests in `tests/test_area_map.py` (4 pass).
+* All 91 Markov areas are accounted for exactly once: **70 matched to the 15 core cortical regions**, 4 matched to non-core atlas regions (Insula: INSULA, Gu, Parainsula; Piriform_Ctx: PIRIFORM), and **17 unmatched** because the atlas has no such region:
+  - extrastriate visual: V2, V3, V3A, V4, V4t, MT, MST, FST, V6, DP, Pro.St.;
+  - parietal operculum: SII, 7op;
+  - parahippocampal: PERIRHINAL, TH/TF;
+  - auditory parabelt: PBr, PBc.
+* All 34 subcortical core regions have a fixed structure-name row. Hippocampus has both a cortical row (SUBICULUM only) and a subcortical row.
+* Every row names its source. SOURCES records what was checked for each: "abstract" means the claim used was read in the PubMed abstract; "citation" means the reference exists but the specific claim was not read in the text.
+* Weakest rows, all "citation" level:
+  - Wernicke = TPt (Galaburda & Pandya 1983);
+  - ventral premotor F4/F5 (Rizzolatti 1998);
+  - cingulate area list (Vogt 2005);
+  - cerebellar zones (Voogd & Glickstein 1998).
+* Judgement calls (listed for review):
+  - area 8 goes to PFC (the atlas has no FEF region);
+  - 25 and 32 go to Cingulate, not OFC;
+  - 24c/24d stay in Cingulate, not SMA;
+  - 7op goes with SII (unmatched);
+  - the parabelt is unmatched because Aud_Cortex is defined as 41/42;
+  - Cerebellar_Ctx_Sensory is intermediate cortex only. Its atlas description says "intermediate and vermal"; the vermal cortex goes to Vermis so that no structure is in two regions. The mismatch is reported, not changed.
+
+**Area names: source and a deviation.**
+* The main text of Markov et al. 2014 (Cereb Cortex) does not list all 91 areas. The names were taken from Markov et al. 2014, J Comp Neurol 522:225–259 (doi 10.1002/cne.23458; Europe PMC PMC4255240; same M132 atlas), which gives exactly 91.
+* **Deviation from the pre-registration:** that paper also contains a connectivity table (laminar SLN values, not FLNe). While locating the names, a few table rows appeared in my search output: fragments of the inputs to 8L, 8m, MT, STPc and 7A, including some 0.00 SLN entries.
+* After that, only the set of table-cell names was extracted (no values were read), and no FLNe was seen.
+* Rows that could have been influenced: area 8 in PFC, the OFC areas (OPRO, OPAI), and the parietal and temporal rows. The placement of area 8 follows the atlas description and Petrides & Pandya 1999, not those rows. The reviewer is asked to judge whether this compromises the order rule.
+
+## Stage 3 — matching table: reviewer escalation and user decision (2026-12-22)
+
+**Reviewer (first check of the table): escalate.** The SLN fragments count as connection data, because an SLN value exists only for a pathway that exists. They touched open choices (8L/8m in PFC, STPc in Temporal_Assoc, 7A in Parietal_Assoc). Mechanical checks passed. Fixes were requested: the area-8 source, the broad readings of Temporal_Assoc and Parietal_Assoc, the VA/VL split, an incomplete weak-source list, and some unlisted judgement calls.
+
+**User decision (2026-12-22), in full:**
+* The deviation is accepted on the reviewer's condition: PFC, Temporal_Assoc and Parietal_Assoc edges are scored twice, and "mapping-sensitive" edges go to the user. Fixes 1–5 are approved.
+* The paper copy is kept in `_runs/stage3/`, and its SLN table is not opened again before the table is committed.
+* Additions:
+  1. The double scoring separates "outcome changed" from "became untested", and lists the second separately.
+  2. The VA/VL territory split is approved. GPi/SNr → Thal_VA and cerebellar → Thal_VL are tagged "definitional".
+  3. 7A/7B: check whether another atlas region fits them better.
+  4. State how MT is mapped.
+  5. Area 8: if no source supports it, label it a judgement call; if the atlas has a FEF region, report back.
+  6. 25/32 → Cingulate is approved.
+  7. The amendment below.
+  8. The cerebellar description mismatch goes into the proposals.
+* Order: fixes → reviewer → commit and push → record the hash → download.
+
+**Exposure record (reviewer mitigation 1a).**
+* URL: https://www.ebi.ac.uk/europepmc/webservices/rest/PMC4255240/fullTextXML, fetched 2026-12-21 23:39:27 EET.
+* Copy: `brain_sim/_runs/stage3/exposure/PMC4255240_markov2014_jcn.xml` (gitignored), sha256 `bfe0e2084c434b616ad41dac18ceac1517432f20e7ff34c8c8148954f4f79bf5`.
+* Target rows seen in fragments: 8L, 8m, MT, STPc, 7A. No values are recorded here.
+* The Markov 2014 Cereb Cortex full text, used for the thresholds and the ipsilateral quote, is copied alongside: `PMC3862262_markov2014_cercor.xml`, sha256 `b847c66985de790feb1bc0b6333014382b02582de8ef619178e0a6a4ddb50f24`. Its text contains no connectivity matrix; its matrix is a figure.
+
+**Checks for items 3 and 5: nothing to report.** A search of `brain/data.py` and `brain/builder.py` found no FEF or other area-8 region, and no inferior parietal, superior temporal sulcus or temporal pole region. So no atlas region fits 7A/7B better than Parietal_Assoc. Area 8 has no source read (Petrides & Pandya 1999's abstract covers 9, 46 and 9/46 only), so it is a labelled judgement call.
+
+**Item 4: MT.**
+* MT is unmatched, together with all extrastriate areas, because the atlas has no extrastriate region. This was forced, not chosen. *(A sentence claiming MT was unmatched before the exposure was deleted after review: the exposure happened while the names were being found, before any draft existed.)*
+* Since MT belongs to no region, no core connection can be tested with MT as source or target, so the fragment cannot affect any direct score.
+* MT can enter only as an intermediate X in an "indirect via X" label (amendment 7b). That label follows a fixed threshold rule on the Markov file, so the fragment cannot steer it either.
+
+## Stage 3 — matching table, revised (fixes 1–5 and user additions; for review)
+
+`brain/area_map.py`, with tests in `tests/test_area_map.py` (7 pass).
+
+* **Matching rule, written in the module and applied to every row:**
+  - The atlas definition decides.
+  - An area outside the definition is matched only if a cited source places it there. If the atlas has no other region for it, it can be matched as a labelled judgement call with mapping confidence C.
+* **Mapping confidence per area:**
+  - A: the claim was read in a source, the atlas definition names the same area, or it is the same named structure.
+  - B: a source is cited, but the specific claim was not read.
+  - C: a judgement call with no source.
+* **Cortical counts (70 matched areas):** 27 A, 29 B, 14 C.
+* **Judgement calls (C):**
+  - PFC: 8B, 8L, 8m, 8r (fix 1; no FEF region in the atlas).
+  - Temporal_Assoc: STPr, STPi, STPc, IPa, PGa, TEMPORAL_POLE (fix 2: outside "inferior temporal", and the atlas has no other region for them).
+  - Parietal_Assoc: 7A, 7B (fix 2: macaque inferior parietal lobule; no other region).
+  - OFC: OPAI. Premotor_Ctx: ProM.
+* **Sensitivity set:** the PFC, Temporal_Assoc and Parietal_Assoc judgement areas.
+* **Thal_VA / Thal_VL (fix 3, read in the Ilinsky & Kultas-Ilinsky 1987 abstract):**
+  - Thal_VA is the basal ganglia territory: VAmc (nigral), VAdc (= VLo of Olszewski) and VApc (pallidal).
+  - Thal_VL is the cerebellar territory: area X, VPLo, VLc and VLps. It "does not receive basal ganglia projections".
+  - VM (VLm) is in neither. A source that names only VM leaves the edge not tested.
+  - VPL means the caudal part only; VPLo belongs to Thal_VL.
+  - `DEFINITIONAL_EDGES`: GPi → Thal_VA, SNr → Thal_VA and Dentate → Thal_VL are tagged "definitional" (addition 2). These are the core edges of this kind; there is no Interposed_Fastigial → Thal_VL edge in the core.
+* **Sources at "citation" level (fix 4, complete list):**
+  - Rizzolatti 1998 (F4/F5)
+  - Vogt 2005 (the cingulate list)
+  - Galaburda & Pandya 1983 (Wernicke = Tpt)
+  - Kaas 1983 (S1; the mapping is A anyway, because the atlas names Brodmann 3, 1, 2)
+  - Lewis & Van Essen 2000 (the parietal areas' placement)
+  - Felleman & Van Essen 1991 (TE/TEO)
+  - Mesulam 1983 (septal and basalis)
+  - Haber 2000 (striatum)
+  - Voogd & Glickstein 1998 (cerebellar zones)
+  - Carmichael & Price 1994 for OPRO (not in the part of the abstract read)
+* **Subcortical rows:**
+  - The standard nuclei now cite the SARM atlas (Hartig et al. 2021, NeuroImage 235:117996: 210 rhesus subcortical regions, Paxinos nomenclature, read in the abstract) instead of the atlas description alone.
+  - Mapping confidence A: same named structure, or Ilinsky read for VA/VL.
+  - Mapping confidence B: septal, basalis and the three cerebellar-cortex rows.
+* **Other judgement calls listed:**
+  - Wernicke = TPt only; the caudal parabelt is not added.
+  - The parabelt is unmatched: it lies outside both candidate definitions.
+  - 24c/24d stay in Cingulate; 7op goes with SII.
+  - Hippocampus matches SUBICULUM only.
+
+## Stage 3 — pre-registration amendment (2026-12-22, before any connection data; user decision)
+
+1. **Mapping sensitivity (reviewer condition, user additions 1 and 2):**
+   * Every connection that involves PFC, Temporal_Assoc or Parietal_Assoc is scored a second time with `SENSITIVITY_SET` removed. The committed table stays the primary version.
+   * Changes between the two versions are reported in two separate lists:
+     - **outcome changed:** supported in one version and contradicted or absent in the other. These connections are flagged "mapping-sensitive" and go to the user.
+     - **became untested:** no testable pair is left once the sensitivity areas are removed.
+   * Changes in fraction or strength that leave the outcome unchanged are recorded, not flagged.
+   * Edges in `DEFINITIONAL_EDGES` are tagged "definitional" and are not counted as independently validated.
+2. **(7a) Mapping confidence caps the level:**
+   * An edge's existence level cannot exceed the mapping confidence of the areas that support it.
+   * For a Markov-supported connection, the cap is the best min(confidence of the source area, confidence of the target area) over its connected pairs.
+   * For a contradiction, the cap is the lowest confidence among the tested pairs.
+   * For other sources, the cap is the confidence of the name rows (or areas) the source actually names.
+3. **(7b) Indirect via X.** Suppose a direct connection comes out absent, contradicted or weak-only, and there is an unmatched area X with both legs at FLNe ≥ 10⁻⁴ in the Markov file (source-region area → X, and X → target-region area), each leg testable. Then the connection is labelled **"indirect via X"**, not absent or contradicted.
+   * If one leg cannot be tested, the label is "possibly indirect via X (leg untested)".
+   * For subcortical edges, a source stating that the route runs through a structure with no atlas region gives the same label.
+   * These connections go to the user and are listed separately in the closing report.
+4. **(7c) Absent needs an injected target, and partial coverage gives "not tested".**
+   * Absent and contradicted already require testable pairs, meaning an injected target area.
+   * Where a region's mapping covers only part of its structure (Hippocampus = SUBICULUM only), a missing Markov connection means "not tested", never absent or contradicted.
+5. **Proposals list (user addition 8), for the closing report:**
+   * P1: the description of `Cerebellar_Ctx_Sensory` says "intermediate and vermal", which overlaps `Vermis`. In the table, vermal cortex goes to Vermis only. The atlas is unchanged pending the user's decision.
+
+## Stage 3 — matching table, second revision after review (2026-12-22)
+
+The reviewer returned "revise", with 4 blocking and 6 minor issues and no escalation. Items 3 and 5 of the user's decision raise nothing. Applied:
+
+1. **Thalamic nomenclatures.**
+   * Thal_VA lists VAmc, VAdc and VApc (Ilinsky), VA and VLo (Olszewski), and VA and VLa (Jones / Hirai–Jones).
+   * Thal_VL lists VL (Ilinsky), area X, VPLo, VLc and VLps (Olszewski), and VLp (Jones / Hirai–Jones).
+   * The Jones convention (VLa pallidal-recipient, VLp cerebellar-recipient) comes from the reviewer and was not read in a source; the row says so.
+   * A thalamic name not listed in these rows leaves the edge not tested.
+2. **The two change lists in the double scoring, made exhaustive.** This replaces amendment item 1's definitions.
+   * **Outcome changed:** any change other than a change to "not tested", in any of:
+     - the outcome category (supported, contradicted, absent with fewer than 3 pairs, conflict);
+     - the weak-only flag;
+     - the "indirect via X" label.
+
+     These go to the user as "mapping-sensitive".
+   * **Became untested:** any change to "not tested". Listed separately.
+3. **The reverse check is double-scored too.** Add candidates are computed in both versions. An add candidate that exists in only one version is flagged mapping-sensitive and goes to the user. This applies the condition the user accepted.
+4. **MT:** the unsupported sentence was deleted (see above). The argument stands without it: placing MT in no region was forced, and the indirect label follows a fixed rule.
+5. **Aud_Cortex areas (CORE, LB, MB) moved from A to B.** The equivalence 41/42 = core + belt was not read.
+6. **PBc added to Wernicke as a judgement call (C).** Wernicke is defined as "left posterior superior temporal", and the caudal parabelt lies on the posterior STG. Wernicke edges stay capped at B. PBr alone remains unmatched. PBc was not an exposed row.
+7. **Parietal note:** LIP, AIP and VIP lie in the intraparietal sulcus. They are admitted through the definition's dorsal-stream clause (B, placement not read).
+8. **The indirect-via-X rule, pinned down:**
+   * X ranges over `UNMATCHED_AREAS` only, not the non-core Insula or Piriform areas.
+   * For "possibly indirect", the leg that can be tested must still be ≥ 10⁻⁴.
+   * If several X qualify, all are listed.
+9. **Partial coverage** applies to Hippocampus only, the one partly covered core region. The mapping cap limits the direction level as well as the existence level.
+
+**Counts now (71 Markov areas matched to core regions):** 24 A, 32 B, 15 C. 4 areas go to non-core regions and 16 are unmatched. The tests pass (7).
+
+**For the user, as information (reviewer item 10):** because most cortical rows are B (sources cited but claims not read), most Markov-supported cortico-cortical connections will score at most B. Reading the cited texts would raise rows to A, but only before scoring.
+
+**Third check by the reviewer: commit.** One minor fix was applied in the same commit: sources that use the Jones thalamic names (VLa, VLp) get mapping confidence B, because that convention was not read in a source. The Ilinsky and Olszewski names keep A.
