@@ -3278,11 +3278,11 @@ User decision (2026-12-21): keep the LC rodent-only rule as written. Start work 
 * After that, only the set of table-cell names was extracted (no values were read), and no FLNe was seen.
 * Rows that could have been influenced: area 8 in PFC, the OFC areas (OPRO, OPAI), and the parietal and temporal rows. The placement of area 8 follows the atlas description and Petrides & Pandya 1999, not those rows. The reviewer is asked to judge whether this compromises the order rule.
 
-## Stage 3 — matching table: reviewer escalation and user decision (2026-12-22)
+## Stage 3 — matching table: reviewer escalation and user decision (2026-12-21)
 
 **Reviewer (first check of the table): escalate.** The SLN fragments count as connection data, because an SLN value exists only for a pathway that exists. They touched open choices (8L/8m in PFC, STPc in Temporal_Assoc, 7A in Parietal_Assoc). Mechanical checks passed. Fixes were requested: the area-8 source, the broad readings of Temporal_Assoc and Parietal_Assoc, the VA/VL split, an incomplete weak-source list, and some unlisted judgement calls.
 
-**User decision (2026-12-22), in full:**
+**User decision (2026-12-21), in full:**
 * The deviation is accepted on the reviewer's condition: PFC, Temporal_Assoc and Parietal_Assoc edges are scored twice, and "mapping-sensitive" edges go to the user. Fixes 1–5 are approved.
 * The paper copy is kept in `_runs/stage3/`, and its SLN table is not opened again before the table is committed.
 * Additions:
@@ -3354,7 +3354,7 @@ User decision (2026-12-21): keep the LC rodent-only rule as written. Start work 
   - 24c/24d stay in Cingulate; 7op goes with SII.
   - Hippocampus matches SUBICULUM only.
 
-## Stage 3 — pre-registration amendment (2026-12-22, before any connection data; user decision)
+## Stage 3 — pre-registration amendment (2026-12-21, before any connection data; user decision)
 
 1. **Mapping sensitivity (reviewer condition, user additions 1 and 2):**
    * Every connection that involves PFC, Temporal_Assoc or Parietal_Assoc is scored a second time with `SENSITIVITY_SET` removed. The committed table stays the primary version.
@@ -3378,7 +3378,7 @@ User decision (2026-12-21): keep the LC rodent-only rule as written. Start work 
 5. **Proposals list (user addition 8), for the closing report:**
    * P1: the description of `Cerebellar_Ctx_Sensory` says "intermediate and vermal", which overlaps `Vermis`. In the table, vermal cortex goes to Vermis only. The atlas is unchanged pending the user's decision.
 
-## Stage 3 — matching table, second revision after review (2026-12-22)
+## Stage 3 — matching table, second revision after review (2026-12-21)
 
 The reviewer returned "revise", with 4 blocking and 6 minor issues and no escalation. Items 3 and 5 of the user's decision raise nothing. Applied:
 
@@ -3411,3 +3411,9 @@ The reviewer returned "revise", with 4 blocking and 6 minor issues and no escala
 **For the user, as information (reviewer item 10):** because most cortical rows are B (sources cited but claims not read), most Markov-supported cortico-cortical connections will score at most B. Reading the cited texts would raise rows to A, but only before scoring.
 
 **Third check by the reviewer: commit.** One minor fix was applied in the same commit: sources that use the Jones thalamic names (VLa, VLp) get mapping confidence B, because that convention was not read in a source. The Ilinsky and Olszewski names keep A.
+
+## Stage 3 — matching table locked (2026-12-21)
+
+* **Lock commit:** `d1bf38ca74076112058e4d600ff7705168818270`, pushed to `atlas-stage-3-validation` at 2026-12-21 23:56:13 +0200, before any connection data was downloaded.
+* `brain/area_map.py`: git blob `4a723e4ead99c18932f83ad93b97f72306e303fa`, sha256 `d2a1dbff9a6d5b7319956e17f9231b322a3618f614d2f9e4b6fdefa23529db49`.
+* **Date correction:** the user decision, the amendment and the revision sections were wrongly dated 2026-12-22. All of it happened on 2026-12-21, and the HANDOFF dates are now corrected. The same wrong date appears in comments in the locked `brain/area_map.py` (the module docstring and the SENSITIVITY_SET and DEFINITIONAL_EDGES comments). It is left unchanged so that the locked file stays identical; read it as 2026-12-21.
