@@ -3639,3 +3639,57 @@ Missing pathways (proposals only). Level-A add candidates: Nuc_Accumbens->SNc an
 (Lynd-Balta 1994a). Listings: Caudate->SNr B (the atlas striatonigral direct pathway comes only from Putamen),
 Caudate->SNc B, VTA->M1 "A, minor", VTA->Cingulate B, SNc->PFC C. VTA->OFC was dropped because area 12 is not
 described separately.
+
+## Stage 3: subcortical batch 2 (basal ganglia), graded and reviewed (2026-12-22)
+
+Records are in `brain/provenance.py`. The reviewer asked for revisions in round 1 (7 issues, all fixed) and accepted in round 2.
+Strength is "none (no quantitative measure)" for every record in this batch.
+
+| connection | outcome | existence | sign level | flags |
+|---|---|---|---|---|
+| Amygdala->Nuc_Accumbens | supported | A | C | |
+| Caudate->GPe | supported | B (segments/origin not separated) | B | |
+| Caudate->GPi | supported | A | B | |
+| GPe->SNr | supported | A | B | single source |
+| GPe->STN | supported | A | A | |
+| GPi->Thal_VA | supported | A | B | definitional |
+| Hippocampus->Nuc_Accumbens | supported | A | C | single source |
+| M1->Caudate | supported | A | C | doubtful, weak ("very few"), single source |
+| M1->Putamen | supported | A | C | |
+| M1->STN | supported | A | C | single source |
+| Nuc_Accumbens->GPi | supported | A | B | minor |
+| Nuc_Accumbens->Habenula | U (no source) | U | B (-1 vs atlas +1) | doubtful; remove/route; re-sign if kept |
+| Putamen->GPe | supported | B | B | |
+| Putamen->GPi | supported | A | B | |
+| Putamen->SNr | supported | B | B | |
+| Raphe->Caudate | supported | A | B | single source |
+| Raphe->Putamen | supported | A | B | single source |
+| SNr->Thal_VA | supported | B (SN not named as SNr) | C | definitional |
+| STN->GPi | supported | A | A | |
+| STN->SNr | supported | A | A | minor |
+| Thal_VA->M1 | supported | A | C* | |
+| Thal_VA->SMA | supported | A | C* | |
+| Thal_VA->Thal_VL, Thal_VL->Thal_VA | U | U | U | doubtful; remove (no source); promoted edges |
+
+\* The thalamocortical sign was U when reviewed. It was raised to C after review (Bhagwandin 2024, VGLUT2
+background) and is re-checked in the batch 3 review.
+
+Answers to the user's questions:
+- PFC->Caudate is missing from both the core and the full atlas. In Stage 1 the striatum's only neocortical input was
+  M1->Caudate/Putamen. Its other inputs were Amygdala and Hippocampus->NAc, SNc and Raphe->Caudate/Putamen, and
+  VTA->NAc (plus Olfactory_Tubercle->NAc in the full atlas).
+- Of the named pathways:
+  - Level-A add candidates: PFC->Caudate, OFC->Caudate, OFC->NAc, Premotor->Putamen, SMA->Putamen, STN->GPe and GPe->GPi.
+  - SNr->Thal_MD is B.
+  - GPi->Thal_MD: no primate source found.
+
+Conflict for the user at closure: GPi->Thal_VL. Sakai 2002 reports pallidal foci in VLc (Olszewski, A) and
+Sidibe 1997 reports GPi->rostral VLp (Jones, B). Both contradict the premise of the locked VA/VL split. The lock is
+unchanged.
+
+The other missing pathways (A unless noted) are in MISSING_PATHWAYS["batch2"]:
+- GPi->Habenula, SMA->STN, GPe->Putamen, Amygdala->Putamen and NAc->GPe;
+- GPe->Caudate B, Amygdala->ventral striatum B, Cingulate->NAc B and Cingulate->Caudate/Putamen B;
+- Temporal_Assoc->Caudate/Putamen C.
+
+Batch 3 (cerebellum) is in provenance.py as a draft under review.
