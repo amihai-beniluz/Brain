@@ -1,0 +1,10 @@
+{"Amaral Kurz 1985 rat": ["4056104"],
+ "climbing fibre glutamate": ["(climbing fiber*[ti] OR climbing fibre*[ti] OR olivocerebellar[ti]) AND (VGluT2[tiab] OR glutamate[ti] OR glutamatergic[tiab]) AND (Purkinje[tiab])"],
+ "pontine mossy glutamate": ["(pontocerebellar[tiab] OR pontine nuclei[tiab]) AND (mossy fib*[tiab]) AND (VGluT1[tiab] OR VGluT2[tiab] OR glutamat*[tiab])"],
+ "mammillothalamic glutamate": ["(mammillothalamic[tiab] OR mammillary body[tiab] OR medial mammillary[tiab]) AND (glutamat*[tiab] OR VGluT2[tiab]) AND (anterior thalamic[tiab] OR anteroventral[tiab])"],
+ "subiculum projection glutamate": ["(subiculum[tiab]) AND (glutamatergic[tiab] OR VGluT1[tiab]) AND (mammillary[tiab] OR septum[tiab] OR lateral septum[tiab])"],
+ "BLA glutamate primate": ["(basolateral[tiab] OR basal nucleus[tiab]) AND (amygdala[tiab]) AND (glutamat*[tiab] OR VGluT1[tiab] OR pyramidal[tiab]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab]) AND (projection neurons[tiab] OR projection*[tiab])"],
+ "PAG/RF transmitter": ["(periaqueductal gray[tiab]) AND (glutamatergic[tiab] OR VGluT2[tiab]) AND (reticular formation[tiab] OR rostral ventromedial medulla[tiab] OR medulla[tiab]) AND (projection*[tiab])"],
+ "rubro-olivary glutamate": ["(red nucleus[tiab]) AND (inferior olive[tiab]) AND (glutamat*[tiab] OR VGluT2[tiab] OR excitatory[tiab])"],
+ "corticostriatal VGluT1 primate": ["(corticostriatal[tiab]) AND (VGluT1[tiab] OR vesicular glutamate transporter[tiab]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab] OR human[tiab])"],
+ "MD thalamocortical glutamate": ["(mediodorsal[tiab]) AND (glutamatergic[tiab] OR VGluT2[tiab]) AND (prefrontal[tiab]) AND (thalamocortical[tiab] OR projection*[tiab])"]}

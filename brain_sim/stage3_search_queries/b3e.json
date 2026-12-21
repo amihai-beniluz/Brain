@@ -1,0 +1,6 @@
+{"Schmahmann2004": ["Schmahmann JD[au] AND Rosene DL[au] AND Pandya DN[au] AND basis pontis[ti]"],
+ "Brodal olivocerebellar primate": ["Brodal P[au] AND Brodal A[au] AND olivocerebellar[ti]", "olivocerebellar[tiab] AND (monkey[tiab] OR macaque[tiab] OR rhesus[tiab]) AND (horseradish peroxidase[tiab] OR retrograde[tiab] OR anterograde[tiab])"],
+ "M1->IO monkey": ["inferior olive[tiab] AND (motor cortex[tiab] OR precentral[tiab]) AND (monkey[tiab] OR macaque[tiab])"],
+ "Ilinsky1999 TRN": ["Ilinsky IA[au] AND Ambardekar AV[au] AND Kultas-Ilinsky K[au] AND reticular[ti]"],
+ "Stanton2001": ["11241384"],
+ "Bhagwandin": ["38962882"]}

@@ -1,0 +1,5 @@
+{"raphe->striatum tracing": ["(dorsal raphe[tiab]) AND (striatum[tiab] OR caudate[tiab] OR putamen[tiab]) AND (retrograde[tiab] OR anterograde[tiab]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab] OR squirrel monkey[tiab])"],
+ "pallidothalamic primate": ["(pallidothalamic[ti] OR pallidal efferent*[ti]) AND (monkey[ti] OR primate*[ti] OR macaque[ti])"],
+ "VA/VLo -> M1": ["(ventral anterior[tiab] OR VApc[tiab] OR VLo[tiab]) AND (primary motor cortex[tiab] OR area 4[tiab]) AND (retrograde[tiab]) AND (monkey[tiab] OR macaque[tiab])", "Hoover JE[au] AND Strick PL[au] AND 1999[dp]"],
+ "VP -> habenula / NAc efferents": ["19189717"],
+ "thalamic interconnection": ["(thalamic nuclei OR thalamus)[ti] AND (intrathalamic[ti] OR interconnect*[ti]) AND (monkey OR primate OR macaque)"]}

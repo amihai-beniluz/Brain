@@ -1,0 +1,9 @@
+{"S1->VP corticothalamic": ["(area 3b[tiab] OR primary somatosensory[tiab] OR SI[ti]) AND (corticothalamic[tiab] OR ventroposterior[tiab]) AND (monkey[tiab] OR macaque[tiab] OR galago[tiab] OR squirrel monkey[tiab]) AND (anterograde[tiab] OR reciprocal[tiab])"],
+ "TRN somatosensory sector primate": ["(reticular nucleus[tiab]) AND (somatosensory[tiab] OR ventroposterior[tiab] OR ventral posterior[tiab]) AND (monkey[tiab] OR macaque[tiab] OR galago[tiab] OR primate[tiab])"],
+ "M1->TRN": ["(motor cortex[tiab] OR area 4[tiab] OR M1[tiab]) AND (reticular nucleus[tiab] OR thalamic reticular[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (corticothalamic[tiab] OR anterograde[tiab] OR BDA[tiab])"],
+ "Hip->septum": ["Rosene DL[au] AND Van Hoesen GW[au] AND 1977[dp]", "(hippocampal formation[tiab] OR subiculum[tiab]) AND (lateral septal[tiab] OR septum[tiab]) AND (rhesus[tiab] OR macaque[tiab] OR monkey[tiab]) AND (efferent*[tiab])"],
+ "septal->hip primate": ["(medial septal[tiab] OR medial septum[tiab] OR Ch1[tiab] OR Ch2[tiab] OR vertical limb[tiab]) AND (hippocamp*[tiab]) AND (monkey[tiab] OR macaque[tiab] OR rhesus[tiab]) AND (projection*[tiab] OR innervation[tiab])"],
+ "Hb->Raphe primate": ["(habenula[tiab]) AND (raphe[tiab]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab]) AND (projection*[tiab] OR tracer*[tiab] OR efferent*[tiab])"],
+ "inputs to nbM primate": ["Mesulam MM[au] AND Mufson EJ[au] AND (substantia innominata[ti] OR basalis[ti] OR Ch4[ti])"],
+ "LC->RF / raphe->RF primate": ["(locus coeruleus[tiab] OR raphe[tiab]) AND (reticular formation[tiab]) AND (monkey[tiab] OR macaque[tiab] OR squirrel monkey[tiab]) AND (projection*[ti] OR efferent*[ti] OR connections[ti])"],
+ "PAG efferents primate": ["(periaqueductal gray[tiab] OR periaqueductal grey[tiab]) AND (reticular formation[tiab]) AND (monkey[tiab] OR squirrel monkey[tiab] OR macaque[tiab]) AND (anterograde[tiab] OR efferent*[tiab] OR projection*[ti])"]}

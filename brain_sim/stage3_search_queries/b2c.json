@@ -1,0 +1,5 @@
+{"striatofugal single axon primate": ["Levesque M[au] AND Parent A[au] AND striatofugal[ti]"],
+ "pallidal axons primate": ["Sato F[au] AND Parent A[au] AND pallid*[ti] AND 2000[dp]"],
+ "raphe->striatum primate": ["(raphe[ti] OR dorsal raphe[ti]) AND (striat*[ti] OR caudate[ti] OR putamen[ti]) AND (monkey[ti] OR primate*[ti] OR macaque[ti] OR squirrel[ti])"],
+ "habenula input primate": ["Hong S[au] AND Hikosaka O[au] AND globus pallidus[ti] AND habenula[ti]", "habenula[ti] AND afferent*[ti] AND (monkey OR primate OR macaque)"],
+ "VA->SMA/M1": ["Schell GR[au] AND Strick PL[au] AND 1984[dp]", "4056098"]}

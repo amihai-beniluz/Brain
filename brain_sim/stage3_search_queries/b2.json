@@ -1,0 +1,5 @@
+{"striatopallidal/nigral primate": ["(striatopallidal[ti] OR striatonigral[ti] OR striatal efferent*[ti]) AND (monkey[ti] OR primate*[ti]) AND (anterograde[tiab] OR PHA-L[tiab] OR tracer*[tiab])"],
+ "GPe->STN, GPe->SNr primate": ["(external pallidum[ti] OR globus pallidus[ti] OR pallidal[ti]) AND (subthalamic[ti] OR nigra[ti]) AND (monkey[ti] OR primate*[ti]) AND efferent*[ti]", "Hazrati LN[au] AND Parent A[au] AND 1990[dp]"],
+ "STN->GPi/SNr/GPe": ["2332533"],
+ "M1->STN": ["Nambu A[au] AND Takada M[au] AND subthalamic[ti] AND 1996[dp]", "Nambu A[au] AND 1997[dp] AND subthalamic[ti]"],
+ "M1->Putamen/Caudate": ["Kunzle H[au] AND 1975[dp]", "(motor cortex[ti] OR precentral[ti]) AND (putamen[ti] OR striatum[ti] OR corticostriatal[ti]) AND (monkey[ti] OR macaque[ti])"]}

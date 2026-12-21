@@ -1,0 +1,10 @@
+{"GB2001 basal forebrain PFC": ["Ghashghaei H[au] AND Barbas H[au] AND basal forebrain[ti]"],
+ "Amaral Cowan 1980": ["Amaral DG[au] AND Cowan WM[au] AND hippocampal formation[ti] AND subcortical[ti]"],
+ "LC/raphe hippocampus monkey": ["(locus coeruleus[tiab] OR raphe[tiab]) AND (hippocamp*[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (HRP[tiab] OR retrograde[tiab] OR afferent*[tiab])"],
+ "Hedreen DeLong 1991": ["Hedreen JC[au] AND DeLong MR[au] AND 1991[dp]"],
+ "Parent 1984 striatonigral": ["Parent A[au] AND 1984[dp] AND (striatonigral[tiab] OR striatopallidal[tiab] OR substantia nigra[tiab]) AND monkey[tiab]", "caudate[tiab] AND (substantia nigra pars reticulata[tiab] OR striatonigral[tiab]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab]) AND (tracer[tiab] OR autoradiograph*[tiab] OR HRP[tiab] OR retrograde[tiab] OR anterograde[tiab])"],
+ "Jongen-Relo 1998": ["9758162"],
+ "basal forebrain descending rat": ["(substantia innominata[tiab] OR basal forebrain[tiab] OR nucleus basalis[tiab]) AND (descending[tiab] OR brainstem[tiab]) AND (projection*[ti]) AND rat[tiab] AND (reticular[tiab] OR pedunculopontine[tiab] OR tegmentum[tiab])"],
+ "raphe reticular rat": ["(raphe[ti]) AND (efferent*[ti] OR projections[ti]) AND (rat[tiab] OR cat[tiab]) AND (reticular formation[tiab]) AND (autoradiograph*[tiab] OR PHA-L[tiab] OR anterograde[tiab])"],
+ "core matrix thalamus primate": ["Jones EG[au] AND (calbindin[tiab] OR parvalbumin[tiab]) AND (core[tiab] OR matrix[tiab]) AND thalam*[tiab]"],
+ "Erickson 2004": ["Erickson SL[au] AND Lewis DA[au] AND mediodorsal[tiab]"]}

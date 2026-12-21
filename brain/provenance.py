@@ -330,6 +330,26 @@ _S = {
     "Kinney2025": ("41265456", "Kinney et al. 2025, Curr Biol 35:5853", "mouse", "viral tracing + physiology",
                    "hippocampal outputs mainly glutamatergic from subiculum and CA1; SOM+ GABAergic hippocampal neurons send "
                    "long-range projections to medial septum and supramammillary nucleus"),
+    # closure transmitter search (queries: brain_sim/stage3_search_queries/tx.json, tx2.json)
+    "Mathai2015": ("25681412", "Mathai et al. 2015, Brain 138:946", "rhesus monkey", "VGluT1 immunostaining, light and EM",
+                   "vesicular glutamate transporter 1-positive (i.e. cortico-subthalamic) profiles in the dorsolateral STN"),
+    "Albaugh2021": ("32337749", "Albaugh et al. 2021, Eur J Neurosci 53:2049", "rhesus monkey", "vGluT1/vGluT2 immunostaining, EM",
+                    "glutamatergic inputs in ventral motor thalamus arise predominantly from corticothalamic (vGluT1) and "
+                    "cerebellothalamic (vGluT2) terminals"),
+    "Crook2007": ("17936513", "Crook et al. 2007, Neuroscience 149:834", "macaque", "immunohistochemistry",
+                  "calbindin+/glutamic acid decarboxylase+ Purkinje cell collaterals innervate interneurons and DCN neurons"),
+    "Uematsu2022": ("35031083", "Uematsu et al. 2022, Neuroscience 482:161", "macaque", "local gabazine / NBQX+CPP in dentate",
+                    "gabazine reduced periodic activity and increased baseline firing in most dentate neurons"),
+    "Schwarz1997": ("9133571", "Schwarz & Schmitz 1997, J Comp Neurol 381:320", "rat", "BDA in lateral nucleus + GABA/glutamate immunogold",
+                    "lateral nucleus terminals in pontine nuclei, NRTP, parvocellular red nucleus and VL/VM: glutamate, no GABA; "
+                    "the projection to the inferior olive 'is known to be predominantly GABAergic' (control)"),
+    "McDonald2021": ("33410202", "McDonald & Mott 2021, J Comp Neurol 529:2450", "monkey", "immunohistochemistry",
+                     "pyramidal projection neurons of the basolateral complex identified with CaMKII"),
+    "Morrison1986": ("3950077", "Morrison & Foote 1986, J Comp Neurol 243:117", "squirrel and cynomolgus monkey", "DBH and 5-HT immunohistochemistry",
+                     "NA and 5-HT fibres in areas 17, 18, inferotemporal (light NA, dense 5-HT) and parietal area 7 (dense NA); "
+                     "origin not traced"),
+    "Tokuno1993": ("8393892", "Tokuno & Tanji 1993, J Comp Neurol 333:199", "macaque", "fluorescent retrograde from M1 forelimb area",
+                   "labelled neurons include the basal nucleus of Meynert (no topography)"),
 }
 
 
@@ -340,14 +360,16 @@ def _src(*keys):
 PROVENANCE = {
     # ── Batch 1: dopamine (reviewed: see HANDOFF) ─────────────────────────────
     "Amygdala->VTA|mid": dict(
-        outcome="supported", existence="B", sign_level="C", sign=-1, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Fudge2000", "Liu2021"),
+        outcome="supported", existence="B", sign_level="B", sign=-1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Fudge2000", "Liu2021", "JongenRelo1998"),
         flags=["single source (existence)", "re-sign proposal (+1 -> -1)", "mixed region (BLA glutamatergic, CeA GABAergic)"],
         note="Primate projection is from the central nucleus to the dorsal tier. B by the mapping cap: the dorsal tier "
              "contains A10 but also dorsal SNc and A8, so it is not the VTA (A10) row alone (same reason as "
              "VTA->Nuc_Accumbens). Sign: the source names the central nucleus as origin (mixed-region rule: transmitter "
-             "of the named neurons); its projection neurons are GABAergic per one background sentence in a mouse paper "
-             "(sign level C). The re-sign proposal changes dynamics and rests on sign level C only."),
+             "of the named neurons). Sign level B: in macaque about half (medial CeA) and 30% (lateral CeA) of "
+             "brainstem-projecting central-nucleus cells are GAD67+ (Jongen-Relo 1998, one abstract; injections in the "
+             "brainstem, not at VTA); a mouse background sentence (Liu 2021) agrees. The remaining cells are not shown to "
+             "be glutamatergic. Raised from C at closure (transmitter search, 2026-12-22)."),
     "Habenula->VTA|mid": dict(
         outcome="indirect via RMTg", existence="not tested (direct edge)", route_level="A", sign_level="B", sign=+1, atlas_sign=-1, strength="none (no quantitative measure)",
         sources=_src("Hong2011"),
@@ -421,10 +443,10 @@ _CORT_SIGN = ("cortical projection neurons glutamatergic: primate source shows v
               "(Swain 2020), extrapolated across neuron classes (judgement), C")
 PROVENANCE.update({
     "Amygdala->Nuc_Accumbens|same": dict(
-        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Fudge2002", "Friedman2002", "Liu2021"), flags=["mixed region (source is basal nuclei, glutamatergic)"],
+        outcome="supported", existence="A", sign_level="B", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Fudge2002", "Friedman2002", "Liu2021", "McDonald2021"), flags=["mixed region (source is basal nuclei, glutamatergic)"],
         note="Retrograde (Fudge) and anterograde + retrograde (Friedman) in macaque; basal and accessory basal nuclei "
-             "the main source. Sign: BLA projection neurons glutamatergic per a mouse background sentence (C)."),
+             "the main source. Sign: BLA projection neurons glutamatergic per a mouse background sentence (C).  [Transmitter search, closure 2026-12-22] Monkey basolateral projection neurons are CaMKII+ pyramidal cells (McDonald 2021). CaMKII is a proxy marker for excitatory pyramidal neurons, not a transmitter marker: B."),
     "Caudate->GPe|same": dict(
         outcome="supported", existence="B", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
         sources=_src("Hazrati1992", "Levesque2005", "Kita2006"), flags=[],
@@ -469,9 +491,9 @@ PROVENANCE.update({
         note="Three anterograde studies in macaque; the most extensive area 4 terminal field is in the putamen. Sign C "
              "(cortical glutamate extrapolated across neuron classes, judgement)."),
     "M1->STN|same": dict(
-        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Nambu1996", "Swain2020"), flags=["single source (existence)"],
-        note="Anterograde tracers after ICMS: MI -> lateral STN (somatotopic). Sign C (extrapolated across neuron classes)."),
+        outcome="supported", existence="A", sign_level="B", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Nambu1996", "Swain2020", "Mathai2015"), flags=["single source (existence)"],
+        note="Anterograde tracers after ICMS: MI -> lateral STN (somatotopic). Sign C (extrapolated across neuron classes).  [Transmitter search, closure 2026-12-22] Macaque: VGluT1-positive (cortical) terminals in the dorsolateral STN (Mathai 2015): B."),
     "Nuc_Accumbens->GPi|same": dict(
         outcome="supported", existence="A", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
         sources=_src("Haber1990", "Sidibe1997", "Kita2006"), flags=["minor (most ventral striatal output goes to VP)"],
@@ -559,15 +581,15 @@ PROVENANCE.update({
 # ── Batch 3: cerebellum (21 connections) ─────────────────────────────────────
 PROVENANCE.update({
     "Cerebellar_Ctx_Motor->Dentate|same": dict(
-        outcome="supported", existence="B", sign_level="C", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
-        sources=_src("Tolbert1979", "Kobayashi2020"), flags=["single source (existence)"],
+        outcome="supported", existence="B", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("Tolbert1979", "Kobayashi2020", "Crook2007", "Uematsu2022"), flags=["single source (existence)"],
         note="Anterograde from lateral hemisphere: Purkinje terminals in ventrolateral dentate (A evidence, capped at B "
-             "by the Cerebellar_Ctx_Motor row). Sign: Purkinje cells GABAergic (mouse background, C)."),
+             "by the Cerebellar_Ctx_Motor row). Sign: Purkinje cells GABAergic (mouse background, C).  [Transmitter search, closure 2026-12-22] Macaque: Purkinje cells are calbindin+/GAD+ (Crook 2007; shown on their collaterals in the cortex, not their terminals in the nuclei); gabazine in the monkey dentate raises baseline firing, i.e. a tonic GABA-A input (Uematsu 2022): B."),
     "Cerebellar_Ctx_Sensory->Interposed_Fastigial|same": dict(
-        outcome="supported", existence="B", sign_level="C", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
-        sources=_src("GonzaloRuiz1990", "Haines1991", "Kobayashi2020"), flags=[],
+        outcome="supported", existence="B", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("GonzaloRuiz1990", "Haines1991", "Kobayashi2020", "Crook2007", "Uematsu2022"), flags=[],
         note="Interpositus HRP labels Purkinje cells in paramedian cortex lateral to the vermis (lobules IV-VIII); x zone "
-             "-> medial posterior interposed (degeneration). Capped at B by the row. Sign C."),
+             "-> medial posterior interposed (degeneration). Capped at B by the row. Sign C.  [Transmitter search, closure 2026-12-22] Macaque: Purkinje cells are calbindin+/GAD+ (Crook 2007; shown on their collaterals in the cortex, not their terminals in the nuclei); gabazine in the monkey dentate raises baseline firing, i.e. a tonic GABA-A input (Uematsu 2022): B."),
     "Cerebellar_Ctx_Motor->Vermis|mid": dict(
         outcome="U (no source)", existence="U", sign_level="U", sign=None, atlas_sign=0, strength="none (no quantitative measure)", sources=[],
         flags=["doubtful (user list)", "remove proposal (no source, not a contradiction)", "promoted edge (sign 0 -> +1)", "see proposal P1", "side: n/a (midline)"],
@@ -590,10 +612,10 @@ PROVENANCE.update({
         outcome="U (no source)", existence="U", sign_level="U", sign=None, atlas_sign=0, strength="none (no quantitative measure)", sources=[],
         flags=["doubtful (user list)", "remove proposal (no source, not a contradiction)", "promoted edge (sign 0 -> +1)", "see proposal P1", "side: n/a (midline)"], note="As above."),
     "Dentate->Red_Nucleus|cross": dict(
-        outcome="supported", existence="A", sign_level="U", sign=None, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Stanton1980"), flags=["side not stated (atlas/textbook)", "single source"],
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Stanton1980", "Schwarz1997"), flags=['sign rodent only', "side not stated (atlas/textbook)", "single source"],
         note="Anterograde degeneration in macaque: dentate -> parvocellular red nucleus via the brachium conjunctivum "
-             "(crossing not stated in the abstract). Sign: no source read (U)."),
+             "(crossing not stated in the abstract). Sign: no source read (U).  [Transmitter search, closure 2026-12-22] Rat: lateral (dentate) nucleus terminals in parvocellular RN carry glutamate, not GABA, immunogold (Schwarz 1997): C, rodent only."),
     "Dentate->TRN|same": dict(
         outcome="U (no source)", existence="U", sign_level="U", sign=None, atlas_sign=+1, strength="none (no quantitative measure)", sources=[],
         flags=["doubtful (user list)", "remove proposal (no source, not a contradiction)"],
@@ -621,10 +643,10 @@ PROVENANCE.update({
              "medial DAO (Whitworth 1986). A evidence, capped at B by the Cerebellar_Ctx_Sensory row. The earlier cat "
              "fallback (Apps 2000) is no longer used because primate data exist."),
     "Interposed_Fastigial->Red_Nucleus|cross": dict(
-        outcome="supported", existence="A", sign_level="U", sign=None, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Stanton1980", "GonzaloRuiz1990"), flags=["side not stated (atlas/textbook)", "interposed only (no fastigial source)"],
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Stanton1980", "GonzaloRuiz1990", "Schwarz1997"), flags=['sign judgement (extrapolated from the lateral nucleus, rat)', "side not stated (atlas/textbook)", "interposed only (no fastigial source)"],
         note="Interpositus anterior -> magnocellular red nucleus (degeneration, macaque); interpositus HRP -> "
-             "magnocellular RN (Cebus). Sign U."),
+             "magnocellular RN (Cebus). Sign U.  [Transmitter search, closure 2026-12-22] Rat data are for the lateral nucleus only (Schwarz 1997); applied to interpositus by judgement: C."),
     "M1->Inf_Olive|same": dict(
         outcome="supported", existence="C", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
         sources=_src("SaintCyr1983", "Swain2020"), flags=["non-primate only (cat, treated as rodent-only fallback; alternative U)", "single source", "side stated (mainly ipsilateral, cat)"],
@@ -644,9 +666,9 @@ PROVENANCE.update({
         sources=_src("Burman2000", "Ralston1994", "Swain2020"), flags=["side stated (ipsilateral)"],
         note="Anterograde: densest corticorubral input from ipsilateral area 4 (Burman); M1 hand area -> RN (Ralston). Sign C."),
     "M1->Thal_VL|same": dict(
-        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
-        sources=_src("Asanuma1983b", "KultasIlinsky2003", "Swain2020"), flags=["side not stated (atlas/textbook)"],
-        note="Corticothalamic terminations from area 4 in VPLo-VLc (Asanuma); BDA from M1 labels VL. Sign C."),
+        outcome="supported", existence="A", sign_level="B", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Asanuma1983b", "KultasIlinsky2003", "Swain2020", "Albaugh2021"), flags=["side not stated (atlas/textbook)"],
+        note="Corticothalamic terminations from area 4 in VPLo-VLc (Asanuma); BDA from M1 labels VL. Sign C.  [Transmitter search, closure 2026-12-22] Macaque: corticothalamic terminals in the cerebellar-receiving motor thalamus are vGluT1-positive (Albaugh 2021): B."),
     "Pontine_Nuclei->Cerebellar_Ctx_Motor|cross": dict(
         outcome="supported", existence="B", sign_level="U", sign=None, atlas_sign=+1, strength="none (no quantitative measure)",
         sources=_src("Nagao1997", "Xiong2010", "Kelly2003"), flags=["side stated (contralateral, ventral paraflocculus; placing it in the lateral hemisphere row is a judgement)"],
@@ -752,9 +774,18 @@ PROVENANCE.update({
         sources=_src("Ghashghaei2002"), flags=['doubtful', 'lateral part negative (Ghashghaei 2002)', 'mapping judgement', 'remove or doubtful candidate'],
         note="Ghashghaei & Barbas 2002: medial prefrontal connections with the amygdala are robust and bidirectional; lateral prefrontal connections are 'sparse, unidirectional and ascending' (amygdala -> lateral PFC). No read source shows a PFC-row area (9, 46, 10) projecting to the amygdala; which medial areas project is not stated in the abstract, and PL/IL (Chiba 2001) are in the Cingulate row. Placement by judgement: C. Treated on the same footing as PFC->Nuc_Basalis (both lateral-PFC negative statements); here the medial part may fall in the PFC row, so not contradicted. Sign: cortical glutamate, extrapolated (C)."),
     "PFC->Nuc_Basalis|same": dict(
-        outcome="contradicted", existence="B", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
-        sources=_src("Ghashghaei2001", "Mesulam1984"), flags=['remove proposal (contradicted)'],
-        note="Ghashghaei & Barbas 2001 (tracers in lateral, medial and orbital PFC, rhesus): descending projections to the basal forebrain come mostly from posterior medial and orbitofrontal cortex; lateral prefrontal areas 'receive input from, but do not issue feedback projections to the basal forebrain'. Mesulam & Mufson 1984 agree (hedged: 'do not seem to project back'). The PFC row is lateral and frontopolar (9, 46, 10 ...), so contradicted; A-type evidence capped at B by the Nuc_Basalis row. OFC->Nuc_Basalis is a missing pathway (B)."),
+        outcome="U (no source)", existence="U", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Ghashghaei2001", "Mesulam1984"),
+        flags=["remove proposal (no supporting source; lateral part contradicted at B)", "medial 9/10 not addressed",
+               "regraded at user request (2026-12-22): was 'contradicted, B'"],
+        note="Ghashghaei & Barbas 2001 (tracers in lateral, medial and orbital PFC, rhesus): descending projections to the basal "
+             "forebrain come 'mostly' from the posterior (limbic) medial and orbitofrontal cortex (areas 25, 32, 24 are in the "
+             "Cingulate row; orbital areas in OFC); lateral prefrontal areas 'do not issue feedback projections'. Mesulam & "
+             "Mufson 1984 agree (hedged). Locked table check: the PFC row is 9, 9/46d, 9/46v, 46d, 46v, 10 (A) and area 8 (C). "
+             "Areas 9 and 10 extend onto the medial wall (Barbas's medial 9 and 10), which the study counts as medial PFC, not "
+             "lateral; what rostral medial 9/10 send to the basal forebrain is not stated in the abstract. So 'contradicted' "
+             "is too strong for the whole row: the lateral part is contradicted (B, row cap), the medial part has no "
+             "supporting source, hence U. Still a remove proposal; OFC->Nuc_Basalis (B) is the replacement input."),
     "PFC->PAG|mid": dict(
         outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
         sources=_src("An1998"), flags=['single source'],
@@ -788,9 +819,9 @@ PROVENANCE.update({
         sources=_src("DarianSmith1999"), flags=['single source'],
         note='Anterograde from areas 3b/1: corticothalamic terminal fields in VPLc. Sign: cortical glutamate, extrapolated across neuron classes (judgement, C).'),
     "Septal_Nuclei->Hippocampus|same": dict(
-        outcome="supported", existence="B", sign_level="U", sign=None, atlas_sign=0, strength="none (no quantitative measure)",
+        outcome="supported", existence="B", sign_level="C", sign=0, atlas_sign=0, strength="none (no quantitative measure)",
         sources=_src("Amaral1980", "Saunders2007", "Insausti1987", "AmaralKurz1985"), flags=[],
-        note="HRP in the hippocampal formation (Ammon's horn, dentate gyrus, subiculum) labels the medial septal nucleus and the nucleus of the diagonal band (Amaral & Cowan 1980, macaque); fornix HRP labels the same cells (Saunders 2007). A evidence, capped at B by the Septal_Nuclei row. Sign: in rat 23-77% of septohippocampal cells are ChAT+, the rest noncholinergic (Amaral & Kurz 1985, rodent); no primate transmitter source read (U); atlas 0 (ACh)."),
+        note="HRP in the hippocampal formation (Ammon's horn, dentate gyrus, subiculum) labels the medial septal nucleus and the nucleus of the diagonal band (Amaral & Cowan 1980, macaque); fornix HRP labels the same cells (Saunders 2007). A evidence, capped at B by the Septal_Nuclei row. Sign: in rat 23-77% of septohippocampal cells are ChAT+, the rest noncholinergic (Amaral & Kurz 1985, rodent); no primate transmitter source read (U); atlas 0 (ACh).  [Transmitter search, closure 2026-12-22] The C applies to the cholinergic component only (sign 0, as the atlas): 23-77% of septohippocampal cells are ChAT+ in rat (Amaral & Kurz 1985). The transmitter of the non-cholinergic part is not shown in any source read."),
     "TRN->LGB|same": dict(
         outcome="supported", existence="A", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
         sources=_src("Conley1990", "Ambardekar2003"), flags=['single source (existence)'],

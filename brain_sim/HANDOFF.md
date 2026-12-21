@@ -3869,3 +3869,18 @@ Effect on earlier batches: Putamen->SNr (batch 2) and Putamen->SNc (batch 1) ros
 A 18, B 3, U 3; dopamine is now A 5, B 2, C 1, not tested 1. The "doubtful (target compartment)" flag on Putamen->SNc
 became "limited compartment". Earlier counts in this file are
 kept as written.
+
+## Stage 3: PFC->Nuc_Basalis regraded at the user's request (2026-12-22)
+
+The user asked whether our PFC row contains only lateral areas. The locked row is 9, 9/46d, 9/46v, 46d, 46v and 10
+(A), plus area 8 (C). Areas 9 and 10 extend onto the medial wall, which Ghashghaei & Barbas 2001 count as medial PFC,
+and the abstract does not say what rostral medial 9/10 send to the basal forebrain. So "contradicted" was too strong.
+The edge is now **U (no supporting source; lateral part contradicted at B)** and is still a remove proposal.
+
+- New counts over all 90: A 51, B 16, C 11, U 11, not tested 1, contradicted 0. Batch 4: A 20, B 6, C 8, U 2. The
+  earlier count lines above are kept as written.
+- At closure, the transmitter search raised six sign levels to B (M1->STN, M1->Thal_VL, both Purkinje edges,
+  Amygdala->NAc, Amygdala->VTA) and three from U to C (Dentate->RN, Interposed->RN, Septal->Hippocampus, cholinergic
+  part). Sign levels are now A 7, B 34, C 31, U 18. Queries: `brain_sim/stage3_search_queries/`.
+- The closure package is `brain_sim/STAGE3_CLOSURE_PACKAGE.md`.
+
