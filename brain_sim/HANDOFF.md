@@ -2984,3 +2984,77 @@ Checked against the papers' own text (full text read: Yang and Wang from the PDF
 **Outputs.** The chosen dt written into ROADMAP (Stage 2 line) and here; a `dt_ms` field added to run metadata (engineering change; no effect on dynamics; tests updated). Nothing else in the model or tasks changes.
 
 **Not in Stage 2.** No change to α, β or task step counts; no training. One attempt: if anchor 2 cannot be estimated, the decision uses anchors 1 and 3 only.
+
+## Stage 2 — anchor 2 result: intrinsic timescales of the saved networks (automated; not yet reviewed)
+
+Descriptive (n = 1 per arm, no training). Probe: RT Go catch trial, 512 trials, seed 4242, first 20 steps discarded. τ in steps; accepted in [1, window/3]. Fit from the lag of maximum decrease (grid least squares).
+
+**atlas/primary_rt_go_T48** (M1 non-silent on 0.4% of analysed steps)
+
+| region | τ full | τ lags ≤ 10 | τ L | τ R | start lag | R(1) | dead units |
+|---|---|---|---|---|---|---|---|
+| PFC | 5.85 | 5.95 | 6.18 | 5.40 | 2 | 0.886 | 30/64 |
+| OFC | 6.02 | 20.77 (unreliable) | 5.31 | 5.87 | 4 | 0.956 | 45/64 |
+| Cingulate | 2.53 | 2.75 | 2.35 | 2.74 | 1 | 0.623 | 18/64 |
+| Parietal_Assoc | 2.39 | 2.89 | 2.38 | 2.41 | 1 | 0.747 | 1/64 |
+| S1 | 3.22 | 3.39 | 3.12 | 3.30 | 1 | 0.688 | 7/64 |
+| V1 | 2.44 | 2.70 | 2.39 | 2.48 | 1 | 0.694 | 1/64 |
+
+**pathmatched/primary_rt_go_T48** (M1 non-silent on 9.5% of analysed steps; > 5 %: not a fixation state, flagged)
+
+| region | τ full | τ lags ≤ 10 | τ L | τ R | start lag | R(1) | dead units |
+|---|---|---|---|---|---|---|---|
+| PFC | 3.48 | 4.80 | 5.31 | 1.76 | 1 | 0.789 | 45/64 |
+| OFC | 4.34 | 5.25 | 3.80 | 5.83 | 1 | 0.775 | 45/64 |
+| Cingulate | 5.72 | 15.66 (unreliable) | 6.26 | 4.38 | 2 | 0.876 | 54/64 |
+| Parietal_Assoc | 3.64 | 7.27 | 4.36 | 2.94 | 2 | 0.884 | 45/64 |
+| S1 | 6.66 | 12.60 (unreliable) | 6.42 | 6.76 | 1 | 0.851 | 42/64 |
+| V1 | 3.35 | 4.13 | 2.67 | 3.91 | 1 | 0.780 | 22/64 |
+
+**atlas/secondary_rt_anti_T48** (M1 non-silent on 0.6% of analysed steps)
+
+| region | τ full | τ lags ≤ 10 | τ L | τ R | start lag | R(1) | dead units |
+|---|---|---|---|---|---|---|---|
+| PFC | 5.47 | 6.45 | 5.22 | 5.44 | 1 | 0.848 | 30/64 |
+| OFC | 6.04 | 9.98 (unreliable) | 6.02 | 6.69 | 4 | 0.924 | 46/64 |
+| Cingulate | 2.52 | 2.72 | 2.33 | 2.74 | 1 | 0.624 | 18/64 |
+| Parietal_Assoc | 2.41 | 2.91 | 2.37 | 2.45 | 1 | 0.749 | 1/64 |
+| S1 | 3.20 | 3.38 | 3.11 | 3.29 | 1 | 0.687 | 7/64 |
+| V1 | 2.42 | 2.68 | 2.35 | 2.48 | 1 | 0.695 | 1/64 |
+
+**pathmatched/secondary_rt_anti_T48** (M1 non-silent on 6.0% of analysed steps; > 5 %: not a fixation state, flagged)
+
+| region | τ full | τ lags ≤ 10 | τ L | τ R | start lag | R(1) | dead units |
+|---|---|---|---|---|---|---|---|
+| PFC | 3.55 | 5.11 | 5.40 | 1.84 | 1 | 0.798 | 44/64 |
+| OFC | 4.25 | 5.14 | 3.80 | 5.51 | 1 | 0.775 | 45/64 |
+| Cingulate | 6.57 | 12.57 (unreliable) | 8.60 | 4.65 | 1 | 0.869 | 53/64 |
+| Parietal_Assoc | 3.25 | 6.11 | 4.44 | 3.00 | 3 | 0.882 | 45/64 |
+| S1 | 8.31 | 24.06 (unreliable) | 9.78 (unreliable) | 6.76 | 1 | 0.875 | 40/64 |
+| V1 | 3.36 | 4.14 | 2.66 | 3.95 | 1 | 0.780 | 22/64 |
+
+**Anchor-2 band (atlas, primary):** dt_lo = 50 / 2.39 = 20.9 ms, dt_hi = 350 / 6.02 = 58.1 ms → band [20.9, 58.1] ms. Regions used: PFC 5.85, OFC 6.02, Cingulate 2.53, Parietal_Assoc 2.39, S1 3.22.
+
+*atlas, all regions with an accepted τ, shortest to longest:* Thal_MD 1.57, LGB 1.91, Parietal_Assoc 2.39, V1 2.44, Cingulate 2.53, M1 2.81, Temporal_Assoc 2.92, MGB 3.22, S1 3.22, Vermis 3.28, Wernicke 3.29, Thal_Ant 3.32, Aud_Cortex 3.51, Cerebellar_Ctx_Motor 3.54, Mammillary_Bodies 3.71, Thal_VL 3.97, Inf_Olive 4.14, Pontine_Nuclei 4.14, Cerebellar_Ctx_Sensory 4.29, Habenula 4.39, Entorhinal_Ctx 4.65, Broca 4.82, TRN 4.90, Caudate 4.97, SNc 5.12, SNr 5.22, Nuc_Basalis 5.22, STN 5.61, PFC 5.85, OFC 6.02, Locus_Coeruleus 6.11, SMA 6.24, GPi 6.34, Red_Nucleus 6.45, Amygdala 6.58, Hippocampus 6.73, Nuc_Accumbens 6.94, Putamen 6.94, Premotor_Ctx 7.37, PAG 7.39, Septal_Nuclei 8.40, RF 8.99.
+
+*pathmatched, all regions with an accepted τ, shortest to longest:* Thal_VL 2.63, Locus_Coeruleus 2.96, LGB 3.10, V1 3.35, Cerebellar_Ctx_Sensory 3.44, RF 3.46, PFC 3.48, Amygdala 3.60, Parietal_Assoc 3.64, M1 3.67, SNr 4.05, Temporal_Assoc 4.07, Caudate 4.14, Vermis 4.14, OFC 4.34, Red_Nucleus 4.53, Mammillary_Bodies 4.61, Cerebellar_Ctx_Motor 4.62, Premotor_Ctx 4.69, Pontine_Nuclei 4.78, MGB 4.86, Thal_Ant 5.03, Nuc_Basalis 5.20, Septal_Nuclei 5.34, SMA 5.39, TRN 5.40, Nuc_Accumbens 5.52, Cingulate 5.72, Aud_Cortex 5.93, GPi 5.96, Hippocampus 6.15, Putamen 6.24, Inf_Olive 6.42, Thal_MD 6.51, S1 6.66, SNc 6.95, Broca 7.36, Habenula 7.39, PAG 8.06, Entorhinal_Ctx 8.64, STN 8.68, Wernicke 8.86.
+
+**Stationarity (T = 80, rt_go; information only).**
+
+| region | τ steps 20-48 | τ steps 48-80 | mean var 20-48 | mean var 48-80 |
+|---|---|---|---|---|
+| atlas PFC | 6.36 | 11.20 (unreliable) | 0.1369 | 0.8581 |
+| atlas OFC | 6.23 | 9.21 | 0.04298 | 0.3812 |
+| atlas Cingulate | 2.54 | 2.32 | 0.003007 | 0.003178 |
+| atlas Parietal_Assoc | 2.41 | 2.48 | 0.004052 | 0.003508 |
+| atlas S1 | 3.22 | 3.71 | 0.002972 | 0.004971 |
+| atlas V1 | 2.48 | 2.40 | 0.001699 | 0.001152 |
+| atlas M1 non-silent | 21.1% (steps 20-80) | | | |
+| pathmatched PFC | 3.86 | 6.30 | 0.04498 | 0.6563 |
+| pathmatched OFC | 4.35 | 4.61 | 0.008857 | 0.01085 |
+| pathmatched Cingulate | 6.68 | 5.77 | 0.03757 | 0.08692 |
+| pathmatched Parietal_Assoc | 3.21 | 5.09 | 0.008474 | 0.07274 |
+| pathmatched S1 | 6.88 | 6.73 | 0.02038 | 0.06091 |
+| pathmatched V1 | 3.28 | 3.43 | 0.01716 | 0.01541 |
+| pathmatched M1 non-silent | 37.8% (steps 20-80) | | | |
+
