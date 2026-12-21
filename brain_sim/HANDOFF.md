@@ -3748,14 +3748,15 @@ leaves the core (item 11).
 ## Correction to the Stage 1 conclusion (2026-12-22, from Stage 3; original text and results kept)
 
 The Stage 1 closing record above stands as written. Stage 3 found that in the Stage 1 wiring, the striatum's only
-cortical input was M1->Caudate/Putamen. Primate tracer studies show inputs from PFC, OFC, premotor cortex and SMA
+neocortical input was M1->Caudate/Putamen (the hippocampal subiculum -> NAc edge was also present). Primate tracer studies show inputs from PFC, OFC, premotor cortex and SMA
 (level A: Selemon & Goldman-Rakic 1985; Haber et al. 1995; Takada et al. 1998), and none of these are in the atlas.
 So the finding that the striatum (and with it GPi, Thal_VA/VL and the dopamine system) did no measurable work may
 reflect **missing wiring**, not only a missing mechanism. The ROADMAP carries the same dated correction.
 
 Added to the Stage 4 plan (no runs yet): a control with the corrected wiring but no dopamine learning, compared with
-the same wiring with dopamine learning. This separates the effect of the corrected wiring from the effect of the
-mechanism.
+the same wiring with dopamine learning. This isolates the effect of the mechanism, given the corrected wiring. It does
+not isolate the effect of the wiring: that needs the original wiring without dopamine learning as well, and the Stage 1
+baseline can play that role only if the tasks and training recipe match. (Wording corrected after review, 2026-12-22.)
 
 ## Stage 3: user decisions after batches 1-3 (2026-12-22)
 
@@ -3784,6 +3785,13 @@ Answers to the user's questions:
    striatal axons that reach SNr but does not separate caudate from putamen in the abstract. A targeted primate
    search ("caudate AND (substantia nigra OR pars reticulata OR striatonigral) AND monkey AND anterograde") found
    nothing better. The Levesque full text might settle it; it is not in the Europe PMC open-access set.
+   **Correction after review (2026-12-22):** that search was too narrow. A wider one found Hedreen & DeLong 1991
+   (macaque, HRP and tritiated amino acids in the neostriatum): "Injections in caudate nucleus and in putamen both gave
+   rise to substantial projections to pallidum and to substantia nigra", with dense terminal fields "occupying portions
+   of pars compacta as well as pars reticularis". Parent et al. 1984 (squirrel monkey, retrograde) adds that
+   striatonigral neurons "occur mostly in the caudate nucleus". So Caudate->SNr and Caudate->SNc are **A** (missing
+   pathways, needed for Stage 4), and Putamen->SNr and Putamen->SNc rise from B to A. The Levesque 2005 full text
+   could not be read (the PMC page served a bot check; PNAS refused the request).
 3. **GPi->Thal_VL:** not a naming issue. Sakai 2002 and Sakai 1996 (Macaca fuscata, double anterograde) use
    Olszewski names. They put pallidal terminals in VApc and VLo (Thal_VA) and also in VLc (Thal_VL), with density
    falling from front to back, plus "occasional patches" in VPLo and X. The cerebellar territory likewise reaches
@@ -3791,5 +3799,73 @@ Answers to the user's questions:
    inputs in different proportions. The locked split still follows the dominant input; the overlap is minor.
    Implications for closure:
    - GPi->Thal_VL is a weak real input.
-   - Dentate->Thal_VA would be a weak real input too, and is added to the missing list.
+   - Dentate->Thal_VA would be a weak real input too, and is added to the missing list. (Updated after the batch 4
+     review, 2026-12-22: listed as Interposed_Fastigial/Dentate->Thal_VA at B, because Sakai's injections did not
+     separate the cerebellar nuclei.)
    - The definitional tags stay. A note says the split follows the dominant input, not an exclusive one.
+
+## Stage 3: subcortical batch 4 (thalamic relays, MD, Papez, LC, basalis, raphe, PAG), graded (2026-12-22)
+
+Records are in `brain/provenance.py`. The evidence is PubMed abstracts, plus the Schwarz 2015 full text (open access).
+Strength is "none (no quantitative measure)" for every record. Cat data are labelled "cat only", capped at C, and used
+only when no primate data were found (user decision of 2026-12-22, logged after batch 3 had been graded).
+
+**Review 1: revise.** Fixes applied:
+- row caps applied (Hippocampus->Septal_Nuclei B; PFC->Nuc_Basalis B; OFC/Amygdala->Nuc_Basalis listings B);
+- PFC->Nuc_Basalis rests on Ghashghaei & Barbas 2001, a direct primate tracer study (lateral PFC 'do not issue feedback projections to the basal forebrain'), plus Mesulam 1984; `level_counts()` now counts contradicted edges apart;
+- PFC->Amygdala lowered to C, with the same negative-statement treatment;
+- Amygdala->LC: sign -1 at B under the batch 1 rule. Amygdala->PAG: mixed by source nucleus (sign None, B). Sign values are now numeric;
+- thalamocortical signs are all C (no read source classifies nuclei as core);
+- LC->Aud and Basalis->Aud lowered to C (origin inferred, background level);
+- hippocampus checks via Amaral & Cowan 1980: LC, raphe, VTA, anterior thalamus, amygdala, RF/PAG -> hippocampus listed; Septal->Hippocampus now rests on it;
+- Interposed_Fastigial/Dentate->Thal_VA relabelled B (nucleus not separated);
+- Raphe->RF: rodent-only C (Vertes 1994). The Nuc_Basalis->RF rodent search found nothing, so it stays U;
+- Caudate->SNr/SNc now A, and Putamen->SNr/SNc up to A (Hedreen & DeLong 1991). Answer 2 is corrected above;
+- wording fixes to the Stage 1 correction ('neocortical') and the Stage 4 control; Erickson 2004 added to `_S`.
+
+| connection | outcome | existence | sign level | flags |
+|---|---|---|---|---|
+| Amygdala->Locus_Coeruleus | supported | A | B | single primate source (existence); mouse rabies supports; re-sign proposal (+1 -> -1); LC input (ROADMAP) |
+| Amygdala->PAG | supported | A | B | mixed by source nucleus; re-sign or split proposal |
+| Habenula->Raphe | supported | C | B | rodent only; single source; re-sign or Dale-exception proposal (as Habenula->VTA) |
+| Hippocampus->Mammillary_Bodies | supported | A | C | single source |
+| Hippocampus->Septal_Nuclei | supported | B | C | single source |
+| LGB->V1 | supported | A | C | single source (existence) |
+| Locus_Coeruleus->Aud_Cortex | supported | C | B | origin inferred (DBH fibres, LC not traced) |
+| Locus_Coeruleus->PFC | supported | A | B | single source |
+| Locus_Coeruleus->RF | supported | A | B | single source (existence) |
+| M1->TRN | supported | C | C | cat only; single source |
+| MGB->Aud_Cortex | supported | B | C | single source (existence) |
+| Mammillary_Bodies->Thal_Ant | supported | A | U | single source |
+| Nuc_Basalis->Aud_Cortex | supported | C | A | origin inferred for this area |
+| Nuc_Basalis->PFC | supported | B | A |  |
+| Nuc_Basalis->RF | U (no source) | U | U | doubtful; remove proposal (no source, not a contradiction) |
+| OFC->Amygdala | supported | A | C |  |
+| PAG->RF | supported | A | U |  |
+| PFC->Amygdala | supported | C | C | doubtful; lateral part negative (Ghashghaei 2002); mapping judgement; remove or doubtful candidate |
+| PFC->Nuc_Basalis | contradicted | B | C | remove proposal (contradicted) |
+| PFC->PAG | supported | A | C | single source |
+| PFC->Raphe | supported | B | C |  |
+| PFC->Thal_MD | supported | A | C | single source |
+| RF->Thal_MD | supported | C | U | single source; mapping judgement (ventrolateral pontine vocalization area = RF) |
+| Raphe->PFC | supported | A | B | single source; mixed (raphe has non-5-HT neurons) |
+| Raphe->RF | supported | C | U | rodent only; single source |
+| S1->TRN | supported | A | B | single source |
+| S1->VPL | supported | A | C | single source |
+| Septal_Nuclei->Hippocampus | supported | B | U |  |
+| TRN->LGB | supported | A | B | single source (existence) |
+| TRN->VPL | supported | C | B | cat only |
+| Thal_Ant->Cingulate | supported | B | C | single source (existence) |
+| Thal_MD->OFC | supported | A | C | single source (existence) |
+| Thal_MD->PFC | supported | A | C | single source (existence) |
+| V1->LGB | supported | A | C |  |
+| V1->TRN | supported | A | C | single source |
+| VPL->S1 | supported | A | C |  |
+
+Batch 4 counts: {'A': 20, 'B': 6, 'C': 8, 'U': 1, 'not tested': 0, 'contradicted': 1}. All 90 subcortical connections: {'A': 51, 'B': 16, 'C': 11, 'U': 10, 'not tested': 1, 'contradicted': 1}.
+Missing pathways: MISSING_PATHWAYS["batch4"].
+
+Effect on earlier batches: Putamen->SNr (batch 2) and Putamen->SNc (batch 1) rose from B to A. Basal ganglia is now
+A 18, B 3, U 3; dopamine is now A 5, B 2, C 1, not tested 1. The "doubtful (target compartment)" flag on Putamen->SNc
+became "limited compartment". Earlier counts in this file are
+kept as written.

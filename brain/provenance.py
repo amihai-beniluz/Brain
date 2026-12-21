@@ -207,6 +207,129 @@ _S = {
                   "pallidothalamic territory included VApc, VLo, and ... (VLc)', density decreasing anterior to posterior; "
                   "'Occasional patches of pallidal label were found in VPLo and nucleus X'; the cerebellothalamic territory "
                   "extends anteriorly 'to include VLo and VApc also'"),
+    # batch 4
+    "Lysakowski1988": ("2836233", "Lysakowski, Standage & Benevento 1988, Exp Brain Res 69:651", "macaque", "double retrograde (fluorescent, HRP)",
+                       "retrograde tracers in V1 and V4 label dorsal LGN cells; LGN cells projecting to V4 do not project to V1"),
+    "Ichida2002": ("12442318", "Ichida & Casagrande 2002, J Comp Neurol 454:272", "owl monkey", "biotinylated dextran anterograde",
+                   "V1 injections label corticogeniculate axons in all LGN layers"),
+    "Scott2017": ("28685822", "Scott et al. 2017, J Comp Neurol 525:3488", "macaque", "retrograde + anterograde",
+                  "AI and R receive nearly 90% of thalamic input from MGv; anterograde tracers show descending connections"),
+    "Chand2015": ("26424892", "Chand & Jain 2015, J Neurosci 35:13475", "macaque", "tracers",
+                  "thalamocortical connections from the hand and face representations in the ventroposterior nucleus to area 3b"),
+    "DarianSmith1999": ("10414528", "Darian-Smith, Tan & Edwards 1999, J Comp Neurol 410:211", "macaque", "anterograde + retrograde",
+                        "thalamocortical and corticothalamic pathways connecting VPLc with areas 3b and 1; CT terminal fields in VPLc "
+                        "after tracer injections in 3b/1"),
+    "Williamson1993": ("7507789", "Williamson, Ralston, Ralston, Milroy & Ohara 1993, Brain Res 631:175", "monkey", "WGA-HRP + EM",
+                       "somatosensory cortex injections label terminals making asymmetric synapses onto TRN dendrites"),
+    "Conley1990": ("12106049", "Conley & Diamond 1990, Eur J Neurosci 2:211", "galago", "WGA-HRP antero + retro",
+                   "GLd connected reciprocally with the lateral 2/3 of caudal TRN; striate cortex projects to the same lateral tier"),
+    "Giguere1988": ("2466057", "Giguere & Goldman-Rakic 1988, J Comp Neurol 277:195", "rhesus monkey", "WGA-HRP in MD (antero + retro)",
+                    "MDmc labels cells and terminals in areas 11, 12, 13, 14; MDpc labels areas 46, 9 and 8B; reciprocal "
+                    "corticothalamic cells labelled"),
+    "Hannig2006": ("16292643", "Hannig & Jurgens 2006, Exp Brain Res 169:92", "squirrel monkey", "BDA anterograde",
+                   "ventrolateral pontine vocalization area projects to the reticular formation, PAG and mediodorsal thalamic "
+                   "nucleus; a PAG injection projects to the ventrolateral pontine area"),
+    "Aggleton2005": ("16307594", "Aggleton, Vann & Saunders 2005, Eur J Neurosci 22:2519", "macaque", "anterograde + retrograde",
+                     "dense projections from subiculum and prosubiculum to the medial mammillary nucleus via the fornix"),
+    "Saunders2007": ("17372974", "Saunders & Aggleton 2007, Hippocampus 17:396", "rhesus monkey", "HRP in fornix (retrograde)",
+                     "medial septum, nucleus of the diagonal band, dorsal raphe and others 'send projections through the fornix'"),
+    "Vann2007": ("17880392", "Vann, Saunders & Aggleton 2007, Eur J Neurosci 26:1575", "macaque", "retrograde",
+                 "retrograde tracers in anterior thalamus (AM, AV) label medial mammillary neurons; lateral mammillary -> AD"),
+    "Shibata2003": ("14511340", "Shibata & Yukie 2003, Eur J Neurosci 18:1615", "monkey", "tracers",
+                    "projections to retrosplenial areas 29 and 30 and posteroventral area 23b originate from the anterior nuclei"),
+    "Rosene1977": ("410102", "Rosene & Van Hoesen 1977, Science 198:315", "rhesus monkey", "tract tracing",
+                   "the subiculum sends subcortical efferents to the septum and diencephalon"),
+    "Porrino1982": ("6121826", "Porrino & Goldman-Rakic 1982, J Comp Neurol 205:63", "rhesus monkey", "HRP retrograde",
+                    "dorsolateral prefrontal and cingulate injections label VTA, medial SNc, retrorubral, central superior and "
+                    "dorsal raphe, and locus coeruleus (bilateral); orbital injections label VTA, raphe and dorsolateral pontine "
+                    "tegmentum; labelled neurons 'correspond both in location and morphology to the monoamine-containing neurons'"),
+    "Kievit1975": ("1114317", "Kievit & Kuypers 1975, Science 187:660", "rhesus monkey", "HRP retrograde",
+                   "frontal and parietal cortex injections label neurons in the substantia innominata"),
+    "Mesulam1986": ("3516304", "Mesulam et al. 1986, Brain Res 367:301", "macaque", "ChAT + HRP retrograde",
+                    "96% of nucleus basalis neurons projecting to neocortex contain ChAT; each cortical area receives most of "
+                    "its cholinergic input from a different Ch4 sector"),
+    "Mesulam1984": ("6538106", "Mesulam & Mufson 1984, Brain 107:253", "rhesus monkey", "tracing (Ch4 inputs)",
+                    "Ch4 receives cortical input only from prepyriform, orbitofrontal, anterior insula, temporal pole, entorhinal "
+                    "and medial temporal cortex; 'Most of the sensory, motor, and association areas in the frontal, parietal, "
+                    "occipital and temporal lobes do not seem to project back to the Ch4 complex'; Ch4 is the major cholinergic "
+                    "source 'for the entire neocortical surface'"),
+    "Campbell1987": ("2887595", "Campbell, Lewis, Foote & Morrison 1987, J Comp Neurol 261:209", "cynomolgus monkey", "immunohistochemistry",
+                     "ChAT-, serotonin-, DBH- and TH-immunoreactive fibres in primary auditory cortex"),
+    "Price1981": ("6171630", "Price & Amaral 1981, J Neurosci 1:1242", "monkey", "3H amino acid autoradiography",
+                  "central nucleus projects to basal nucleus of Meynert (heavy), midbrain central gray, raphe (collaterals), "
+                  "parabrachial region; 'Only the ventral aspect of the adjacent locus coeruleus appears to receive a "
+                  "substantial input'"),
+    "JongenRelo1998": ("9758162", "Jongen-Relo & Amaral 1998, Eur J Neurosci 10:2924", "macaque", "retrograde + GAD67 in situ",
+                       "after brainstem injections about half of retrogradely labelled cells in the medial central nucleus and about "
+                       "30% in the lateral division were GAD67-positive: 'a sizeable component of the central nucleus projection to "
+                       "the brainstem is GABAergic'"),
+    "An1998": ("9826273", "An, Bandler, Ongur & Price 1998, J Comp Neurol 401:455", "macaque", "retrograde + anterograde",
+               "PAG projections from medial areas 25, 32, 10m, dorsomedial 24b and 9, orbital 14c, 13a, Iai, 12o, 12l; also "
+               "from the central nucleus and ventrolateral basal nucleus of the amygdala"),
+    "Ghashghaei2002": ("12453496", "Ghashghaei & Barbas 2002, Neuroscience 115:1261", "rhesus monkey", "bidirectional, retrograde, anterograde",
+                       "amygdala connections with orbitofrontal and medial prefrontal areas robust and bidirectional; with lateral "
+                       "prefrontal areas 'sparse, unidirectional and ascending'; orbitofrontal axons terminate densely in the amygdala"),
+    "Carmichael1995": ("8847421", "Carmichael & Price 1995, J Comp Neurol 363:615", "macaque", "tracers",
+                       "orbital and medial wall areas connected with the amygdala; rostral subiculum projects to medial orbital areas "
+                       "and to the anteromedial thalamic nucleus"),
+    "Chiba2001": ("11146055", "Chiba, Kayahara & Nakano 2001, Brain Res 888:83", "Macaca fuscata", "BDA anterograde",
+                  "IL and PL project to amygdala, MD, PAGdl, substantia innominata, dorsal raphe, LC and others"),
+    "Arnsten1984": ("6466989", "Arnsten & Goldman-Rakic 1984, Brain Res 306:9", "rhesus monkey", "HRP pellets / 3H-leucine anterograde",
+                    "labelled fibres 'in and adjacent to the LC and raphe nuclei only following the dorsolateral and dorsomedial "
+                    "prefrontal cortical injections'; densest directly medial to LC; orbital, parietal, somatosensory and IT "
+                    "injections did not label the LC/raphe region"),
+    "Warren2023": ("37474798", "Warren, May et al. 2023, Exp Brain Res 241:2145", "macaque", "WGA-HRP retrograde",
+                   "central mesencephalic reticular formation inputs include habenula, SNr, PAG, paralemniscal zone, parabrachial, "
+                   "locus coeruleus and medullary RF"),
+    "Webster1993": ("8408774", "Webster, Bachevalier & Ungerleider 1993, J Comp Neurol 335:73", "rhesus monkey", "retrograde + anterograde",
+                    "TE and TEO receive inputs from basal nucleus of Meynert, dorsal and median raphe, locus coeruleus, reticular "
+                    "formation; TE/TEO project to the reticular nucleus of the thalamus"),
+    "Simonyan2005": ("15561430", "Simonyan & Jurgens 2005, Neuroscience 130:119", "rhesus monkey", "WGA-HRP retrograde",
+                     "inferior motor cortex (larynx area) injections label basal nucleus of Meynert, pontine RF, median and dorsal "
+                     "raphe, locus coeruleus"),
+    "Kakei2001": ("11494250", "Kakei, Na & Shinoda 2001, J Comp Neurol 437:170", "cat", "BDA anterograde, single axons",
+                  "motor cortex corticothalamic axons in TRN, VA-VL, CL, CM; layer VI axons give collaterals to TRN"),
+    "Crabtree1996": ("8698882", "Crabtree 1996, J Comp Neurol 366:207", "cat", "WGA-HRP and dyes retrograde",
+                     "injections in VB label TRN cells in a somatosensory sector; inner/intermediate/outer cells project to VPM, "
+                     "VPLm, VPLl"),
+    "Herkenham1979": ("226566", "Herkenham & Nauta 1979, J Comp Neurol 187:19", "rat", "3H amino acid autoradiography",
+                      "the largest contingent of LHb efferents passes to median and dorsal raphe and adjacent tegmental reticular "
+                      "formation"),
+    "Insausti1987": ("3680636", "Insausti, Amaral & Cowan 1987, J Comp Neurol 264:396", "macaque", "WGA-HRP retrograde",
+                     "entorhinal injections label medial septal nucleus, diagonal band, basal nucleus of Meynert (entorhinal is not "
+                     "in the Hippocampus row)"),
+    "Schwarz2015": ("26131933", "Schwarz et al. 2015, Nature 524:88 (full text PMC4587569 read)", "mouse", "monosynaptic rabies (EnvA, dG) from Dbh-Cre LC",
+                    "LC-NE neurons receive input from many regions; inputs include central amygdala (>98% of striatum-like "
+                    "amygdala input), deep cerebellar nuclei and Purkinje cells (ipsilateral medial zones), MRN, PGRN/GRN, IRN, "
+                    "LRN, PVH, LH, BNST; dorsal raphe, PAG and pontine reticular nucleus excluded from counts (near injection)"),
+    "Ghashghaei2001": ("11274781", "Ghashghaei & Barbas 2001, Neuroscience 103:593", "rhesus monkey", "neural tracers in orbitofrontal, medial and lateral PFC",
+                       "ascending projections from diagonal band and nucleus basalis; posterior nucleus basalis projects "
+                       "preferentially to lateral prefrontal areas; descending projections 'specific, originating mostly in the "
+                       "posterior (limbic) component of medial and orbitofrontal cortices' to diagonal band and anterior nucleus "
+                       "basalis; 'lateral prefrontal areas ... receive input from, but do not issue feedback projections to the "
+                       "basal forebrain'"),
+    "Amaral1980": ("6769979", "Amaral & Cowan 1980, J Comp Neurol 189:573", "cynomolgus monkey", "HRP retrograde in hippocampal formation",
+                   "after injections involving Ammon's horn, dentate gyrus and subicular complex, labelled neurons in medial septal "
+                   "nucleus and diagonal band, substantia innominata and basal nucleus of Meynert, anterior thalamic complex, VTA, "
+                   "tegmental reticular fields, raphe (centralis superior, dorsal raphe), NRTP, central gray, locus coeruleus, "
+                   "basolateral amygdala"),
+    "Hedreen1991": ("2013650", "Hedreen & DeLong 1991, J Comp Neurol 304:569", "macaque", "HRP and 3H amino acids in neostriatum",
+                    "'Injections in caudate nucleus and in putamen both gave rise to substantial projections to pallidum and to "
+                    "substantia nigra'; the striatonigral projection from each injected area formed a band 'with scattered, dense "
+                    "terminal fields occupying portions of pars compacta as well as pars reticularis'"),
+    "Parent1984b": ("6744030", "Parent, Bouchard & Smith 1984, Brain Res 303:385", "squirrel monkey", "fluorescent retrograde double labelling + WGA-HRP",
+                    "striatal neurons projecting to the substantia nigra 'occur mostly in the caudate nucleus'; about 10% double-labelled"),
+    "Vertes1994": ("8176000", "Vertes & Kocsis 1994, J Comp Neurol 340:11", "rat", "PHA-L anterograde",
+                   "dorsal raphe fibres terminate moderately to densely in mesencephalic reticular formation, nucleus pontis oralis "
+                   "and caudalis, gigantocellular nucleus"),
+    "Erickson2004": ("15541889", "Erickson, Melchitzky & Lewis 2004, Neuroscience 129:675", "cynomolgus monkey", "retrograde from lateral MD",
+                     "subcortical afferents to lateral MD include superior colliculus, ventral midbrain, PAG and zona incerta"),
+    "AmaralKurz1985": ("4056104", "Amaral & Kurz 1985, J Comp Neurol 240:37", "rat", "WGA-HRP retrograde + ChAT",
+                       "the proportion of septal cells retrogradely labelled from the hippocampal formation that were also "
+                       "ChAT-positive ranged from 22.8% to 77.4%"),
+    "Kinney2025": ("41265456", "Kinney et al. 2025, Curr Biol 35:5853", "mouse", "viral tracing + physiology",
+                   "hippocampal outputs mainly glutamatergic from subiculum and CA1; SOM+ GABAergic hippocampal neurons send "
+                   "long-range projections to medial septum and supramammillary nucleus"),
 }
 
 
@@ -237,10 +360,10 @@ PROVENANCE = {
              "(b) keep -1 and record a Dale exception (net-effect sign); (c) add an RMTg node (new region, outside "
              "Stage 3). Habenula->Raphe (atlas -1 with glutamate) has the same problem (later batch)."),
     "Putamen->SNc|same": dict(
-        outcome="supported", existence="B", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
-        sources=_src("LyndBalta1994a", "Haber2000", "Kita2006"),
-        flags=["doubtful (target compartment)"],
-        note="Lynd-Balta 1994a: sensorimotor striatum (putamen) projects to a limited ventrolateral SN and avoids the "
+        outcome="supported", existence="A", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("Hedreen1991", "LyndBalta1994a", "Haber2000", "Kita2006"),
+        flags=["limited compartment (Lynd-Balta 1994a: avoids dorsal pars compacta)"],
+        note="Hedreen & DeLong 1991 (macaque): putamen injections give terminal fields in portions of pars compacta, and labelled compacta neurons sit in dense striatonigral fields: A. Lynd-Balta 1994a: sensorimotor striatum (putamen) projects to a limited ventrolateral SN and avoids the "
              "dopaminergic dorsal pars compacta ('ventrolateral SN' alone is in neither the SNc nor SNr row). The "
              "positive statement is Haber 2000 (collation of primate tracer studies, hence B): for each striatal region, "
              "including DLS, 'a central region containing both nigrostriatal projecting cells and its reciprocal "
@@ -378,12 +501,11 @@ PROVENANCE.update({
         sources=_src("Sidibe1997", "Kita2006"), flags=[],
         note="Ventrolateral GPi injections retrogradely label the postcommissural putamen (Sidibe 1997). Sign B."),
     "Putamen->SNr|same": dict(
-        outcome="supported", existence="B", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
-        sources=_src("Haber2000", "LyndBalta1994a", "Levesque2005", "Kita2006"), flags=[],
-        note="Haber 2000 (collation): each striatal region, incl. DLS, has 'a ventral region that receives a specific "
+        outcome="supported", existence="A", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("Hedreen1991", "Haber2000", "LyndBalta1994a", "Levesque2005", "Kita2006"), flags=[],
+        note="Hedreen & DeLong 1991 (macaque, HRP/3H in putamen): substantial projections to the SN with dense terminal fields in pars reticularis and portions of pars compacta: A. Haber 2000 (collation): each striatal region, incl. DLS, has 'a ventral region that receives a specific "
              "striatonigral projection' (ventral SN = SNr); Levesque 2005: striatal axons arborize in SNr. Context only, not "
-             "support: Lynd-Balta 1994a 'ventrolateral SN' is in neither the SNc nor the SNr row. No single read source "
-             "names putamen and SNr: B, consistent with Putamen->SNc."),
+             "support: Lynd-Balta 1994a 'ventrolateral SN' is in neither the SNc nor the SNr row. "),
     "Raphe->Caudate|mid": dict(
         outcome="supported", existence="A", sign_level="B", sign=0, atlas_sign=0, strength="none (no quantitative measure)",
         sources=_src("Parent1983", "Mori1985"), flags=["single source (existence)", "mixed (raphe has non-5-HT neurons)"],
@@ -554,6 +676,155 @@ PROVENANCE.update({
         note="M1 input largely from VPLo (Schell & Strick); MI injections label VLc and VPLo (Shindo). Sign C, as Thal_VA->M1."),
 })
 
+
+# ── Batch 4: thalamic relays, MD, Papez, LC, basalis, raphe, PAG (36 connections) ──
+PROVENANCE.update({
+    "Amygdala->Locus_Coeruleus|same": dict(
+        outcome="supported", existence="A", sign_level="B", sign=-1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Price1981", "JongenRelo1998", "Schwarz2015"), flags=['single primate source (existence); mouse rabies supports', 're-sign proposal (+1 -> -1)', 'LC input (ROADMAP)'],
+        note="Autoradiography from the central nucleus: 'only the ventral aspect of the adjacent locus coeruleus appears to receive a substantial input' (Price 1981). Mouse rabies: >98% of striatum-like amygdala input to LC is from the central amygdala (Schwarz 2015). Sign, by the batch 1 rule (transmitter of the named neurons): the source is the central nucleus; about half (medial CeA) and 30% (lateral CeA) of brainstem-projecting cells are GAD67+ (Jongen-Relo 1998, macaque). Injection sites there are 'the brainstem' (parabrachial, NTS, ambiguus, DMV named as targets), not LC, so B. The remaining cells are not shown to be glutamatergic. Proposed sign -1; atlas +1 (glutamate)."),
+    "Amygdala->PAG|mid": dict(
+        outcome="supported", existence="A", sign_level="B", sign=None, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Price1981", "An1998", "JongenRelo1998"), flags=['mixed by source nucleus', 're-sign or split proposal'],
+        note='Central nucleus -> midbrain central gray (anterograde, Price 1981); PAG retrograde labels the central nucleus and the ventrolateral basal nucleus (An 1998). Sign mixed by source: the CeA component is in part GABAergic (Jongen-Relo 1998, brainstem injections not at PAG: B), while basal-nucleus projection neurons are glutamatergic (batch 1 rule). No single sign; atlas +1.'),
+    "Habenula->Raphe|mid": dict(
+        outcome="supported", existence="C", sign_level="B", sign=+1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("Herkenham1979", "Hong2011"), flags=['rodent only', 'single source', 're-sign or Dale-exception proposal (as Habenula->VTA)'],
+        note='No primate source found (searches: habenula AND raphe AND (monkey OR macaque OR primate); Warren 2023 shows habenula -> central mesencephalic RF, not raphe). Rat: the largest LHb contingent goes to median and dorsal raphe (C, rodent-only fallback). Sign: LHb neurons largely glutamatergic (Hong 2011, primate, B), so +1 under Dale; the atlas edge is glutamate with -1, the presumed net effect via local GABA neurons (no source read for that route).'),
+    "Hippocampus->Mammillary_Bodies|mid": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Aggleton2005"), flags=['single source'],
+        note='Anterograde + retrograde: dense projections from subicular layer III pyramidal cells to the medial mammillary nucleus via the fornix; a light contralateral projection (midline edge pair). Sign: pyramidal cells, glutamate inferred (C).'),
+    "Hippocampus->Septal_Nuclei|same": dict(
+        outcome="supported", existence="B", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Rosene1977", "Kinney2025"), flags=['single source'],
+        note='The subiculum sends subcortical efferents to the septum (Rosene & Van Hoesen 1977; method not stated in the abstract). A evidence, capped at B by the Septal_Nuclei row. Sign: pyramidal cells, glutamate inferred (C); a long-range GABAergic SOM+ hippocampo-septal component is described in mouse (Kinney 2025).'),
+    "LGB->V1|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Lysakowski1988", "Bhagwandin2024"), flags=['single source (existence)'],
+        note='Retrograde tracers in V1 label dorsal LGN cells (macaque). Sign: thalamocortical glutamate (VGLUT2 as a core terminal marker, Bhagwandin 2024; no read source classifies this nucleus as core, so extrapolated, C, as for the motor thalamus).'),
+    "Locus_Coeruleus->Aud_Cortex|same": dict(
+        outcome="supported", existence="C", sign_level="B", sign=0, atlas_sign=0, strength="none (no quantitative measure)",
+        sources=_src("Campbell1987", "Porrino1982"), flags=['origin inferred (DBH fibres, LC not traced)'],
+        note='DBH-immunoreactive (noradrenergic) fibres in monkey primary auditory cortex (Campbell 1987); the LC as their source is inferred, not traced; background-level evidence, C (precedent TRN->Thal_VL). Sign: noradrenergic (B).'),
+    "Locus_Coeruleus->PFC|same": dict(
+        outcome="supported", existence="A", sign_level="B", sign=0, atlas_sign=0, strength="none (no quantitative measure)",
+        sources=_src("Porrino1982"), flags=['single source'],
+        note='HRP in dorsolateral prefrontal cortex labels LC neurons bilaterally; labelled neurons correspond to monoamine neurons (sign B).'),
+    "Locus_Coeruleus->RF|mid": dict(
+        outcome="supported", existence="A", sign_level="B", sign=0, atlas_sign=0, strength="none (no quantitative measure)",
+        sources=_src("Warren2023", "Porrino1982"), flags=['single source (existence)'],
+        note='WGA-HRP in the central mesencephalic RF labels LC (macaque). Sign: LC neurons noradrenergic (B).'),
+    "M1->TRN|same": dict(
+        outcome="supported", existence="C", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Kakei2001", "Swain2020"), flags=['cat only', 'single source'],
+        note='No primate source found (searches: motor cortex AND thalamic reticular AND monkey; Kultas-Ilinsky 2003 M1 BDA abstract lists VL, VA, CM, CL, Pc, MD, LP, PuM, not TRN). Cat: layer VI motor corticothalamic axons give collaterals to TRN (cat only, C). Sign: cortical glutamate, extrapolated across neuron classes (judgement, C).'),
+    "MGB->Aud_Cortex|same": dict(
+        outcome="supported", existence="B", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Scott2017", "Bhagwandin2024"), flags=['single source (existence)'],
+        note='AI and R get about 90% of thalamic input from MGv (retrograde, macaque); A evidence capped at B by the Aud_Cortex row. Sign: thalamocortical glutamate (VGLUT2 as a core terminal marker, Bhagwandin 2024; no read source classifies this nucleus as core, so extrapolated, C, as for the motor thalamus).'),
+    "Mammillary_Bodies->Thal_Ant|mid": dict(
+        outcome="supported", existence="A", sign_level="U", sign=None, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Vann2007"), flags=['single source'],
+        note='Retrograde tracers in AM/AV label medial mammillary neurons. Sign: no source read (U).'),
+    "Nuc_Basalis->Aud_Cortex|same": dict(
+        outcome="supported", existence="C", sign_level="A", sign=0, atlas_sign=0, strength="none (no quantitative measure)",
+        sources=_src("Campbell1987", "Mesulam1984", "Mesulam1986"), flags=['origin inferred for this area'],
+        note="ChAT fibres in monkey A1 (Campbell 1987); Ch4 is 'the major source of cholinergic innervation for the entire neocortical surface' (Mesulam 1984); A1 not traced specifically: background-level evidence, C (precedent TRN->Thal_VL; the Mesulam 1986 full text was not read). Sign: 96% of cortically projecting Ch4 neurons are ChAT+ (A)."),
+    "Nuc_Basalis->PFC|same": dict(
+        outcome="supported", existence="B", sign_level="A", sign=0, atlas_sign=0, strength="none (no quantitative measure)",
+        sources=_src("Ghashghaei2001", "Kievit1975", "Mesulam1986", "Mesulam1984"), flags=[],
+        note="Ghashghaei & Barbas 2001: the posterior nucleus basalis projects preferentially to lateral prefrontal areas (tracers in lateral PFC; A evidence, capped at B by the Nuc_Basalis row). Frontal cortex HRP labels substantia innominata (Kievit 1975; 'frontal' not specified as prefrontal); each cortical area has its own Ch4 sector (Mesulam 1986). B. Sign A."),
+    "Nuc_Basalis->RF|mid": dict(
+        outcome="U (no source)", existence="U", sign_level="U", sign=None, atlas_sign=0, strength="none (no quantitative measure)",
+        sources=_src(), flags=['doubtful', 'remove proposal (no source, not a contradiction)'],
+        note='No source found (search: nucleus basalis/substantia innominata AND brainstem/reticular AND descending AND projection). Ch4 is described as a cortical projection system (Mesulam 1984). Rodent fallback search: (substantia innominata OR basal forebrain OR nucleus basalis) AND (descending OR brainstem) AND projection AND rat AND (reticular OR pedunculopontine OR tegmentum) found no anterograde report of basalis -> RF.'),
+    "OFC->Amygdala|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Ghashghaei2002", "Carmichael1995"), flags=[],
+        note='Orbitofrontal axons terminate densely around the magnocellular basolateral nucleus and in the intercalated masses (anterograde). Sign: cortical glutamate, extrapolated across neuron classes (judgement, C).'),
+    "PAG->RF|mid": dict(
+        outcome="supported", existence="A", sign_level="U", sign=None, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Warren2023", "Hannig2006"), flags=[],
+        note='cMRF retrograde labels PAG (Warren 2023); PAG injection projects to the ventrolateral pontine area (Hannig 2006). Sign U.'),
+    "PFC->Amygdala|same": dict(
+        outcome="supported", existence="C", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Ghashghaei2002"), flags=['doubtful', 'lateral part negative (Ghashghaei 2002)', 'mapping judgement', 'remove or doubtful candidate'],
+        note="Ghashghaei & Barbas 2002: medial prefrontal connections with the amygdala are robust and bidirectional; lateral prefrontal connections are 'sparse, unidirectional and ascending' (amygdala -> lateral PFC). No read source shows a PFC-row area (9, 46, 10) projecting to the amygdala; which medial areas project is not stated in the abstract, and PL/IL (Chiba 2001) are in the Cingulate row. Placement by judgement: C. Treated on the same footing as PFC->Nuc_Basalis (both lateral-PFC negative statements); here the medial part may fall in the PFC row, so not contradicted. Sign: cortical glutamate, extrapolated (C)."),
+    "PFC->Nuc_Basalis|same": dict(
+        outcome="contradicted", existence="B", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Ghashghaei2001", "Mesulam1984"), flags=['remove proposal (contradicted)'],
+        note="Ghashghaei & Barbas 2001 (tracers in lateral, medial and orbital PFC, rhesus): descending projections to the basal forebrain come mostly from posterior medial and orbitofrontal cortex; lateral prefrontal areas 'receive input from, but do not issue feedback projections to the basal forebrain'. Mesulam & Mufson 1984 agree (hedged: 'do not seem to project back'). The PFC row is lateral and frontopolar (9, 46, 10 ...), so contradicted; A-type evidence capped at B by the Nuc_Basalis row. OFC->Nuc_Basalis is a missing pathway (B)."),
+    "PFC->PAG|mid": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("An1998"), flags=['single source'],
+        note='Retrograde from PAG labels areas 9 and 10m; anterograde from 9 ends in the lateral column. Sign: cortical glutamate, extrapolated across neuron classes (judgement, C).'),
+    "PFC->Raphe|mid": dict(
+        outcome="supported", existence="B", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Arnsten1984", "Chiba2001"), flags=[],
+        note="Anterograde from dorsolateral and dorsomedial PFC: fibres 'in and adjacent to' the raphe nuclei (terminals in the nucleus not separated from adjacent ones): B. Sign: cortical glutamate, extrapolated across neuron classes (judgement, C)."),
+    "PFC->Thal_MD|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Giguere1988"), flags=['single source'],
+        note='MDpc injections retrogradely label corticothalamic cells in areas 46, 9, 8B. Sign: cortical glutamate, extrapolated across neuron classes (judgement, C).'),
+    "RF->Thal_MD|mid": dict(
+        outcome="supported", existence="C", sign_level="U", sign=None, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Hannig2006", "Erickson2004"), flags=['single source', 'mapping judgement (ventrolateral pontine vocalization area = RF)'],
+        note='BDA in the ventrolateral pontine area (squirrel monkey) labels the mediodorsal nucleus. Whether this paralemniscal site counts as RF is a judgement (C). Erickson 2004 (MD retrograde) names SC, ventral midbrain, PAG, ZI, not RF. Sign U.'),
+    "Raphe->PFC|mid": dict(
+        outcome="supported", existence="A", sign_level="B", sign=0, atlas_sign=0, strength="none (no quantitative measure)",
+        sources=_src("Porrino1982"), flags=['single source', 'mixed (raphe has non-5-HT neurons)'],
+        note='HRP in dorsolateral PFC labels central superior and dorsal raphe neurons, likely serotonergic (B).'),
+    "Raphe->RF|mid": dict(
+        outcome="supported", existence="C", sign_level="U", sign=None, atlas_sign=0, strength="none (no quantitative measure)",
+        sources=_src("Vertes1994"), flags=['rodent only', 'single source'],
+        note='No primate source found (searches: raphe AND reticular formation AND (anterograde OR autoradiography) AND efferent; Warren 2023 sampled only the central mesencephalic RF). Rat PHA-L: dorsal raphe terminates moderately to densely in the mesencephalic RF, pontis oralis and caudalis, and gigantocellular nucleus (Vertes 1994): rodent-only fallback, C. Sign: the labelled DR cells are not shown to be serotonergic (U).'),
+    "S1->TRN|same": dict(
+        outcome="supported", existence="A", sign_level="B", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Williamson1993"), flags=['single source'],
+        note='WGA-HRP in somatosensory cortex labels terminals on TRN dendrites (EM). Sign: asymmetric (excitatory-type) synapses (B).'),
+    "S1->VPL|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("DarianSmith1999"), flags=['single source'],
+        note='Anterograde from areas 3b/1: corticothalamic terminal fields in VPLc. Sign: cortical glutamate, extrapolated across neuron classes (judgement, C).'),
+    "Septal_Nuclei->Hippocampus|same": dict(
+        outcome="supported", existence="B", sign_level="U", sign=None, atlas_sign=0, strength="none (no quantitative measure)",
+        sources=_src("Amaral1980", "Saunders2007", "Insausti1987", "AmaralKurz1985"), flags=[],
+        note="HRP in the hippocampal formation (Ammon's horn, dentate gyrus, subiculum) labels the medial septal nucleus and the nucleus of the diagonal band (Amaral & Cowan 1980, macaque); fornix HRP labels the same cells (Saunders 2007). A evidence, capped at B by the Septal_Nuclei row. Sign: in rat 23-77% of septohippocampal cells are ChAT+, the rest noncholinergic (Amaral & Kurz 1985, rodent); no primate transmitter source read (U); atlas 0 (ACh)."),
+    "TRN->LGB|same": dict(
+        outcome="supported", existence="A", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("Conley1990", "Ambardekar2003"), flags=['single source (existence)'],
+        note='Galago: LGN reciprocally connected with the lateral tier of caudal TRN (WGA-HRP). Sign: TRN GABAergic (primate background, B).'),
+    "TRN->VPL|same": dict(
+        outcome="supported", existence="C", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("Crabtree1996", "Ambardekar2003"), flags=['cat only'],
+        note='No primate source found (searches: reticular nucleus AND somatosensory/ventroposterior AND monkey/primate). Cat: VB injections label a somatosensory TRN sector with a VPM/VPLm/VPLl map (C). Sign B.'),
+    "Thal_Ant->Cingulate|same": dict(
+        outcome="supported", existence="B", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Shibata2003", "Bhagwandin2024"), flags=['single source (existence)'],
+        note='Retrosplenial 29/30 and posteroventral 23b receive from the anterior nuclei (A evidence, Cingulate row cap B). Sign: thalamocortical, extrapolated (C).'),
+    "Thal_MD->OFC|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Giguere1988", "Bhagwandin2024"), flags=['single source (existence)'],
+        note='MDmc injections label terminals in areas 11, 12, 13, 14. Sign C (thalamocortical, MD not core).'),
+    "Thal_MD->PFC|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Giguere1988", "Bhagwandin2024"), flags=['single source (existence)'],
+        note='MDpc injections label terminals in areas 46, 9, 8B. Sign C.'),
+    "V1->LGB|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Ichida2002", "Conley1990"), flags=[],
+        note='V1 BDA labels corticogeniculate axons in all LGN layers (owl monkey). Sign: cortical glutamate, extrapolated across neuron classes (judgement, C).'),
+    "V1->TRN|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Conley1990"), flags=['single source'],
+        note='Galago: striate cortex projects to the lateral tier of TRN. Sign: cortical glutamate, extrapolated across neuron classes (judgement, C).'),
+    "VPL->S1|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=1, strength="none (no quantitative measure)",
+        sources=_src("Chand2015", "DarianSmith1999", "Bhagwandin2024"), flags=[],
+        note='Ventroposterior hand representation (VPL) -> area 3b (Chand 2015); TC neurons in VPLc labelled from 3b/1 (Darian-Smith 1999). Sign: thalamocortical glutamate (VGLUT2 as a core terminal marker, Bhagwandin 2024; no read source classifies this nucleus as core, so extrapolated, C, as for the motor thalamus).'),
+})
+
 # Major primate pathways absent from the atlas (proposals only; user decides at closure).
 # Listed under the user's amendment 1 (2026-12-22). Only level-A entries meet the pre-registered rule for
 # subcortical add candidates (clarification 2); B entries are listings, not add candidates.
@@ -563,9 +834,9 @@ MISSING_PATHWAYS = {
     "batch1": [
         ("Nuc_Accumbens->SNc", "A", "LyndBalta1994a", "ventral striatum innervates much of pars compacta"),
         ("Nuc_Accumbens->SNr", "A", "LyndBalta1994a", "ventral striatum innervates medial pars reticulata"),
-        ("Caudate->SNr", "B", "Haber2000", "central striatum projects to a wide range of SN; the atlas striatonigral "
+        ("Caudate->SNr", "A", "Hedreen1991, Parent1984b, Haber2000", "central striatum projects to a wide range of SN; the atlas striatonigral "
          "direct pathway comes only from Putamen (no Caudate->SNr)"),
-        ("Caudate->SNc", "B", "Haber2000", "central striatum projects to a wide range of SN (central striatum ~ caudate)"),
+        ("Caudate->SNc", "A", "Hedreen1991, Haber2000", "central striatum projects to a wide range of SN (central striatum ~ caudate)"),
         ("VTA->M1", "A, minor", "Williams1998", "area 4 is in the dorsal frontal group: A10 PBPG/linear a lesser source"),
         ("VTA->Cingulate", "B", "Williams1998", "PL and IL (areas 32, 25; Cingulate mapping B) get 'significantly more "
          "robust input from the PBPG and midline linear VTA nuclei'"),
@@ -592,7 +863,7 @@ MISSING_PATHWAYS = {
          "posterior, occasional patches in VPLo and X; VLc is in the Thal_VL row (A). Sidibe 1997: rostral VLp (Jones, B). "
          "The locked split follows the dominant input, not an exclusive one (Ilinsky 1987's 'no basal ganglia input' is "
          "too strong). Lock unchanged; definitional tags kept with that note."),
-        ("Dentate->Thal_VA", "A, weak", "Sakai1996", "cerebellothalamic territory extends anteriorly into VLo and VApc "
+        ("Interposed_Fastigial/Dentate->Thal_VA", "B, weak (nucleus not separated)", "Sakai1996", "cerebellothalamic territory extends anteriorly into VLo and VApc "
          "(Thal_VA row), with density falling toward the front"),
         ("GPi->Habenula", "A", "Parent1981, Hong2008", "habenula HRP labels rostral GPi in monkey; antidromic LHb-projecting GPi neurons"),
         ("SMA->STN", "A", "Nambu1996", "SMA -> medial STN (hyperdirect)"),
@@ -626,6 +897,52 @@ MISSING_PATHWAYS = {
         ("Interposed_Fastigial->Pontine_Nuclei", "A", "GonzaloRuiz1990", "interpositus -> contralateral basilar pontine nuclei "
          "(especially dorsal and peduncular)"),
     ],
+    "batch4": [
+        # user-named checks
+        ("PFC<->Thal_MD", "both directions already in the atlas", "Giguere1988", "graded A in batch 4"),
+        ("PFC->Locus_Coeruleus", "B", "Arnsten1984, Chiba2001", "fibres 'in and adjacent to' LC from dorsolateral and dorsomedial "
+         "PFC, densest medial to LC; orbital PFC does not project"),
+        ("Locus_Coeruleus->Cingulate", "B", "Porrino1982", "anterior cingulate HRP labels LC (Cingulate row B)"),
+        ("Locus_Coeruleus->Temporal_Assoc", "B", "Webster1993", "TE/TEO receive LC input (Temporal row B)"),
+        ("Locus_Coeruleus->M1", "B", "Simonyan2005", "inferior motor (larynx) cortex labels LC; M1 vs premotor not separated"),
+        ("Locus_Coeruleus->Hippocampus", "A", "Amaral1980", "hippocampal formation HRP labels locus coeruleus (macaque)"),
+        ("Raphe->OFC", "A", "Porrino1982", "orbital HRP labels dorsal raphe and central superior nuclei"),
+        ("Raphe->Cingulate", "B", "Porrino1982", "anterior cingulate HRP labels raphe (Cingulate row B)"),
+        ("Raphe->Temporal_Assoc", "B", "Webster1993", "TE/TEO receive dorsal and median raphe input"),
+        ("Raphe->M1", "B", "Simonyan2005", "larynx motor cortex labels median and dorsal raphe"),
+        ("Raphe->Aud_Cortex", "C", "Campbell1987", "dense serotonin fibres in monkey A1 (origin not traced; background level)"),
+        ("Raphe->Hippocampus", "A", "Amaral1980, Saunders2007", "hippocampal formation HRP labels centralis superior and dorsal raphe"),
+        ("Nuc_Basalis->M1", "B", "Simonyan2005", "larynx motor cortex labels basal nucleus of Meynert"),
+        ("Nuc_Basalis->Temporal_Assoc", "B", "Webster1993", "TE/TEO receive basal nucleus input"),
+        ("Nuc_Basalis->all neocortex", "C (background)", "Mesulam1984, Mesulam1986", "Ch4 innervates 'the entire neocortical surface'"),
+        ("Nuc_Basalis->Hippocampus", "B (row cap)", "Amaral1980", "hippocampal formation HRP labels substantia innominata and basal "
+         "nucleus of Meynert; Nuc_Basalis row B"),
+        # other gaps from sources read
+        ("OFC->Nuc_Basalis", "B (row cap)", "Ghashghaei2001, Mesulam1984", "posterior orbitofrontal cortex -> diagonal band and anterior "
+         "nucleus basalis; Nuc_Basalis row B"),
+        ("Amygdala->Nuc_Basalis", "B (row cap)", "Price1981", "central nucleus -> basal nucleus of Meynert (heavy); Nuc_Basalis row B"),
+        ("Amygdala->Raphe", "A", "Price1981", "central nucleus fibres give collaterals to the raphe nuclei"),
+        ("OFC->PAG", "A", "An1998", "orbital 13a, Iai, 12o, 12l -> ventrolateral PAG column"),
+        ("Cingulate->PAG", "B", "An1998", "areas 25, 32, 24b -> PAG (Cingulate row B)"),
+        ("Cingulate->Amygdala", "B", "Carmichael1995, Chiba2001", "medial wall 24, 32 and PL/IL connected with the amygdala"),
+        ("Cingulate->Raphe / LC", "B", "Chiba2001", "PL/IL -> dorsal raphe, LC"),
+        ("Habenula->RF", "A", "Warren2023", "habenula labelled from the central mesencephalic RF"),
+        ("VTA->Hippocampus", "A", "Amaral1980", "hippocampal formation HRP labels VTA"),
+        ("Thal_Ant->Hippocampus", "B", "Amaral1980", "hippocampal formation HRP labels the anterior nuclear complex; termination "
+         "may be presubicular (not in the Hippocampus row)"),
+        ("Amygdala->Hippocampus", "A", "Amaral1980", "hippocampal formation HRP labels basolateral nucleus"),
+        ("RF/PAG->Hippocampus", "A", "Amaral1980", "hippocampal formation HRP labels tegmental reticular fields and central gray"),
+        ("Hippocampus->Thal_Ant", "A", "Carmichael1995", "rostral subiculum -> anteromedial thalamic nucleus"),
+        ("Temporal_Assoc->TRN", "B", "Webster1993", "TE/TEO project to the thalamic reticular nucleus"),
+        # LC inputs, named exception (rodent only, B). Monosynaptic rabies: EnvA-pseudotyped, glycoprotein-deleted virus
+        # spreads one synapse from Dbh-Cre (noradrenergic) starter cells, which is the design argument required by amendment 2.
+        ("Vermis->Locus_Coeruleus", "B, rodent only", "Schwarz2015", "Purkinje cells, enriched in ipsilateral medial zones, give "
+         "direct input to LC-NE neurons; gephyrin+ contacts on TH+ dendrites"),
+        ("Interposed_Fastigial/Dentate->Locus_Coeruleus", "B, rodent only", "Schwarz2015", "deep cerebellar nuclei contribute a "
+         "significant fraction of direct input (nucleus not separated)"),
+        ("RF->Locus_Coeruleus", "B, rodent only", "Schwarz2015", "midbrain reticular nucleus, paragigantocellular/gigantocellular, "
+         "intermediate and lateral reticular nuclei among inputs"),
+    ],
 }
 
 
@@ -633,10 +950,13 @@ LEVELS = ("A", "B", "C", "U")
 
 
 def level_counts(records=None):
-    """Count existence levels. Any existence value that is not exactly A/B/C/U (e.g. 'not tested (direct
+    """Count existence levels of edges not contradicted (contradicted edges are counted apart). Any existence value that is not exactly A/B/C/U (e.g. 'not tested (direct
     edge)') counts as 'not tested'; route_level is never counted."""
     records = PROVENANCE if records is None else records
-    out = {k: 0 for k in LEVELS + ("not tested",)}
+    out = {k: 0 for k in LEVELS + ("not tested", "contradicted")}
     for r in records.values():
-        out[r["existence"] if r["existence"] in LEVELS else "not tested"] += 1
+        if r["outcome"] == "contradicted":
+            out["contradicted"] += 1  # evidence against the edge, not support
+        else:
+            out[r["existence"] if r["existence"] in LEVELS else "not tested"] += 1
     return out
