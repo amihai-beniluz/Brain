@@ -2798,3 +2798,43 @@ Requested by the user after the lesion map (reviewer's proposal): no training, d
 * (d) Tract cut between 0 and the Amygdala cost (outside the band on both sides): "partial", nothing more.
 
 The intact, Amygdala and LC rows must reproduce the lesion map JSONs (expected exact; any gap is reported). Response rates and the keep/reverse, go/stop split are reported. No further conditions (e.g. clamping LC to its mean rate) without the user's decision.
+
+## Stage 1 closing diagnostic — Amygdala / LC chain check, reserve atlas seed 0 (automated; not yet reviewed)
+
+Descriptive only (n = 1, no training). Checkpoint `brain_sim/_runs/stage1/reserve/atlas_s0.pt`, trial seeds (9999, 123457), 1024 trials each. Tracts cut: Amygdala_L -> Locus_Coeruleus_L, Amygdala_R -> Locus_Coeruleus_R. Cost = intact − lesioned accuracy, points (seed A / seed B); "carried" = ≥ 8 at both seeds.
+
+| condition | tasks carried | DMS | Reversal | Stop cue |
+|---|---|---|---|---|
+| Amygdala | 3 | 9/11 | 36/33 | 14/14 |
+| LC | 3 | 9/11 | 35/31 | 15/14 |
+| Amygdala + LC | 3 | 9/11 | 36/32 | 14/14 |
+| tract cut Amygdala -> LC | 3 | 9/11 | 36/32 | 14/14 |
+
+Response rate (share of trials answered, seed A) on the tasks above:
+
+| condition | DMS | Reversal | Stop cue |
+|---|---|---|---|
+| intact | 100 | 100 | 100 |
+| Amygdala | 88 | 40 | 81 |
+| LC | 86 | 41 | 80 |
+| Amygdala + LC | 87 | 40 | 81 |
+| tract cut Amygdala -> LC | 87 | 41 | 81 |
+
+Per-condition accuracy, % (seed A / seed B):
+
+| condition | Reversal keep | Reversal reverse | Stop go | Stop stop | DMS |
+|---|---|---|---|---|---|
+| intact | 100/100 | 100/100 | 100/100 | 100/100 | 100/100 |
+| Amygdala | 100/100 | 33/34 | 81/82 | 100/100 | 91/89 |
+| LC | 100/100 | 34/38 | 80/82 | 100/100 | 90/89 |
+| Amygdala + LC | 100/100 | 33/36 | 81/82 | 100/100 | 91/89 |
+| tract cut Amygdala -> LC | 100/100 | 33/37 | 81/82 | 100/100 | 91/89 |
+
+Reproduction check against the lesion map (`atlas_s0_lesion_<seed>.json`), largest |accuracy difference| over all tasks:
+* seed 9999, intact: 0.000 points
+* seed 9999, Amygdala: 0.000 points
+* seed 9999, LC: 0.000 points
+* seed 123457, intact: 0.000 points
+* seed 123457, Amygdala: 0.000 points
+* seed 123457, LC: 0.000 points
+
