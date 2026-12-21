@@ -3614,3 +3614,28 @@ The reviewer returned "revise", with 4 blocking and 6 minor issues and no escala
 * **The subcortical plan is approved for batches 1–3, with amendments.** Plan and amendments: `brain_sim/STAGE3_SUBCORTICAL_PLAN.md`, committed and pushed before any grading.
 * **Batches 1–3 run in sequence.** The reviewer checks each, and work stops only if it escalates. Then one short report follows. Batch 4 waits for approval.
 * **Grading record:** `brain/provenance.py`, one record per connection with fields for source(s), species, method, what was read, existence/direction level, sign level, strength where available, flags and outcome.
+
+## Stage 3: subcortical batch 1 (dopamine), graded and reviewed (2026-12-22)
+
+Records are in `brain/provenance.py` (PROVENANCE, MISSING_PATHWAYS["batch1"]). The evidence is PubMed abstracts,
+quoted or paraphrased in `_S`. The reviewer asked for revisions in round 1 (8 issues, all fixed) and accepted in round 2.
+
+| connection | outcome | existence | sign level (Dale sign vs atlas) | strength | flags |
+|---|---|---|---|---|---|
+| Amygdala->VTA | supported | B (tier mapping) | C (-1 vs atlas +1) | none | re-sign proposal, single source |
+| Habenula->VTA | indirect via RMTg | not tested (route A) | B (+1 vs atlas -1) | none | doubtful route; 3 options at closure |
+| Putamen->SNc | supported | B | B | none | doubtful (target compartment) |
+| SNc->Caudate | supported | A | B | none | |
+| SNc->Putamen | supported | A | B | none | |
+| STN->SNc | supported | A | A | none | weak (mostly SNr) |
+| VTA->Nuc_Accumbens | supported | B (tier mapping) | B | none | |
+| VTA->PFC | supported | A (area 46 only) | A | none | minor, single source |
+| VTA->RF | supported | C (rodent only) | U | none | mapping judgement, single source |
+
+Rule applied from here on: rodent tracer evidence is B when primate data also exist. The C cap of
+amendment 3 applies only to the rodent-only fallback.
+
+Missing pathways (proposals only). Level-A add candidates: Nuc_Accumbens->SNc and Nuc_Accumbens->SNr
+(Lynd-Balta 1994a). Listings: Caudate->SNr B (the atlas striatonigral direct pathway comes only from Putamen),
+Caudate->SNc B, VTA->M1 "A, minor", VTA->Cingulate B, SNc->PFC C. VTA->OFC was dropped because area 12 is not
+described separately.
