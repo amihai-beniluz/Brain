@@ -3417,3 +3417,42 @@ The reviewer returned "revise", with 4 blocking and 6 minor issues and no escala
 * **Lock commit:** `d1bf38ca74076112058e4d600ff7705168818270`, pushed to `atlas-stage-3-validation` at 2026-12-21 23:56:13 +0200, before any connection data was downloaded.
 * `brain/area_map.py`: git blob `4a723e4ead99c18932f83ad93b97f72306e303fa`, sha256 `d2a1dbff9a6d5b7319956e17f9231b322a3618f614d2f9e4b6fdefa23529db49`.
 * **Date correction:** the user decision, the amendment and the revision sections were wrongly dated 2026-12-22. All of it happened on 2026-12-21, and the HANDOFF dates are now corrected. The same wrong date appears in comments in the locked `brain/area_map.py` (the module docstring and the SENSITIVITY_SET and DEFINITIONAL_EDGES comments). It is left unchanged so that the locked file stays identical; read it as 2026-12-21.
+
+## Stage 3 — connection data downloaded (2026-12-22, after the lock)
+
+* **core-nets.org (first route):** the site now shows only a login/registration page, so the dataset is behind an account. Registering needs the user's personal details, so it was not done.
+* **Fallback route: the Markov 2014 supplementary material from Europe PMC.**
+  - URL: https://www.ebi.ac.uk/europepmc/webservices/rest/PMC3862262/supplementaryFiles. The first attempt timed out partway through and was discarded.
+  - Completed download: 2026-12-22 00:09:12 EET, 44,506,465 bytes. That is about 13 minutes after the lock push (2026-12-21 23:56:13 +0200).
+  - Stored at `brain_sim/_runs/stage3/markov/supp_PMC3862262.zip` (gitignored), sha256 `087c5204344cf557fe143e258600044f2dde97312821d2f02c763be56c70b4fe`.
+  - It contains one data file, `supp_bhs270_bhs270supp_data.pdf` (156 pages), sha256 `821c3bb3771785bc1525ae58e7abdf5a26a24c80bd82c9e351d537ea4265377f`.
+* **The data source is Table S6 of the supplement,** "FLNe values and Bibliographic analysis" (pp. 17–61): "values (FLNe …) for all pathways are reported in Table S6" (p. 3). This is the published FLNe itself, so nothing has to be recomputed from counts. Pre-registration addition 3(a) named the "Supplementary Table 3 counts" as the fallback; the main text's "Supplementary Table 3" corresponds to the supplement's own numbering. Whether Table S6 gives values per injection or averaged is checked when it is first read, and rule 3(b) applies either way.
+* **Read so far:** only Table S2 (p. 10, cases and injection sites). No FLNe value has been read.
+* **Injected targets (Table S2):** 39 injections in 28 monkeys (plus M132 for the atlas), covering 29 areas:
+  - V1 ×5, V2 ×3, V4 ×2, 10 ×4;
+  - one injection each in TEO, 9/46d, F5, 8m, 7A, DP, 2, 5, 7B, STPr, STPi, STPc, PBr, TEpd, 24c, F1, F2, F7, ProM, 8l, 9/46v, 46d, 8B, MT and 7m.
+
+**Testable count (reviewer issue 13), computed from the locked table and the injected list only, before any FLNe.**
+* There are 24 core cortex-to-cortex connections (with Hippocampus = SUBICULUM): 20 same-side and 4 crossed. The crossed ones (PFC↔PFC, Parietal↔Parietal, SMA↔SMA, Temporal↔Temporal) cannot be tested by Markov.
+* **12 connections are testable, 11 of them with at least 3 pairs.** Testable pairs, primary version / sensitivity version:
+  - Temporal_Assoc→PFC 98/32
+  - Parietal_Assoc→PFC 70/32
+  - Cingulate→PFC 63/36
+  - PFC→Premotor_Ctx 40/24
+  - Aud_Cortex→Temporal_Assoc 15/6
+  - S1→Temporal_Assoc 15/6
+  - PFC→M1 10/6
+  - Premotor_Ctx→M1 5/5
+  - V1→Temporal_Assoc 5/2
+  - V1→Parietal_Assoc 4/2
+  - Broca→M1 3/3
+  - SMA→M1 2/2 (fewer than 3 pairs)
+* **Not testable, because no target area was injected:**
+  - Aud_Cortex→Wernicke, Wernicke→Broca (Tpt, PBc, 44 and 45 not injected);
+  - PFC→OFC, PFC→SMA (OFC areas, F3 and F6 not injected);
+  - Temporal_Assoc→Entorhinal_Ctx;
+  - Cingulate→Hippocampus, Entorhinal_Ctx→Hippocampus, Hippocampus→Entorhinal_Ctx (Hippocampus also falls under partial coverage).
+* No connection becomes untested in the sensitivity version.
+* The other 90 of the 114 core connections involve subcortical regions and are scored from the other sources.
+
+**Next:** scoring (work item 2). It starts by reading Table S6.
