@@ -2884,3 +2884,47 @@ ROADMAP.md was reordered on 2026-12-21 ("mechanisms before comparisons"). Stage 
 
 So in the Stage 1 closing: "interval → Stage 6 (cerebellum)" now reads **Stage 5 (timing mechanism)**; "Stage 4 (basal ganglia) a co-candidate" now reads **Stage 4 (dopamine / basal ganglia) or the basal-ganglia branch of Stage 5**. Stage 2 (time scale) is not opened; it stays closed until the user decides.
 
+## Stage 2 — PROPOSED (2026-12-21; time scale: what one model step represents)
+
+*Proposal only. Not approved, not pre-registered, nothing run. Needs the user's decision and a reviewer check before anything starts.*
+
+Branch `sim-stage-2-timescale`, created from master a494511. Stage 2 is open only to write this proposal.
+
+### Question
+- The model updates each unit with α = 0.3 per step (x ← 0.7x + 0.3·input). Adaptation uses β = 0.1. No step length in ms was ever fixed.
+- Goal: fix dt (ms per step) once, with sources, and record what every task epoch then means in seconds.
+- Default: no training. This is a definition plus checks on saved networks.
+
+### Three independent anchors, each with a source
+1. **Unit time constant.** Under the rate-model convention α = dt/τ, dt = 0.3·τ.
+   - τ ≈ 100 ms (synaptic/NMDA-dominated rate units: Wang 2002 Neuron 36:955; Yang et al. 2019 Nat. Neurosci. 22:297, τ = 100 ms) gives dt ≈ 30 ms.
+   - τ ≈ 10-30 ms (membrane time constant: McCormick et al. 1985 J. Neurophysiol. 54:782) gives dt ≈ 3-9 ms.
+2. **Measured network timescale.** Fit the autocorrelation decay of each region's activity in the saved Stage 1 networks (no training). Compare against the intrinsic timescales measured in monkey cortex, about 50-350 ms and rising up the hierarchy (Murray et al. 2014 Nat. Neurosci. 17:1661). The dt that maps model decays onto those values is anchor 2.
+3. **Task durations.** Convert our epochs (stimulus 6, delay 4-30 and 35-45, response 14, interval 4-12, reversal round 13 steps) to ms under candidate dt values.
+   - Compare with the paradigms they imitate: Yang's epoch lengths, monkey DMS delays of about 1-2 s, reaction times of about 200-400 ms, and interval reproduction at about 0.5-1.2 s (Jazayeri & Shadlen 2010 Nat. Neurosci. 13:1020).
+   - Every epoch figure above will be checked in the source papers before it goes into HANDOFF.
+- Adaptation as a cross-check: β = 0.1 means τ_a = 10 steps. Compare with spike-frequency adaptation of about 0.1 to several s (Benda & Herz 2003 Neural Comput. 15:2523).
+
+### How the choice is made (pre-registered in HANDOFF before any check runs)
+- If the three anchors overlap: take dt from that overlap, stated as one number with a range.
+- If they conflict: the user picks the anchor. The choice is labelled per CLAUDE.md, as a biological mechanism (with source) or as a convention.
+- Expected tension: at dt ≈ 30 ms the interval task is 0.12-0.36 s and the long delays are ≤ 1.35 s, shorter than the monkey paradigms. This is reported, not fixed here.
+
+### Outputs
+- One dt in ROADMAP and HANDOFF, plus a `dt_ms` field in the run metadata (an engineering change, no effect on dynamics).
+- A ms table for every task epoch, with a plausibility flag against its paradigm.
+- Consequences for later stages:
+  - Stage 5: is our interval sub-second (cerebellum) or supra-second (basal ganglia and frontal cortex)? (Buhusi & Meck 2005 Nat. Rev. Neurosci. 6:755)
+  - Stage 6: how many steps the BTSP window (about 2-4 s, Bittner 2017) spans, and what trial length that implies.
+
+### Not in Stage 2 unless you decide
+- Changing α, β or task step counts. Each would change the model or tasks, so it needs retraining and the shuffled-wiring and without-feature controls, ≥ 5 seeds.
+- Any training run.
+
+### Process
+- The reviewer checks this plan and the pre-registration first. Anchor 2 runs only after that (a free diagnostic, no training).
+- Commits go to the stage branch only. master is not touched without your approval.
+
+### Open for you
+- Is a definition-only stage acceptable, or should Stage 2 also retime the tasks to the chosen dt (a training stage)?
+- How many attempts are allowed for Stage 2, if any training is added?
