@@ -2928,3 +2928,54 @@ Branch `sim-stage-2-timescale`, created from master a494511. Stage 2 is open onl
 ### Open for you
 - Is a definition-only stage acceptable, or should Stage 2 also retime the tasks to the chosen dt (a training stage)?
 - How many attempts are allowed for Stage 2, if any training is added?
+
+## Stage 2 — user decisions (2026-12-21)
+
+1. **Stage 2 is definition only.** No retiming of tasks. The consequences (task epochs in ms, the mismatch with monkey paradigms, the BTSP window in steps, the compute cost of longer trials) are recorded for Stages 5 and 6 to act on, with their own controls.
+2. **No training runs in Stage 2.** The anchor-2 check on saved networks is allowed after the reviewer approves.
+3. Every citation and number is verified against the papers before the pre-registration is written.
+
+## Stage 2 — source verification (2026-12-21, before the pre-registration)
+
+Checked against the papers' own text (full text read: Yang and Wang from the PDFs, Murray and Bittner from the PMC author manuscripts). Items that could not be read are marked and are **not used in any decision rule**.
+
+* **Yang, Joglekar, Song, Newsome & Wang 2019, Nat. Neurosci. 22:297–306, doi 10.1038/s41593-018-0310-2.** Verified (Methods): "τ = 100 ms is the neuronal time constant. Real neurons typically have shorter time constants around 20 ms, here the 100 ms time constant mimics the slower synaptic dynamics on the basis of NMDA receptors" (citing Wang 2002); "α ≡ Δt/τ … We use a discretization step Δt = 20 ms" (so α = 0.2); recurrent noise σ_rec = 0.05. Epochs, in ms: Go stimulus U(500, 1500); RT Go U(500, 2500); Dly Go / Dly Anti delay U{200, 400, 800, 1600}; DM-family stimulus U{400, 800, 1600}; Dly DM family stimuli 300 each, delay U{200, 400, 800, 1600}; matching family delay U{200, 400, 800, 1600}. Results: memory held "throughout a delay period of up to 5 s (50 times the single-unit time constant)". Fixation and go-epoch durations were not found in the extracted text and are not used.
+* **Wang 2002, Neuron 36:955–968.** Verified: NMDA decay "τ_NMDA = 100 ms" (the longest synaptic time constant in the model; other receptor time constants "from a few to tens of milliseconds", AMPA τ_syn ≈ 1–3 ms in the discussion of integration); membrane time constants τ_m = C_m/g_L = 20 ms for excitatory cells and 10 ms for interneurons (model parameters).
+* **McCormick, Connors, Lighthall & Prince 1985, J. Neurophysiol. 54:782–806.** **Not verified** (publisher returns 403). Dropped from the plan; the membrane values come from Wang 2002 and Yang 2019 instead.
+* **Murray et al. 2014, Nat. Neurosci. 17:1661–1663, doi 10.1038/nn.3862.** Verified: "Within each dataset, the intrinsic timescales differed across areas, in the range of 50–350 ms"; sensory shorter, parietal intermediate, prefrontal longer, "ACC consistently showing the longest timescale"; OFC departs from the anatomical hierarchy. Method: spike-count autocorrelation across trials (Pearson R between time bins, mean-subtracted), bins Δ = 50 ms, fit R(kΔ) = A[exp(−kΔ/τ) + B] by least squares starting at the lag of maximum decrease, population-level fit, foreperiod (fixation) epoch only, foreperiods ≥ 500 ms. **Per-area τ values are only in Fig. 1d and were not read**; only the 50–350 ms range and the ordering are used.
+* **Jazayeri & Shadlen 2010, Nat. Neurosci. 13:1020–1026, doi 10.1038/nn.2590.** Verified: Ready-Set-Go time reproduction, sample intervals from discrete uniform priors, "Short", "Intermediate", "Long" partially overlapping. **Interval ranges not verified verbatim** (Methods not readable here; a secondary summary gives 494–847, 671–1023, 847–1200 ms, 11 values each, 6 human subjects). Reported as unverified; not used in a rule.
+* **Benda & Herz 2003, Neural Comput. 15:2523–2564.** Citation verified; **adaptation time-constant ranges not verified** (server down; Scholarpedia certificate expired). The adaptation cross-check reports τ_a in ms without a biological comparison.
+* **Buhusi & Meck 2005, Nat. Rev. Neurosci. 6:755–765, doi 10.1038/nrn1764.** Verified (key points): interval timing depends on the striatum but not the cerebellum; the cerebellum is usually charged with millisecond timing and the basal ganglia with interval timing.
+* **Bittner, Milstein, Grienberger, Romani & Magee 2017, Science 357:1033–1036.** Verified: slices τ_b = 1.31 ± 0.22 s (n = 42), τ_f = 0.69 ± 0.11 s (n = 20); potentiation significant for nearly 4 s backward and more than 2 s forward; in vivo kernel rise ~3 s, decay ~2 s. (The ROADMAP's BTSP numbers match.)
+
+## Stage 2 — pre-registration (2026-12-21; definition only, no training)
+
+**Question.** What duration does one model step represent? The model integrates with α = 0.3 per step (`model.py`, x ← 0.7x + 0.3·input) and adaptation with β = 0.1; no dt was fixed.
+
+**Anchor 1 — unit time constant (α = dt/τ, Yang 2019 convention).** τ = 100 ms (the NMDA-like synaptic convention Yang uses for this model class, after Wang 2002) gives **dt = 30 ms**. τ = 10–20 ms (membrane, Wang 2002 model values; Yang's "around 20 ms") gives dt = 3–6 ms. The membrane reading is reported but not preferred: rate units that integrate synaptic input follow the slow synaptic time constant (Yang's stated reason); this is a convention, labelled as such.
+
+**Anchor 3 — task durations matched to the paradigms the battery imitates (Yang 2019).** dt such that our epochs equal Yang's: delays 4–30 steps ↔ 200–1600 ms gives dt = 50–53 ms; Dly DM stimuli 6 steps ↔ 300 ms gives 50 ms. Band: **50–53 ms.** (Our tasks were not built to Yang's ms values; this band says what dt would make them coincide.)
+
+**Anchor 2 — measured network timescale vs Murray 2014 (the only check that runs; no training).**
+* Checkpoints: `_runs/stage1/reserve/atlas_s0.pt` and `pm_s0.pt` (descriptive, n = 1 each).
+* Probe: a foreperiod as in Murray — fixation input on, no stimulus, input noise 0.1 and model noise 0.05 as in evaluation; 512 trials, 80 steps; the first 20 steps are discarded as onset transient. Seed 4242.
+* Statistic: for each region, each unit's rate; across-trial Pearson R between steps i and j (mean-subtracted across trials per step), averaged over units and pairs at lag k (bin = 1 step); population fit R(k) = A[exp(−k/τ) + B] from the lag of maximum decrease, as in Murray. Regions with no across-trial variance, or whose fit fails or gives τ outside [0.5, 60] steps, are listed as "no estimate".
+* Murray areas present in the atlas: PFC (LPFC), OFC, Cingulate (ACC), Parietal_Assoc (LIP), S1. V1 is reported alongside as the visual-sensory reference (Murray's visual sensory area is MT, not in the atlas).
+* Anchor-2 band: dt_lo = 50 ms / τ_min, dt_hi = 350 ms / τ_max (in steps), over those mapped regions that have an estimate. If dt_lo > dt_hi the band is empty and is reported as "no single dt maps the model's range onto Murray's". The ordering (sensory < parietal < prefrontal, cingulate longest) is reported descriptively.
+
+**Decision rule (fixed now).**
+* Each anchor gives a band: anchor 1 = {30 ms} (NMDA convention), anchor 3 = [50, 53] ms, anchor 2 = [dt_lo, dt_hi].
+* If all non-empty bands share a value, after widening each by ×/÷ 1.25 (allowing for 20 % rounding of epoch lengths and Murray's ±20 % bin check): dt = the geometric mean of the overlap, reported with the overlap as its range.
+* Otherwise: no automatic choice. The anchors and their bands go to the user, who picks one; the choice is labelled per CLAUDE.md (a convention, or a biological mechanism with its source).
+* Anchors 1 and 3 already disagree (30 vs 50–53 ms; 53/30 = 1.77 > 1.25² = 1.56). Unless anchor 2 changes nothing, the expected outcome is a user choice.
+
+**Recorded consequences (computed for the chosen dt; shown here for 30 and 50 ms).**
+* Task epochs: delay 4–30 steps = 120–900 ms (30 ms) / 200–1500 ms (50 ms), vs Yang 200–1600 ms; held-out delays 35–45 = 1.05–1.35 s / 1.75–2.25 s; stimulus 6 steps = 180 / 300 ms; response window 14 steps = 420 / 700 ms; interval 4–12 steps = 120–360 / 200–600 ms; reversal round 13 steps = 390 / 650 ms; longest trial 64 steps = 1.9 / 3.2 s.
+* Interval: sub-second under both. Under Buhusi & Meck's division this sits on the cerebellar (millisecond) side at 30 ms and near the boundary at 50 ms; Stage 5 decides with its own controls.
+* Adaptation: τ_a = 1/β = 10 steps = 300 / 500 ms (no verified biological comparison).
+* BTSP (Bittner 2017, in vivo kernel ~3 s before + ~2 s after = ~5 s): 167 steps at 30 ms, 100 steps at 50 ms, vs the current longest trial of 64. A Stage-6 trial must span at least that.
+* Compute: BPTT time and memory scale linearly with trial length T. Stage 1 trained at 1.34 s/step with T ≤ 64 (24,000 steps ≈ 8.9 h per seed). A 167-step trial would cost about 2.6× (≈ 3.5 s/step, ≈ 23 h per seed for 24,000 steps on this machine); 100 steps about 1.6× (≈ 14 h). Retiming Yang's epochs exactly at 30 ms (delays up to 53 steps, stimuli up to 83) would lengthen trials similarly. Estimates; not measured.
+
+**Outputs.** The chosen dt written into ROADMAP (Stage 2 line) and here; a `dt_ms` field added to run metadata (engineering change; no effect on dynamics; tests updated). Nothing else in the model or tasks changes.
+
+**Not in Stage 2.** No change to α, β or task step counts; no training. One attempt: if anchor 2 cannot be estimated, the decision uses anchors 1 and 3 only.
