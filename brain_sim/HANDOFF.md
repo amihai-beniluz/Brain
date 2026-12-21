@@ -2786,3 +2786,15 @@ Interval: intact accuracy 30.3% / 31.3%; groups carrying it: MGB (auditory relay
 
 Interval behaviour is a fixed-latency answer, not timing (D3), so these six groups carry that fixed-latency answer, not interval reproduction. Five of the six drive interval to about 0 %; Premotor + SMA (cost 19/24) leaves about 7-11 %.
 
+
+## Stage 1 closing diagnostic — Amygdala / LC chain check: pre-registration (written before the run)
+
+Requested by the user after the lesion map (reviewer's proposal): no training, descriptive, n = 1. Checkpoint `brain_sim/_runs/stage1/reserve/atlas_s0.pt`, trial seeds 9999 and 123457, 1024 trials, trained delays. Conditions: intact, Amygdala (L+R), LC (L+R), Amygdala + LC, and the tract cut (`W_tract` set to zero on Amygdala_L → LC_L and Amygdala_R → LC_R only; both regions stay active, Amygdala keeps its outputs to Nuc_Accumbens, PAG and VTA). Script `brain_sim/scripts/stage1_amyg_lc.py`.
+
+**"Same cost" means within ±5 points at both seeds** (the noise band used elsewhere in this file), on every task carried by Amygdala or LC in the lesion map (DMS, Reversal, Stop cue). Readings, fixed now:
+* (a) Tract cut ≈ Amygdala ≈ LC ≈ combined: the Amygdala credit runs through the Amygdala → LC tract. Annotated as one chain; the lesion-map table keeps 12.
+* (b) Tract cut costs about 0 (< 5 points) while combined ≈ LC: "one chain" is not supported. The Amygdala cost would come from its other outputs, or from removing LC's varying (not resting) input, since LC keeps bias, recurrence and noise after the cut.
+* (c) Combined exceeds either alone by more than 5 points: partly separate contributions; keep 12.
+* (d) Tract cut between 0 and the Amygdala cost (outside the band on both sides): "partial", nothing more.
+
+The intact, Amygdala and LC rows must reproduce the lesion map JSONs (expected exact; any gap is reported). Response rates and the keep/reverse, go/stop split are reported. No further conditions (e.g. clamping LC to its mean rate) without the user's decision.
