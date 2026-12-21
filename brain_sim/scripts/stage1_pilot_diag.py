@@ -267,7 +267,20 @@ def d6_only():
     json.dump(res, open(outp, "w"), indent=1)
 
 
+def d3_only():
+    """D3 (interval timing) on one checkpoint: d3 <ckpt> <out.json>."""
+    ckpt, outp = sys.argv[2], sys.argv[3]
+    torch.manual_seed(SEED)
+    model, _ = load_checkpoint(ckpt)
+    model.eval()
+    res = {"ckpt": ckpt, "seed": SEED, "D3_interval": d3(
+        model, Battery(BatteryTiming()), torch.Generator().manual_seed(SEED))}
+    json.dump(res, open(outp, "w"), indent=1, default=str)
+
+
 def main():
+    if sys.argv[1] == "d3":
+        return d3_only()
     if sys.argv[1] == "d6":
         return d6_only()
     if sys.argv[1] == "extra":
