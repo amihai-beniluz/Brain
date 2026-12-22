@@ -2871,8 +2871,11 @@ Reproduction check against the lesion map (`atlas_s0_lesion_<seed>.json`), large
 **Correction (2026-12-22, from a Stage 4 no-training check):** VTA was silent in the trained Stage 1 network
 (`brain_sim/_runs/stage4/silent_regions.txt`):
 - VTA: mean rate 0.0000 in both the atlas and the path-matched reserve networks;
-- SNc: ≤ 9 % of units active;
-- also silent: GPe, GPi_R and Thal_VA_L (atlas); GPe, STN_L and Thal_VA_L (path-matched).
+- SNc: 9 % and 6 % of units active in the atlas network (not flagged in the path-matched one);
+- also silent: GPe (both sides), GPi_R and Thal_VA_L in the atlas network; GPe (both sides), GPi_L (9 % active),
+  STN_L and Thal_VA in the path-matched network.
+- The striatum was active, but every target it projects to (GPe, GPi, SNr) was silent or nearly so. So its lack of
+  contribution was not a test either.
 
 So the dopamine projections, gain terms of the form `1 + tanh(W·r_VTA)`, did nothing. Stage 1's finding that VTA and
 the basal ganglia made no contribution was **not a test of dopamine or of basal ganglia function**. The original
@@ -4593,7 +4596,6 @@ checkpoints load unchanged).
 - **Level, set before training** (`brain_sim/_runs/stage4/tonic_check.py`, `tonic_check.txt`):
   - The rule, written first: pick the smallest level in {0, 0.25, 0.5, 1, 2} at which the mean VTA, SNc_L and SNc_R
     rates are all ≥ 0.2 on battery trials. Untrained v2, seeds 0-2, with the training noise on.
-  - Without noise, VTA reads 0.18 at level 0. The noise silences it, so noise-on is the relevant case.
   - Rates by level: 0 → 0.00 / 0.00; 0.25 → 0.03 / 0.03; 0.5 → 0.18 / 0.10; **1.0 → 0.45 / 0.28** (VTA / SNc).
     **Chosen: 1.0.**
 - **Both error signs move the rate.** δ = +0.5 and −0.5 were injected for one step (g = 1). The mean rate change over
@@ -4624,12 +4626,42 @@ output nuclei, GPe, GPi and SNr, are silent on both sides in every seed checked.
 - the basal ganglia output to Thal_VA/MD;
 - choice through the basal ganglia, which is what the lesion bar tests.
 
-The striatum (Caudate, Putamen, NAc) is active. The cause is likely the same as for VTA: these nuclei receive mostly
-inhibition (striatum, GPe), and their excitatory input (STN) is weak at initialisation.
+The striatum (Caudate, Putamen, NAc) is active.
 
-In the brain, GPe, GPi and SNr fire tonically at high rates even at rest, and striatal input pauses them (DeLong 1971,
-J Neurophysiol 34:414; to verify before citing). A tonic drive to GPe/GPi/SNr would be type 1. The user approved a tonic
-drive only for VTA/SNc, so this needs a user decision. No pilot was started.
+**Cause** (a no-training check after review, `brain_sim/_runs/stage4/cause_check.py` and `.txt`, seed 0):
+- Each output nucleus gets three striatal inhibitory tracts, about −1.1 to −1.5 each, so −3.5 to −4.1 in all. Its
+  state sits at x ≈ −3.4 to −4.1.
+- The STN input is excitatory, so feed-forward centring removes its mean: the raw +0.8 to +0.9 becomes 0.
+- STN ×3 changes nothing, because the centring still removes the mean. Switching the centring off for STN→GP/SNr
+  alone also changes nothing, because +0.9 against −3.6 is too little.
+- **So this is structural** (type 2, an artifact of our method). Every excitatory input is zero-mean, so any region
+  driven mainly by inhibition sits below the rectifier floor. The same is likely for VTA, Dentate,
+  Interposed_Fastigial and Raphe, and so likely again in Stage 5 (the cerebellar nuclei).
+
+In the brain, GPe, GPi and SNr fire tonically at high rates, and striatal input pauses them. All sources below are to
+verify before citing:
+- GPe and GPi: DeLong 1971, J Neurophysiol 34:414.
+- SNr: Hikosaka & Wurtz 1983, J Neurophysiol 49:1230.
+- Autonomous pacemaking: Nambu & Llinás 1994 for GP; Atherton & Bevan 2005 for SNr.
+
+A tonic drive to GPe/GPi/SNr would be type 1. The user approved one only for VTA/SNc, so this needs a user decision.
+No pilot was started.
+
+**Reviewer (escalate): stopping was correct.** Points recorded for the next revision:
+- Re-set the VTA level after any GP/SNr drive. GPi→Habenula is +1 and would inhibit VTA through it.
+- Add Thal_VA/VL/MD to the "needed for Stage 4" list.
+- Check the regions again on the trained trunk at the branch point (≥ 0.2, the silent criteria, the sign test), and
+  stop if they fail. The bias is learnable.
+- Define the dopamine lesion with respect to the rule: the rule uses the scalar δ, not the VTA rate.
+- Fix the sign check: record g = 1 as the preset, or redo it at the chosen g. Use δ up to ±0.8 and a 3-7 step pulse.
+- (a): use the network's own session SD at test. A true 5-point effect passes about 50 % of the time per seed, so with
+  all 7 seeds required, an effect needs about 7 points to pass reliably. The bar is unchanged; this is for the user.
+- (b): input noise also varies the choice.
+- (c): rename "ideal" to "greedy Bayesian observer (approximate)" and widen the Q grid.
+- Fixed now: the tonic drive is saved in and restored from checkpoints, with a test.
+- Fixed now: the Stage 1 correction wording.
+- Fixed now: the tonic rows of the silent check are saved (`silent_tonic.py`).
+- Dropped: the "0.18 without noise" figure has no saved file.
 
 **Pre-registration additions (a)-(f)** (added; bars unchanged):
 - **(a) Test sessions.**

@@ -53,9 +53,10 @@ HALFWAY_FROM = 200
 NEVER = 12_000
 
 
-def make_model(sim: SimGraph, seed: int, adaptation: bool = True) -> BrainRNN:
+def make_model(sim: SimGraph, seed: int, adaptation: bool = True,
+               tonic: Optional[Dict[str, float]] = None) -> BrainRNN:
     return BrainRNN(sim, seed=seed, adaptation=adaptation, n_classes=N_CLASSES,
-                    n_visual=N_VISUAL, n_auditory=N_AUDITORY)
+                    n_visual=N_VISUAL, n_auditory=N_AUDITORY, tonic=tonic)
 
 
 def wiring(seed: int, pathmatched: bool, sim: Optional[SimGraph] = None) -> SimGraph:

@@ -88,6 +88,8 @@ def save_checkpoint(path: str, model: BrainRNN, seed: int, meta: Dict) -> None:
         "adaptation": bool(model.adaptation),
         "n_classes": model.readout.out_features,
         "io": {"n_visual": model.n_visual, "n_auditory": model.n_auditory},
+        # Fixed tonic drive (Stage 4); absent or empty in earlier checkpoints.
+        "tonic": dict(getattr(model, "tonic_levels", {})),
         "regions": list(model.sim.regions),
         "wiring": _wiring_of(model.sim),
         # Atlas version and fingerprints (Stage 3); reuse the run's own record if present.
@@ -142,6 +144,7 @@ def load_checkpoint(path: str, sim: Optional[SimGraph] = None):
                      noise=ckpt["noise"], n_classes=ckpt.get("n_classes", N_CLASSES),
                      seed=ckpt["seed"],
                      adaptation=bool(ckpt.get("adaptation", False)),
+                     tonic=ckpt.get("tonic") or None,
                      **({"n_visual": io["n_visual"], "n_auditory": io["n_auditory"]}
                         if io else {}))
     model.load_state_dict(ckpt["state_dict"])

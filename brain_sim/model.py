@@ -122,7 +122,8 @@ class BrainRNN(nn.Module):
         # current to named regions, never learned. Type 1: dopamine neurons fire
         # tonically and pause on reward omission (Schultz 1997, Science 275:1593),
         # so a reward error can move their rate both ways. Not persistent in the
-        # state dict, so older checkpoints load unchanged; recorded in metadata.
+        # state dict, so older checkpoints load unchanged; save_checkpoint stores
+        # the levels under "tonic" and load_checkpoint restores them.
         self.tonic_levels = dict(tonic or {})
         t = torch.zeros(self.n_regions, units)
         for r, level in self.tonic_levels.items():

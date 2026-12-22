@@ -112,3 +112,19 @@ def test_v0_checkpoints_still_load(name):
         pytest.skip(f"{name} not on this machine (runs are gitignored)")
     model, ckpt = load_checkpoint(path)
     assert model.sim.graph.graph["atlas_version"] == 0
+
+
+# ── Stage 4 tonic drive: kept through a checkpoint; step_input cleared by callers ──
+def test_tonic_drive_round_trips_through_a_checkpoint(sim, tmp_path):
+    import torch
+    from brain_sim.run import load_checkpoint, save_checkpoint
+    from brain_sim.stage1 import make_model
+    levels = {"VTA": 1.0, "SNc_L": 1.0, "SNc_R": 1.0}
+    m = make_model(sim, 0, tonic=levels)
+    assert float(m.tonic[sim.idx("VTA")].mean()) == 1.0 and float(m.tonic[sim.idx("M1_L")].abs().sum()) == 0.0
+    assert "tonic" not in m.state_dict()
+    path = str(tmp_path / "t.pt")
+    save_checkpoint(path, m, 0, {"atlas": atlas_identity(sim)})
+    m2, ckpt = load_checkpoint(path)
+    assert ckpt["tonic"] == levels and torch.equal(m2.tonic, m.tonic)
+    assert m2.step_input is None
