@@ -943,7 +943,7 @@ PROVENANCE.update({
     "SNr->Thal_MD|same": dict(
         outcome="supported", existence="B", sign_level="C", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
         sources=_src("Ilinsky1985", "Pare1990"), flags=['added in atlas v1 (user decision 2026-12-22)', '1 abstract (existence)', 'closes the PFC loop'],
-        note='SN -> MDmc, MDmf, MDpc, MDdc (SN compartment not named, B). No other basal ganglia route back to PFC exists in the atlas. Sign as SNr->Thal_VA (C).'),
+        note='SN -> MDmc, MDmf, MDpc, MDdc (SN compartment not named, B). No other basal ganglia–thalamus–PFC route exists in the atlas (the NAc->Habenula->VTA->PFC dopamine route is not thalamic). Sign as SNr->Thal_VA (C).'),
     "Inf_Olive->Vermis|mid": dict(
         outcome="supported", existence="B", sign_level="U", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
         sources=_src("Brodal1981"), flags=['added in atlas v1 (user decision 2026-12-22)', '1 abstract', 'side: n/a (midline)'],

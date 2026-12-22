@@ -3904,7 +3904,7 @@ fingerprints, and edge tooltips now show the Stage 3 evidence level.
 Added (16 connections, 32 directed edges; sources in `brain/provenance.py`):
 - D1: PFC->Caudate, PFC->Putamen, OFC->Caudate, OFC->Nuc_Accumbens, Premotor_Ctx->Putamen, SMA->Putamen (+1, glutamate).
 - D2: Caudate->SNr (-1), STN->GPe (+1), GPe->GPi (-1), SMA->STN (+1), Nuc_Accumbens->SNr (-1), Nuc_Accumbens->GPe (-1),
-  and SNr->Thal_MD (-1). The check asked for first: no other basal ganglia route back to PFC exists (GPi and SNr reach
+  and SNr->Thal_MD (-1). The check asked for first: no other basal ganglia–thalamus–PFC route exists (GPi and SNr reach
   only Thal_VA, which projects to M1 and SMA). So SNr->Thal_MD was added.
 - D6 pairs: Inf_Olive->Vermis (+1), Vermis->Interposed_Fastigial (-1), OFC->Nuc_Basalis (+1).
 
