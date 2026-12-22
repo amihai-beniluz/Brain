@@ -3995,11 +3995,12 @@ Removed, recorded as **no source found, not disproved** (10 connections, 20 dire
 - Pre-registered order: v1 with vs without dopamine first. If dopamine misses its bar, stop before the other two arms.
 
 
-## Stage 4 — pre-registration (DRAFT, revision 1, 2026-12-22; branch `stage-4-dopamine` from master 0b6f9c5; nothing trained)
+## Stage 4 — pre-registration (DRAFT, revision 2, 2026-12-22; branch `stage-4-dopamine` from master 0b6f9c5; nothing trained)
 
 **Status:**
 - Draft. The reviewer **escalated** it to the user. Its seed bar (5 of 7) relaxes ROADMAP's "every seed must pass".
-- Revision 1 applies the reviewer's other points.
+- Revisions 1 and 2 apply the reviewer's other points (two review rounds). Revision 2 changes: multi-trial gradient windows,
+  the training loss, shorter training sessions, the lesion rule, and the bar history.
 - Items marked **[user]** need a decision before any training. Nothing here is fixed until the user approves it.
 
 **Question.** Does a dopamine-gated three-factor rule in the basal ganglia do measurable work, on top of backprop,
@@ -4089,7 +4090,10 @@ striatal-input blocks, with one update per trial. Reported descriptively, with n
    - The contingency reverses without a cue after 40 trials. A session has 4 blocks (3 reversals).
    - The state carries over between trials within a session; the network is reset between sessions.
    - Scoring: choice accuracy over trials 11-40 after each reversal.
-   - Test size: 64 sessions per seed (192 reversals, 5,760 scored trials). Binomial SE per seed is about 0.6 points.
+   - Scored window: the 7 response steps, of which the last 3 are scored, as in the battery's response rule.
+  - Test size: 64 sessions per seed (192 reversals, 5,760 scored trials). Trials within a session are correlated, so
+    the binomial error (0.6 points) understates the noise. The error will be estimated from session-to-session spread
+    in the Q-learner simulation, before the margin is fixed.
    - Neuroscience: probabilistic reversal with no cue at reversal is standard in monkeys (Costa et al. 2016, Neuron;
      to verify). Animals learn from outcomes within a session, without a reset between trials.
    - Correction: Clarke et al. 2011 (J Neurosci 31:4290) showed that caudate dopamine depletion impairs **deterministic**
@@ -4097,12 +4101,12 @@ striatal-input blocks, with one update per trial. Reported descriptively, with n
 3. **Action choice: restless two-armed bandit.** Reward probabilities drift as bounded random walks.
    - Scoring: the fraction of choices of the currently better arm, relative to chance (0.5) and to an ideal observer.
    - Neuroscience:
-     - the restless-bandit design is Daw et al. 2006, Nature 441:876 (to verify);
+     - the restless-bandit design is Daw et al. 2006, Nature 441:876 (humans, four arms; ours uses two arms);
      - striatal action values were shown in a fixed-probability block bandit (Samejima et al. 2005, Science 310:1337).
 
 **Baselines, computed before training (no network; allowed as a diagnostic).** On the exact `prob_reversal` and
 bandit tasks:
-- a Q-learner with its learning rate and temperature fitted for the best score;
+- a Q-learner, with its learning rate and temperature fitted on separate sessions from those it is scored on;
 - an ideal observer;
 - chance.
 
@@ -4117,13 +4121,19 @@ The bars below are stated relative to these baselines.
   - A3 rule-on beats A3 rule-off **and** A3 δ-shuffled by ≥ 5 points on `prob_reversal`;
   - A3 rule-on beats A2 (matched seed) by ≥ 5 points;
   - A3 rule-on reaches ≥ 50 % of the way from chance to the Q-learner's score.
-  - The 5 points are about 8 SE per seed, well above noise.
+  - The margins are provisional until the session-level error is computed from the Q-learner simulation.
+  - **Bar history, so it is visible:**
+    - first draft: +10 points over A2, and a mean ≥ 75 %, at 5 of 7 seeds;
+    - revision 1 and 2: +5 points over rule-off, δ-shuffled and A2, and ≥ 50 % of the way from chance to the
+      Q-learner, at all 7 seeds. If the Q-learner scores 75-80 %, the second condition means about 62-65 %.
+    - The user chooses after seeing the Q-learner's number.
 - **Lesion bar (A3).** Silencing Caudate+Putamen+NAc in the test phase:
-  - cuts **both** `prob_reversal` and bandit accuracy by ≥ 15 points;
+  - cuts **both** `prob_reversal` and bandit accuracy by ≥ 50 % of their distance above chance (a relative drop avoids a
+    ceiling problem when a score is near chance);
   - while Stage 1 battery memory (match accuracy, delays 4-30) drops by ≤ 5 points;
   - in all 7 seeds.
-  - The same lesion on A2 is reported. If A2 shows the same choice deficit, the effect is credited to the wiring and
-    not to dopamine, and the result says so.
+  - **and** A3's deficit exceeds A2's under the same lesion by ≥ 10 points on `prob_reversal`. If not, the lesion bar
+    **fails**: the choice deficit belongs to the wiring, not to dopamine.
   - A dopamine lesion (δ = 0) is part (b) above.
 - **Bandit:** no bar of its own beyond the lesion bar. It is reported relative to chance, the Q-learner and the ideal
   observer.
@@ -4135,12 +4145,25 @@ The bars below are stated relative to these baselines.
 - The Stage 1 battery at the reserve recipe: 24,000 steps, shaping over 8,000.
 - Multi-trial sessions are a new regime:
   - sessions are mixed into a fraction of the batches;
-  - backprop through time is cut off at trial boundaries (truncated BPTT; type 2, method artifact). The recurrent state
-    still carries over.
-  - The timing check (below) shows that a full 800-step session without truncation costs 26 s and 4.8 GB per pass.
-    Seven such runs would not fit in 16 GB, so truncation is needed.
-- The session fraction and the number of attempts are to be fixed in advance. Proposal: 25 % session batches; 1
-  attempt plus 1 reserve.
+  - backprop through time is cut off in **windows of 4 trials**, about 48 steps, moved one trial at a time. Each window
+    includes the previous trials' feedback, so A2 can learn to store an outcome and use it at the next choice (as in
+    Wang et al. 2018). Truncation is type 2, a method artifact. The recurrent state carries over across windows.
+  - A full untruncated 800-step session costs 26 s and 4.8 GB per pass (timing check), so untruncated sessions do not
+    fit seven parallel runs.
+- **Trial and session lengths.** A `prob_reversal` or bandit trial is 12 steps: 2 fixation, 3 stimulus, 7 response,
+  with feedback on the last response step.
+  - **Test sessions:** 4 blocks × 40 trials = 160 trials (1,920 steps).
+  - **Training sessions (proposal, for cost):** 2 blocks × 20 trials, with one reversal (480 steps). Cost scales
+    linearly with steps (timing check), so a training session costs about 7.5 battery batches.
+- **Training loss for session tasks [user].** Proposal: cross-entropy toward the currently better option on every
+  trial. Type 3, engineering.
+  - It gives every arm, A2 included, a teaching signal that animals do not get; animals learn from reward alone.
+  - V is trained on the reward actually received (squared error), so δ stays reward-based.
+  - Alternative: a reward-based loss (policy gradient) for all arms. It is closer to the animal case, but slower and
+    noisier to train.
+- **Session fraction and attempts [user].** Proposal: 10 % session batches; 1 attempt plus 1 reserve.
+  - At 10 %, training costs about 1.65× the battery alone.
+  - At 25 % with full-length 160-trial sessions it would be about 8×: weeks per arm.
 
 **Open items to settle in this pre-registration:**
 - **D5** (Amygdala->LC and Amygdala->VTA sign: kept +1, marked disputed). Proposal: keep +1 for Stage 4. LC is not
@@ -4152,7 +4175,7 @@ The bars below are stated relative to these baselines.
   - At initialisation, with a visual stimulus on, an auditory change at absolute trial step 10 first reaches M1 at
     absolute step 14 in the atlas and at steps 14-18 in the seven shuffles. That is a delay of 4 and 4-8 steps.
   - Battery response windows are 7 unscored plus 7 scored steps, so a delay of up to 8 steps can eat into the scored
-    window. Reversal rounds score only 2 steps.
+    window. Battery reversal rounds score only 2 steps, and `prob_reversal` scores the last 3 of its 7 response steps.
   - So before A3 vs A4 is read, the same latency measurement will be run on the trained A3 and A4 checkpoints (no
     training). If a seed's latency exceeds the unscored window, that is reported next to its score.
 - **Precedents for the new design elements** (CLAUDE.md):
@@ -4178,17 +4201,21 @@ The bars below are stated relative to these baselines.
 
 - **Under contention:** 7 concurrent v1 processes at 2 threads each ran at **5.3 s/step each** (all seven: 5.28-5.33).
   That is 4.8× slower than a single process; the machine gives about 1.3 steps/s in total.
+- **At 1 thread each**, 7 processes ran at **4.88 s/step** (4.83-4.91), 8 % faster. Use 1 thread per run.
+- **Cost is linear in sequence length:** 16.0, 16.2 and 16.7 ms per time step at T = 64, 128 and 256 (1 process).
 - **Mixed and all-max-delay batches** time the same, because the battery pads every batch to T = 64.
 - **Multi-trial session**, one process: T = 400 took 10.5 s and T = 800 took 26.2 s per forward+backward pass, with
   4.8 GB peak memory. Untruncated sessions are not feasible for 7 parallel runs.
 
-**Extrapolation** (a **lower bound**: battery batches only):
-- 24,000 steps × 5.3 s ≈ 35 h for 7 seeds of one arm run in parallel.
-- Add a few percent for clipping, Adam and evaluations (48 evaluations of 256 trials × 23 tasks).
-- **A2 + A3 ≈ 3 days; all four arms ≈ 6 days.**
-- Not included:
-  - the session batches. With truncated BPTT, their cost per step should be close to a battery step per trial
-    segment, but it is unmeasured;
-  - the batched plastic product inside the forward pass (the per-trial weights);
-  - the pilot on seed 7.
-- A realistic total is probably 1.3-2× the lower bound. The design has to be fixed before this can be measured.
+**Extrapolation** (revision 2, at 1 thread per run):
+- **Battery only (lower bound):** 24,000 steps × 4.88 s ≈ 33 h for 7 seeds of one arm in parallel.
+- **With the proposed sessions** (10 % of batches, each 2 × 20 trials ≈ 7.5 battery batches): ×1.65, so **about 54 h
+  per arm**.
+  - A2 + A3 **≈ 4.5 days**; all four arms **≈ 9 days**, plus a few percent for Adam, clipping and evaluations.
+- **The alternative is not affordable:** 25 % of batches with full 160-trial sessions is about 8×, roughly 11 days per
+  arm.
+- **Not included:**
+  - the per-trial plastic product inside the forward pass. The trace bookkeeping is about 4 %; the plastic product is
+    unmeasured;
+  - the pilot on seed 7;
+  - test-phase evaluation (64 sessions × 1,920 steps, forward only, per seed and test condition).
