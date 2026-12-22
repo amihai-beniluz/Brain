@@ -110,3 +110,31 @@ def test_tonic_levels_and_lesion_restores_tonic(small, monkeypatch):
     S.evaluate_sessions(model, vh, 2, 5, S.RuleConfig(), task="prob_reversal", lesion=("VTA", "SNc_L", "SNc_R"))
     assert seen == {"tonic_vta": 0.0, "mask": 0.0}
     assert torch.equal(model.tonic, before) and model.lesioned == []
+
+
+def test_scrambled_feedback_is_a_within_session_permutation_of_the_yoke(small, monkeypatch):
+    sim, model, vh = small
+    monkeypatch.setattr(S, "N_TRIALS", 6)
+    monkeypatch.setattr(S, "MIN_BLOCK", 2)
+    sess = S.make_sessions(4, 9)
+    yoke = torch.tensor([[1, 0, 0, 1, 1, 0], [0, 0, 0, 0, 0, 1], [1, 1, 1, 1, 1, 1], [0, 1, 0, 1, 0, 1]]).float()
+    torch.manual_seed(0)
+    r = S.run_sessions(model, vh, sess, S.RuleConfig(scramble=True), noise_seed=2, yoke=yoke)
+    assert torch.equal(r["rewards"].sort(1).values, yoke.sort(1).values)
+    with pytest.raises(ValueError):
+        S.run_sessions(model, vh, sess, S.RuleConfig(scramble=True), noise_seed=2)
+
+
+def test_seed_bars():
+    def arm(on, off=None, sh=None, scr=0.5, les=0.5, band=0.7, band_les=0.55, bat=0.99, bat_les=0.97):
+        d = {"on": {"reversal": on, "bandit": band}, "scramble": {"reversal": scr, "bandit": 0.5},
+             "lesion_striatum": {"reversal": les, "bandit": band_les},
+             "battery_intact": bat, "battery_lesion_striatum": bat_les}
+        if off is not None:
+            d["off"] = {"reversal": off, "bandit": band}
+            d["shuffle"] = {"reversal": sh, "bandit": band}
+        return d
+    good = S.seed_bars(arm(0.75, 0.65, 0.66, les=0.55), arm(0.66, les=0.64))
+    assert good["dopamine"]["pass"] and good["lesion"]["pass"] and good["validity"]["pass"]
+    bad = S.seed_bars(arm(0.75, 0.72, 0.66, scr=0.6), arm(0.66))
+    assert not bad["dopamine"]["pass"] and not bad["validity"]["pass"]

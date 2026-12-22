@@ -28,7 +28,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .battery import (ALL_TASKS, CH_FIX, N_AUDITORY as N_AUD_BATTERY, N_CLASSES,
+from .battery import (ALL_TASKS, CH_FIX, MATCH_FAMILY, N_AUDITORY as N_AUD_BATTERY, N_CLASSES,
                       N_VISUAL as N_VIS_BATTERY, Battery, BatteryTiming, ring)
 from .core import atlas_identity, build_sim_graph, shuffle_sim_graph
 from .model import DT_MS, BrainRNN
@@ -286,13 +286,19 @@ class RuleConfig:
     on: bool = False
     eta: float = 0.0
     delta_mode: str = "true"        # "true" | "shuffle" (delta from a random trial's sign/size) | "none"
-    scramble: bool = False          # reward input and delta from permuted outcomes
+    scramble: bool = False          # yoked feedback: see run_sessions(yoke=...)
 
 
 def run_sessions(model: BrainRNN, vhead: ValueHead, sessions: Sequence[Session], rule: RuleConfig,
-                 noise_seed: int, train: bool = False, plastic: Optional[List[int]] = None) -> Dict:
+                 noise_seed: int, train: bool = False, plastic: Optional[List[int]] = None,
+                 yoke: Optional[torch.Tensor] = None) -> Dict:
     """
-    Run a batch of sessions step by step. With ``train`` the session loss is
+    Run a batch of sessions step by step. Scrambled feedback (``rule.scramble``,
+    user decision 2026-12-22): the reward input and delta come from ``yoke`` (B, 30),
+    the outcomes the same network received on the same sessions in the intact
+    condition, in a random within-session order. So reward is independent of the
+    current choice and of the hidden correct option, at an exactly matched rate
+    (a yoked-control / contingency-degradation design). With ``train`` the session loss is
     backpropagated in 4-trial windows (gradients accumulate; the caller steps the
     optimizer). Returns choices, rewards, deltas and the loss parts.
     """
@@ -323,7 +329,10 @@ def run_sessions(model: BrainRNN, vhead: ValueHead, sessions: Sequence[Session],
     choices = torch.zeros(B, N_TRIALS, dtype=torch.long)
     rewards = torch.zeros(B, N_TRIALS)
     deltas = torch.zeros(B, N_TRIALS)
-    scr_perm = [torch.randperm(N_TRIALS, generator=noise_gen) for _ in range(B)] if rule.scramble else None
+    if rule.scramble and (yoke is None or tuple(yoke.shape) != (B, N_TRIALS)):
+        raise ValueError("scrambled feedback needs yoke (B, N_TRIALS) from the intact condition")
+    scr_perm = torch.stack([torch.randperm(N_TRIALS, generator=noise_gen) for _ in range(B)]) \
+        if rule.scramble else None
     ce_sum = 0.0
     v_sum = 0.0
     window_loss = x.new_zeros(())
@@ -372,13 +381,8 @@ def run_sessions(model: BrainRNN, vhead: ValueHead, sessions: Sequence[Session],
                     rew = (u < p_ch).float()
                     rewards[:, trial] = rew
                     if rule.scramble:
-                        # outcome seen = the outcome of a permuted trial (filled after the fact
-                        # is impossible online), so use the permuted trial's draw against the
-                        # chosen option's probability at that trial.
-                        pt = torch.stack([perm[trial] for perm in scr_perm])
-                        u2 = torch.stack([ss.uniforms[int(q)] for ss, q in zip(sessions, pt)])
-                        p2 = torch.stack([ss.p[int(q), c] for ss, q, c in zip(sessions, pt, choice.tolist())])
-                        r_t = (u2 < p2).float()
+                        r_t = yoke[torch.arange(B), scr_perm[:, trial]].float()
+                        rewards[:, trial] = r_t          # what the network actually received
                     else:
                         r_t = rew
                     feats = vhead.features(r)
@@ -450,8 +454,13 @@ def score(sessions: Sequence[Session], choices: torch.Tensor) -> Dict[str, float
 
 @torch.no_grad()
 def evaluate_sessions(model, vhead, n: int, seed: int, rule: RuleConfig, batch: int = 128,
-                      task: Optional[str] = None, lesion: Sequence[str] = ()) -> Dict:
-    """n sessions per task (or of ``task``), same sessions for every arm (seeded)."""
+                      task: Optional[str] = None, lesion: Sequence[str] = (),
+                      yoke: Optional[Dict[str, torch.Tensor]] = None) -> Dict:
+    """
+    n sessions per task (or of ``task``), same sessions for every arm (seeded).
+    ``out["_rewards"][task]`` is the (n, 30) outcome tensor, the yoke for a later
+    scrambled-feedback run of the same network (``yoke=``).
+    """
     tasks = [task] if task else ["prob_reversal", "bandit"]
     saved_tonic = model.tonic.clone()
     rng = torch.get_rng_state()
@@ -463,14 +472,19 @@ def evaluate_sessions(model, vhead, n: int, seed: int, rule: RuleConfig, batch: 
         for r in lesion:            # a silenced region also loses its tonic drive
             model.tonic[model.sim.idx(r)] = 0.0
     try:
-        out = {}
+        out = {"_rewards": {}}
         for ti, t in enumerate(tasks):
             S = make_sessions(n, seed + 7919 * ti, task=t)
-            ch = []
+            ch, rw = [], []
             for i in range(0, n, batch):
                 part = S[i:i + batch]
                 torch.manual_seed(seed + 31 * i + ti)          # same network noise for every arm
-                ch.append(run_sessions(model, vhead, part, rule, noise_seed=seed + 31 * i + ti)["choices"])
+                y = yoke[t][i:i + batch] if rule.scramble else None
+                res = run_sessions(model, vhead, part, rule, noise_seed=seed + 31 * i + ti, yoke=y)
+                ch.append(res["choices"])
+                rw.append(res["rewards"])
+            out["_rewards"][t] = torch.cat(rw)
+            out["reward_rate_" + t] = float(out["_rewards"][t].mean())
             out.update({k: v for k, v in score(S, torch.cat(ch)).items()
                         if (t == "prob_reversal") == k.startswith("reversal")})
         return out
@@ -655,6 +669,7 @@ def train(seed: int, out_dir: str, *, wiring: str = "v2", levels: Optional[Dict[
                 print(f"  {tag} step {step}/{end} {row} ", flush=True)
         if step in eval_at:
             ev = evaluate_sessions(model, vhead, n_valid, VALID_SEED, rule)
+            ev.pop("_rewards")
             with open(log_path, "a") as fh:
                 fh.write(json.dumps({"step": step, "kind": "valid", **ev}) + "\n")
             print(f"[valid] {tag} step {step}: {ev}", flush=True)
@@ -743,6 +758,143 @@ def pilot_summary(d: str, eta0: float) -> Dict:
     return out
 
 
+# ── main-run tests and bars ──────────────────────────────────────────────────
+STRIATUM_LESION = ("Caudate_L", "Caudate_R", "Putamen_L", "Putamen_R", "Nuc_Accumbens_L", "Nuc_Accumbens_R")
+DOPAMINE_LESION = ("VTA", "SNc_L", "SNc_R")
+MAP_LESIONS = {"lesion_habenula": ("Habenula_L", "Habenula_R"), "lesion_gpi": ("GPi_L", "GPi_R"),
+               "lesion_amygdala": ("Amygdala_L", "Amygdala_R"),
+               "lesion_hippocampus": ("Hippocampus_L", "Hippocampus_R")}
+N_TEST = 2048 if not DRY else 8
+
+
+def conditions_for(eta: float, descriptive_map: bool = False) -> Dict[str, Tuple[RuleConfig, Tuple[str, ...]]]:
+    """Test conditions (pre-registration revision 4): name -> (rule, lesion)."""
+    on = RuleConfig(on=eta > 0, eta=eta)
+    c = {"on": (on, ())}
+    if eta > 0:
+        c["off"] = (RuleConfig(on=False), ())
+        c["shuffle"] = (RuleConfig(on=True, eta=eta, delta_mode="shuffle"), ())
+    c["scramble"] = (RuleConfig(on=on.on, eta=eta, scramble=True), ())
+    c["lesion_striatum"] = (on, STRIATUM_LESION)
+    c["lesion_dopamine"] = (on, DOPAMINE_LESION)
+    if descriptive_map:
+        c.update({k: (on, v) for k, v in MAP_LESIONS.items()})
+    return c
+
+
+def match_battery(model, lesion: Sequence[str] = ()) -> float:
+    """Battery score for the lesion bar: match family at the trained delays (4-30)."""
+    if lesion:
+        model.lesion(*lesion)
+    try:
+        res = evaluate_battery(PaddedModel(model), trials=512, tasks=MATCH_FAMILY)
+        return sum(res[t]["acc"] for t in MATCH_FAMILY) / len(MATCH_FAMILY)
+    finally:
+        model.heal()
+
+
+def run_tests(state: str, out: str, eta: float, n: int = N_TEST, descriptive_map: bool = False) -> Dict:
+    """All conditions on TEST_SEED sessions (the same for every arm). Resumable per condition."""
+    model, vhead, meta, st = load(state)
+    res = json.load(open(out)) if os.path.exists(out) else {}
+    res.update({"state": state, "step": st["step"], "eta": eta, "arm": meta["arm"], "seed": meta["seed"],
+                "n_sessions_per_task": n})
+    yoke_path = out + ".yoke.pt"
+    for name, (rule, lesion) in conditions_for(eta, descriptive_map).items():
+        if name in res:
+            continue
+        t0 = time.time()
+        yoke = torch.load(yoke_path) if rule.scramble else None
+        ev = evaluate_sessions(model, vhead, n, TEST_SEED, rule, lesion=lesion, yoke=yoke)
+        rw = ev.pop("_rewards")
+        if name == "on":
+            torch.save(rw, yoke_path)
+        ev["sec"] = round(time.time() - t0, 1)
+        res[name] = ev
+        with open(out + ".tmp", "w") as fh:
+            json.dump(res, fh, indent=1, default=float)
+        os.replace(out + ".tmp", out)
+        print(f"[test] {meta['arm']} s{meta['seed']} {name}: {ev}", flush=True)
+    for key, lesion in (("battery_intact", ()), ("battery_lesion_striatum", STRIATUM_LESION)):
+        if key not in res:
+            res[key] = match_battery(model, lesion)
+            with open(out + ".tmp", "w") as fh:
+                json.dump(res, fh, indent=1, default=float)
+            os.replace(out + ".tmp", out)
+    return res
+
+
+def seed_bars(a3: Dict, a2: Dict) -> Dict:
+    """Pre-registered bars for one seed (revision 4; margins user-fixed)."""
+    r = lambda d, c, k="reversal": d[c][k]
+    on = r(a3, "on")
+    dopa = {"vs_off": on - r(a3, "off"), "vs_shuffle": on - r(a3, "shuffle"), "vs_A2": on - r(a2, "on"),
+            "A3_on": on}
+    dopa["pass"] = min(dopa["vs_off"], dopa["vs_shuffle"], dopa["vs_A2"]) >= 0.05 and on >= 0.63
+    les = {}
+    for task, key in (("reversal", "reversal"), ("bandit", "bandit")):
+        above = r(a3, "on", key) - 0.5
+        cut = r(a3, "on", key) - r(a3, "lesion_striatum", key)
+        les[task] = {"above_chance": above, "cut": cut, "pass": above > 0 and cut >= 0.5 * above}
+    les["battery_drop"] = a3["battery_intact"] - a3["battery_lesion_striatum"]
+    d3 = r(a3, "on") - r(a3, "lesion_striatum")
+    d2 = r(a2, "on") - r(a2, "lesion_striatum")
+    les["A3_minus_A2_deficit"] = d3 - d2
+    les["pass"] = les["reversal"]["pass"] and les["bandit"]["pass"] and les["battery_drop"] <= 0.05 \
+        and les["A3_minus_A2_deficit"] >= 0.05
+    valid = {"A3_scramble": r(a3, "scramble"), "A2_scramble": r(a2, "scramble")}
+    valid["pass"] = valid["A3_scramble"] <= 0.55 and valid["A2_scramble"] <= 0.55
+    return {"dopamine": dopa, "lesion": les, "validity": valid,
+            "A2_on": r(a2, "on"), "A2_at_least_063": r(a2, "on") >= 0.63}
+
+
+def main_summary(d: str, seeds: Sequence[int]) -> Dict:
+    per, missing = {}, []
+    for sd in seeds:
+        f3, f2 = os.path.join(d, f"s{sd}", "test_A3.json"), os.path.join(d, f"s{sd}", "test_A2.json")
+        try:
+            per[sd] = seed_bars(json.load(open(f3)), json.load(open(f2)))
+        except (FileNotFoundError, KeyError):
+            missing.append(sd)
+    k = lambda bar: sum(per[s][bar]["pass"] for s in per)
+    return {"seeds": per, "missing": missing,
+            "pass_rate": {b: f"{k(b)}/{len(seeds)}" for b in ("dopamine", "lesion", "validity")},
+            "stage4_pass": not missing and all(per[s][b]["pass"] for s in per
+                                               for b in ("dopamine", "lesion", "validity"))}
+
+
+# ── timing benchmark under main-run contention ───────────────────────────────
+def bench(state: str, eta: float) -> Dict:
+    import resource
+    model, vhead, meta, st = load(state)
+    params = list(model.parameters()) + list(vhead.parameters())
+    bat = Battery(BatteryTiming())
+    g = torch.Generator().manual_seed(0)
+    out = {}
+    t = []
+    for i in range(3):
+        b = pad_battery(bat.sample(RECIPE["batch_size"], generator=g))
+        t0 = time.time()
+        trial_loss(model(b.visual, b.auditory), b)["loss"].backward()
+        t.append(time.time() - t0)
+    out["battery_step"] = sorted(t)[1]
+    for key, rule in (("session_on", RuleConfig(on=True, eta=eta)), ("session_off", RuleConfig(on=False))):
+        S = make_sessions(SESSIONS_PER_BATCH, 5)
+        t0 = time.time()
+        run_sessions(model, vhead, S, rule, noise_seed=6, train=True)
+        out[key] = time.time() - t0
+    model.zero_grad(set_to_none=True)
+    with torch.no_grad():
+        for key, rule in (("eval_on_per_session", RuleConfig(on=True, eta=eta)),
+                          ("eval_off_per_session", RuleConfig(on=False))):
+            S = make_sessions(128, 7, task="prob_reversal")      # the evaluation batch size
+            t0 = time.time()
+            run_sessions(model, vhead, S, rule, noise_seed=8)
+            out[key] = (time.time() - t0) / 128
+    out["max_rss_gb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2 ** 30
+    return out
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="python -m brain_sim.stage4")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -769,10 +921,34 @@ def main(argv=None):
     v.add_argument("--out", required=True)
     v.add_argument("--n", type=int, default=512)
     v.add_argument("--eta", type=float, default=0.0)
+    tt = sub.add_parser("test")
+    tt.add_argument("--state", required=True)
+    tt.add_argument("--out", required=True)
+    tt.add_argument("--eta", type=float, default=0.0)
+    tt.add_argument("--n", type=int, default=N_TEST)
+    tt.add_argument("--map", action="store_true")
+    bn = sub.add_parser("bench")
+    bn.add_argument("--state", required=True)
+    bn.add_argument("--eta", type=float, required=True)
+    bn.add_argument("--out", required=True)
+    ms = sub.add_parser("main-summary")
+    ms.add_argument("--dir", required=True)
+    ms.add_argument("--seeds", type=int, nargs="+", default=list(range(7)))
     ps = sub.add_parser("pilot-summary")
     ps.add_argument("--dir", required=True)
     ps.add_argument("--eta0", type=float, required=True)
     a = p.parse_args(argv)
+    if a.cmd == "test":
+        run_tests(a.state, a.out, a.eta, a.n, a.map)
+        return
+    if a.cmd == "bench":
+        r = bench(a.state, a.eta)
+        json.dump(r, open(a.out, "w"))
+        print(json.dumps(r))
+        return
+    if a.cmd == "main-summary":
+        print(json.dumps(main_summary(a.dir, a.seeds), indent=1, default=float))
+        return
     if a.cmd == "pilot-summary":
         print(json.dumps(pilot_summary(a.dir, a.eta0), indent=1, default=float))
         return
@@ -790,6 +966,7 @@ def main(argv=None):
         res = measure_eta0(model, vhead)
     else:
         res = evaluate_sessions(model, vhead, a.n, VALID_SEED, RuleConfig(on=a.eta > 0, eta=a.eta))
+        res.pop("_rewards")
         res.update({"step": st["step"], "eta": a.eta, "battery_mean": battery_mean(model)})
     with open(a.out, "w") as fh:
         json.dump(res, fh, indent=1, default=float)

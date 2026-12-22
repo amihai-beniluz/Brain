@@ -4992,3 +4992,82 @@ region whose mean drive is inhibitory sits below the rectifier floor unless it h
   - The rules are applied as preregistered.
 - **(3) The sign test is stronger than the real signal.** It uses a 5-step pulse, but training injects δ for 1 step
   at g = 1. The rule reads δ directly, so the pilot is unaffected. Recorded.
+
+## Stage 4 — user decisions during the pilot, amendment, and main-run code (2026-12-22, before any branch result)
+
+The pilot (seed 7) started at 13:17 on commit fdf946c; its trunk was still running when this was written. This
+section was written and committed **before any branch result existed**.
+
+**Safety.**
+- The pilot imports code from the main working tree (`brain_sim` is not installed as a package). That tree stays at
+  fdf946c and is not edited while the pilot runs, so its later branches load fdf946c.
+- All new work is in a separate worktree (`../Brain-stage4-main`, branch `stage-4-main-run`).
+- The main run will run from a pinned checkout of the reviewed commit, separate from the worktree where the drafts
+  are edited.
+
+**Decision A1: scrambled feedback (main run only; the bar stays ≤ 55 %).**
+- Reward is delivered independently of the choice and of the hidden correct option, at a matched rate.
+- Implementation: a yoked control. The reward input, and the δ computed from it, are the outcomes the same network
+  received on the same test sessions in the intact condition ("on"), in a random order within each session.
+  - So the reward rate is exactly matched, and reward carries no information about the current choice or the current
+    correct option.
+  - This follows contingency-degradation designs, in which reward comes at a matched rate but independently of the
+    response.
+
+**Amendment A2 to the enough-sessions criterion (dated 2026-12-22, before any branch result).**
+- The preregistered criterion stays.
+- If "enough sessions" is the **only** failed condition, the same gain is computed over an equal-length window that
+  ends before the learning-rate drop.
+  - The drop begins at step 23,000. The window is 1,600 steps long, so it runs from 21,400 to 23,000.
+  - The gain is measured on the same 2,048 validation sessions per task.
+  - If that gain is below 2 points, the condition counts as met. Both numbers are reported.
+  - The ≥ 0.63 part still uses the score at step 24,000.
+- If the needed checkpoints don't exist, stop.
+  - A watcher copies the pilot A2 state at steps 21,000 and 23,000 (the pilot saves every 500 steps).
+  - Step 21,400 is rebuilt from the 21,000 copy by deterministic replay. Resume is bit-identical in tests at the same
+    thread count.
+- Also reported: each A3 branch's battery score against the A2 branch's, since both went through the same drop.
+
+**Decision A3: automatic start of the main run** (A2 + A3, seeds 0-6), by
+`brain_sim/scripts/stage4_after_pilot.py`, only if ALL of these hold:
+1. η was chosen by the preregistered rule, with the battery within 2 points of the trunk.
+2. "Enough sessions" is met, including by the amendment.
+3. Checks b (no Stage 4 region silent) and c (dopamine sign test) pass on the trunk and at the end of training, for A2
+   and for the chosen A3. Check a (the chain) is reported.
+   - Note: the running pilot's driver (fdf946c) stops on any of a, b or c at the post-trunk check, which is stricter.
+4. A3 beats A2 on reversal, on the same 512 validation sessions. This is a futility check, not evidence.
+5. The estimated time for A2 + A3 is ≤ 5 days.
+   - The estimate comes from a benchmark of the real workload under main-run contention: 7 processes at 1 thread each,
+     covering a battery step, session batches with the rule on and off, and per-session evaluation cost.
+   - It sums the phases: trunk, A3 branch, A2 branch, and the tests.
+   - The job queue overlaps the phases, so this is an upper bound. It excludes the descriptive lesion map.
+
+Otherwise it stops and writes the reason to `pilot/gate.json`. No bar or design choice is changed based on the pilot.
+
+**Main run** (`brain_sim/scripts/stage4_main.py`): a job queue under caffeinate, 7 slots at 1 thread each (fewer if
+the benchmark's memory needs it).
+- Per seed: trunk → post-trunk check → A3 and A2 branches → end-of-training checks → tests.
+- Stop rule: if any check finds a Stage 4 region silent (b) or the sign test fails (c), it touches the STOP file
+  (trainings save their state), ends its test jobs and exits.
+- It is resumable, and the STOP file stops it cleanly.
+- **Tests:** 2,048 sessions per task, `TEST_SEED`, the same for both arms.
+  - A3: on, off, δ-shuffle, scrambled feedback, Caudate+Putamen+NAc lesion, dopamine lesion (VTA/SNc silenced, tonic
+    drive removed, δ removed from the rule).
+  - A2: on, scrambled feedback, the two lesions.
+  - Plus the battery (match family, delays 4-30), intact and with the striatal lesion.
+  - The descriptive lesion map (Habenula, GPi, Amygdala, Hippocampus) runs afterwards, with `--map`.
+- **Bars:** `stage4.seed_bars` codes them per seed, and `main_summary` writes the pass rates.
+  - Dopamine: A3 on ≥ off, δ-shuffle and A2 + 5 points each, and ≥ 0.63.
+  - Lesion: ≥ 50 % of the distance above chance on both tasks, battery drop ≤ 5 points, A3 deficit − A2 deficit ≥ 5
+    points (on reversal).
+  - Validity: scrambled feedback ≤ 0.55 in both arms.
+- **Not in the automatic run:** the descriptive reference "A2 with online gradient steps under a reward-only loss".
+  It is descriptive, has no bar, and is not yet implemented. It will be proposed separately after the main run.
+
+**A5: was the striatal bias kept? No.**
+- Version A has no striatal bias. At rest the striatum is at 0.676 (94 % of units active), and its response to a +0.5
+  input is 0.046, on untrained v2, seeds 0-2 and 7.
+- The bias was dropped because at bias −2 Putamen is silent in all four seeds, which breaks user decision 6. At that
+  bias the striatum rests at 0.10, with a response of 0.122.
+- The bias is the first candidate for attempt 2. The pilot's post-trunk check reports the trained striatum's rest and
+  response.
