@@ -3994,3 +3994,100 @@ Removed, recorded as **no source found, not disproved** (10 connections, 20 dire
 - 7 seeds.
 - Pre-registered order: v1 with vs without dopamine first. If dopamine misses its bar, stop before the other two arms.
 
+
+## Stage 4 — pre-registration (DRAFT, 2026-12-22; branch `stage-4-dopamine` from master 0b6f9c5; nothing trained)
+
+Status: draft for the user's decisions. Items marked **[user]** need a decision before any training. Nothing here is
+fixed until the user approves it.
+
+**Question.** Does a dopamine-gated three-factor rule in the basal ganglia do measurable work, on top of backprop,
+on the corrected wiring (atlas v1)? Measurable work means two things. True reversal improves when the rule is on. A
+basal ganglia lesion hurts choice, not memory. (ROADMAP Stage 4.)
+
+**Arms** (user decision D7), 7 seeds each (0-6), fixed now. Every seed is reported.
+
+| arm | wiring | learning |
+|---|---|---|
+| A1 | original (atlas v0, `build_sim_graph(version=0)`) | backprop |
+| A2 | corrected (atlas v1) | backprop |
+| A3 | corrected (atlas v1) | backprop + dopamine rule |
+| A4 | path-matched shuffle of v1, seeds 0-6 (`brain_sim/_runs/stage3/pathmatched_v1_seeds0-6.json`) | backprop + dopamine rule |
+
+- A2 against A3 isolates the mechanism; it is the without-feature control.
+- A1 against A2 isolates the wiring.
+- A3 against A4 asks whether the brain's wiring helps the mechanism; it is the shuffled-wiring control.
+
+**Order and stop rule (pre-registered, user decision).**
+1. A2 and A3 run first, 7 seeds each.
+2. If A3 misses the dopamine bar (below), stop. A1 and A4 are not run, and the result is recorded as "dopamine did no
+   measurable work on this design".
+3. Only if A3 passes do A1 and A4 run.
+
+**The dopamine rule (proposal) [user].**
+- **Where:** plasticity on the glutamatergic inputs to Caudate, Putamen and Nuc_Accumbens. That is 13 core
+  connections per side, 26 blocks of 32×32 weights: from PFC, OFC, Premotor, SMA, M1, Amygdala and Hippocampus.
+- **Rule:** each synapse keeps an eligibility trace, `e ← λe + post·preᵀ`. A scalar reward-prediction error δ then
+  changes the weight by `ΔW = η·δ·e`. Sign is preserved, as for every block: excitatory weights stay ≥ 0.
+- **When it runs:** during training, backprop trains all weights and the rule adds its updates to the striatal-input
+  blocks. In the reversal test, backprop is **off** and only the rule is on. So within-session reversal in A3/A4 can use
+  synaptic change, while A2 can only use its recurrent dynamics (learned during training). This is what makes
+  "dopamine does work" measurable.
+- **Biological basis (type 1):**
+  - Corticostriatal LTP needs dopamine (Reynolds, Hyland & Wickens 2001, Nature 413:67).
+  - Dopamine is effective only in a window of about 0.3-2 s after pre/post pairing, i.e. an eligibility trace
+    (Yagishita et al. 2014, Science 345:1616).
+  - D1 and D2 neurons change in opposite directions (Shen et al. 2008, Science 321:848).
+  - Dopamine neurons signal reward-prediction error (Schultz, Dayan & Montague 1997, Science 275:1593).
+- **Simplification (type 2, method artifact):** one sign for all striatal output. The model has no D1/D2 split, so
+  go/no-go pathways exist only as GPi (direct) against GPe/STN (indirect) wiring.
+- **D3, the source of δ [user].** The user leans to (i): δ = r − V, where V is a learned value readout from striatal
+  activity. It is delivered as an external scalar, labelled **engineering (type 3)**: the VTA/SNc node activity is not
+  used. (ii), δ computed in the circuit, is a later step; it would need NAc->SNc, Caudate->SNc and the GPi->Habenula
+  decision.
+- **Fixed in advance [user]:** λ, η and the trace length. Proposal: λ such that the trace lasts about 1 s (≈ 33 steps of
+  30 ms, Stage 2), and η from a short pilot on seed 0 only. The pilot is excluded from scoring and needs the user's
+  approval.
+
+**Tasks (proposal) [user].**
+1. **The Stage 1 battery, unchanged.** It shows that memory is kept, so lesion effects can be separated into choice
+   against memory.
+2. **True reversal** (two-choice). Two stimuli; one is rewarded with p = 0.8. The contingency reverses without a cue,
+   after a block of 40 trials. Scoring: accuracy over trials 11-40 after each reversal, in the test phase with backprop
+   off.
+   - Neuroscience: probabilistic reversal in monkeys and marmosets has no cue at reversal; animals learn from outcomes.
+     Dopamine depletion in the caudate impairs it (Clarke et al. 2011, J Neurosci 31:4290).
+   - Multi-trial sessions are new to this model: the network state carries over between trials within a block, as it
+     does for animals within a session.
+3. **Action choice** (two-armed bandit with drifting reward probabilities). Scoring: the fraction of choices of the
+   better arm.
+   - Neuroscience: striatal neurons encode action values in a free-choice bandit (Samejima et al. 2005, Science
+     310:1337).
+
+**Bars (proposal, fixed before training) [user].**
+- **Dopamine bar (decides the stop rule):** on matched seeds, A3's reversal accuracy is ≥ 10 points above A2's in
+  ≥ 5 of 7 seeds, and A3's mean is ≥ 75 %.
+- **Lesion bar (A3):** silencing Caudate+Putamen+NAc in the test phase cuts reversal or bandit accuracy by ≥ 15
+  points, while Stage 1 battery memory (match accuracy, delays 4-30) drops by ≤ 5 points, in ≥ 5 of 7 seeds. A dopamine
+  lesion (δ = 0, rule off) is reported alongside.
+- **Wiring comparisons (A1 vs A2, A3 vs A4):** the effect is reported with seed-level spread; there is no pass/fail
+  bar. Stage 0 showed that wiring effects are small, so this is descriptive unless the user fixes a bar.
+- **The gap to backprop alone** is reported as A3 − A2 on every task (ROADMAP).
+
+**Training recipe [user].** The Stage 1 reserve recipe (24,000 steps, shaping over 8,000), with the two new tasks
+mixed in. The number of approved attempts is to be fixed in advance (ROADMAP open question); proposal: 1 attempt plus
+1 reserve.
+
+**Open items to settle in this pre-registration:**
+- **D5:** Amygdala->LC and Amygdala->VTA sign, kept +1 and marked disputed. Proposal: keep +1 for Stage 4. LC is not
+  measured here, and with D3 (i) VTA activity does not carry δ. Revisit if D3 moves to (ii).
+- **GPi->Habenula:** add as +1 (sign level B from physiology) and remove NAc->Habenula? This changes atlas v1 into v2,
+  with new fingerprints and shuffles. Proposal: decide together with D3. It only matters for (ii).
+- **CM/PF node** (thalamostriatal input): not added. Proposal: leave it for a later version, recorded as a known gap.
+- **Latency finding (Stage 3 closure).** At initialisation, with a visual stimulus on, the auditory change reaches M1
+  at step 14 in the atlas and at steps 14-18 in the seven shuffles.
+  - The bars above score accuracy, not reaction time, so this does not bias them directly.
+  - Response windows are long (> 4 steps) in every task.
+  - A3 vs A4 differences will also be checked on the subset of trials with long response windows.
+
+**Timing check** (allowed by the user; no training). One timed training step per arm, run after this draft's review;
+results below.
