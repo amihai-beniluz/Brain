@@ -4219,3 +4219,25 @@ The bars below are stated relative to these baselines.
     unmeasured;
   - the pilot on seed 7;
   - test-phase evaluation (64 sessions × 1,920 steps, forward only, per seed and test condition).
+
+**Reviewer, round 3 on revision 2 (2026-12-22): escalate.**
+- The seed rule is the user's decision.
+- The draft is not approvable as written. It was not revised further tonight (the two-round limit). Open points:
+  1. **Gradient windows.** Windows "moved one trial at a time" overlap, which makes session cost about 4×. The ×1.65
+     estimate holds only for **non-overlapping** 4-trial windows with the boundary just before a feedback step.
+     Proposal: non-overlapping windows. Otherwise the estimate is about 3.9× the battery alone, about 5.4 days per arm.
+  2. **Training and test sessions differ.**
+     - Training sessions (one reversal, always at trial 20) differ from test sessions (three reversals every 40
+       trials). A2 could learn the timing instead of learning from outcomes, which would flatter A3.
+     - Proposal: randomise training block lengths (10-40 trials) and the number of reversals (1-3) within the
+       480-step cap.
+     - Report the first reversal and later reversals separately.
+  3. **Trace length against trial length.**
+     - The trace lasts about 33 steps, but a trial is 12 steps. So a δ also credits trials k−1 (weight 0.70) and k−2
+       (weight 0.48).
+     - Decide before the pilot, one of:
+       - reset the trace after each δ (type 3);
+       - a trace of about one trial, with the departure from Yagishita stated;
+       - longer trials, at extra compute cost.
+  4. **The choice step.** The choice that decides the outcome must be read before the feedback input.
+- Still to clear before approval: the "to verify" citations (Wang 2018, Costa 2016).
