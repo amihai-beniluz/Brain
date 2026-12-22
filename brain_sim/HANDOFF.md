@@ -4410,3 +4410,158 @@ plus about 10 % for Adam, clipping, evaluation and the per-trial plastic product
 | separate runs | about 5.1 days | about 10.2 days |
 
 The pilot adds about 1 day.
+
+## Stage 4 — reviewer round on revision 3 (2026-12-22): escalate; fixes applied in revision 4
+
+The reviewer escalated four points to the user:
+- The bandit and the dopamine-system lesion had been silently dropped. Revision 4 **restores** both, as ROADMAP
+  requires; only the user can drop them.
+- The lesion-bar margin conflicted with the dopamine bar.
+- Phase 2 uses a 30 % session share under the shared trunk.
+- A new finding from a diagnostic run after the review (no training, `brain_sim/_runs/stage4/vta_baseline.txt`):
+  **VTA is silent**. Its mean rate is 0.0000 at v2 initialisation and also in the trained Stage 1 reserve network (v0).
+  SNc is near silent (≤ 6 % of units active).
+  - So negative δ cannot be represented without a change.
+  - It also means the dopamine gain projections (`1 + tanh(W·r)`) were inert in Stages 0-1.
+
+All other review points are applied in revision 4.
+
+**Artefacts** (`brain_sim/_runs/stage4/`, gitignored):
+- `qbase.py` and `baselines.txt`;
+- `stage4_timing.py`, `bscale.py` and the timing outputs;
+- `plastic_timing.py` and `plastic_timing_7par.txt`: the plastic product plus window bookkeeping adds 9.5 s per
+  session batch under 7-way contention;
+- `vta_baseline.txt`.
+
+## Stage 4 — pre-registration, revision 4 (2026-12-22; for the user's approval; supersedes revision 3)
+
+**Hypothesis.** A dopamine-gated three-factor rule on corticostriatal synapses does measurable work on top of backprop.
+It improves uncued probabilistic reversal and action choice, and a basal ganglia lesion then hurts choice but not
+memory.
+
+**Arms**
+
+| arm | wiring | learning |
+|---|---|---|
+| A1 | atlas v0 | backprop |
+| A2 | atlas v2 | backprop |
+| A3 | atlas v2 | backprop + rule |
+| A4 | path-matched shuffle of v2 | backprop + rule |
+
+- Seeds 0-6; seed 7 is for the pilot only.
+- **Order:** A2 and A3 first. If A3 misses the dopamine bar, stop.
+- **Attempts:** 2. Attempt 2 is triggered by any failed bar; its fix needs user approval and uses the same seeds 0-6.
+
+**Tasks.** In both tasks the choice is an action: a saccade to the left or right target. The options are visual
+cues whose sides vary at random. Reward is an input channel; there is no copy of the choice. The choice is held about
+21 steps until reward. That works against A2; Wang et al. 2018 gave their network its previous action.
+1. **`prob_reversal`.**
+   - Rewards p = 0.8 / 0.2. A session has 30 trials with 0, 1 or 2 reversals at random trials (blocks of at least 8),
+     in both training and test.
+   - Trial: 70 steps (2.1 s): fixation 10, cue and choice 15 (the choice is read at step 25), delay 20 (0.6 s), reward
+     1, inter-trial interval 24.
+   - Score: accuracy from trial 4 after each reversal. First and later reversals are reported separately.
+   - Precedent: Costa et al. 2016, Neuron 92:505, macaques. 80-trial blocks, one reversal at a random trial between 30
+     and 50, and stochastic schedules (80/20, 70/30, 60/40). Ventral striatum lesions impaired those, but not the
+     deterministic 100/0 version. Ours is shorter for cost (type 3).
+2. **Restless bandit.** Same trial structure. Reward probabilities drift as bounded random walks.
+   - Score: the fraction of choices of the better arm, relative to chance and an ideal observer.
+   - Precedent: Daw et al. 2006, Nature 441:876 (humans, four arms); striatal action values in Samejima et al. 2005.
+
+**Baselines** (computed, no network), post-reversal accuracy:
+- chance 0.50;
+- Q-learner 0.76 (fitted on separate sessions);
+- ideal observer 0.89.
+- Session SD is 0.24. With 512 test sessions, the SE of a seed's score is about 1.3 points.
+
+**The rule.**
+- **Where:** the 20 glutamatergic input blocks to Caudate, Putamen and NAc. In A4, the same definition applied to each
+  shuffle.
+- **Update:** per trial, `ΔW = η·δ·e`, active only in session batches. Excitatory weights stay ≥ 0 (Dale, type 1).
+- **Eligibility, from Yagishita 2014** (Science 345:1616: spine enlargement in D1 neurons, with optogenetic dopamine,
+  only 0.3-2 s after glutamate input):
+  - A pairing is eligible if δ follows within 10-67 steps; the measured window is simplified to a flat one.
+  - The choice-to-reward delay of 20 steps falls inside it; the previous choice, 90 steps back, does not.
+  - The previous trial's post-feedback activity (d = 46-67) is eligible, which is faithful to the biology.
+- **D3 (i), engineering (type 3):**
+  - `V = w_V·r_NAc + b_V`, read from the NAc rates at the choice step.
+  - Training: backprop on (r − V)². That gradient also shapes NAc, identically in every arm.
+  - Within each session, `w_V` and `b_V` also update online by Rescorla-Wagner, in every arm.
+  - `δ = r − V`, detached, enters as a uniform input current `g·δ` to the VTA and SNc units, in every arm.
+  - g and η_V are preset before the pilot and do not depend on η.
+- **[user, fix] Dopamine baseline.** VTA is silent (see the round note above), so add a tonic drive to the VTA and SNc
+  units. Bursts and pauses then ride on tonic firing.
+  - Type 1: dopamine neurons fire tonically and pause on reward omission (Schultz 1997, Science 275:1593).
+  - Alternative: split δ into δ⁺ and δ⁻ channels (type 3).
+  - This applies to every arm.
+
+**Training.**
+- Shared trunk (recommended): 16,000 battery-only steps per seed. Then each arm branches for 8,000 steps at **30 %
+  session batches [user]**.
+  - Session batches have 16 sessions and are split evenly between the two tasks.
+  - That is 2,400 session batches (38,400 sessions, about 38,000 reversals) and 21,600 battery steps.
+  - The learning-rate schedule and Adam state carry on across the branch point.
+- Backprop is cut in non-overlapping 4-trial windows (type 2).
+- **Session loss:** supervised on the currently correct option, the same in all arms, excluding the first trial after
+  each reversal (type 3).
+  - The reviewer's challenge: this loss is conservative. It favours A2, because A2 gets a better teacher than the rule
+    ever sees. So a dopamine win is credible, but "both pass" does not show the rule is useless when learning comes
+    from reward alone.
+  - A reward-based loss would favour A3, and an A3 win under it would be anti-conservative.
+  - Wang et al. 2018 (Nat Neurosci 21:860) trained with reward. That supports A2 as a real competitor, which is the
+    reason "both pass" is a plausible outcome.
+
+**Test conditions** (the same checkpoint, no training; 512 sessions each):
+- (a) rule on;
+- (b) rule off;
+- (c) δ shuffled across trials;
+- (d) scrambled feedback: post-reversal accuracy must fall to ≤ 55 %. A seed that does not collapse counts as a fail,
+  not an exclusion.
+- (e) lesions:
+  - Caudate+Putamen+NAc;
+  - VTA+SNc silenced (the dopamine-system lesion);
+  - descriptive map: Habenula, GPi, Amygdala, Hippocampus.
+- Reference: A2 with online gradient steps on the same blocks, with a **reward-only** loss (descriptive).
+- A3 vs A4 is reported with and without shuffle seeds 1 and 4. Those two have no noise-free auditory path at
+  initialisation.
+
+**Bars** (every seed must pass; the full rate is reported):
+- **Dopamine:** on `prob_reversal`, A3(a) beats A3(b), A3(c) and A2 by ≥ 5 points each, and A3(a) ≥ 0.63.
+- **Lesion:** in A3, the Caudate+Putamen+NAc lesion cuts both tasks by ≥ 50 % of their distance above chance, while the
+  battery (match, delays 4-30) drops ≤ 5 points.
+  - **[user] Margin:** A3's deficit must exceed A2's by (a) ≥ 5 points or (b) ≥ 10 points. With 10, a 5-10 point
+    dopamine win cannot pass Stage 4.
+- **Validity:** (d) collapses.
+- **Learning speed:** steps to leave the plateau and steps to criterion, reported for every arm.
+- **Bar history:** first draft +10 points and ≥ 0.75; now +5 points and ≥ 0.63, i.e. half-way from chance to the
+  Q-learner's 0.76.
+
+**Outcome table** ("passes" means every seed):
+
+| result | conclusion |
+|---|---|
+| Dopamine and lesion bars pass | Dopamine does measurable work; the basal ganglia act as a choice system. Run A1 and A4. |
+| Rule-on beats rule-off by ≥ 5, but not A2 (A2 ≥ 0.63 in all seeds) | The rule is used, but learning in activity can replace it (Wang's prediction). Under supervised training this does not show the rule is useless with reward-only learning. The feature fails; stop. |
+| Rule-on does not beat rule-off | The rule does nothing. The feature fails; stop. |
+| Both fail (A3 < 0.63, or (d) does not collapse) | The task or training is inadequate. Attempt 2 goes to the design, not the bars. |
+| Dopamine wins, lesion bar fails | Plasticity helps, but the striatum is not shown to be the choice system. Stage 4 fails; A1/A4 run descriptively. |
+| Only k of 7 seeds pass | Stage 4 fails; k/7 is reported. |
+
+**Pilot** (seed 7; starts only after approval).
+- η ∈ {η₀/3, η₀, 3η₀}. η₀ is set so that one reward changes a block by 1 % of its mean |W|.
+- Selection rule: the highest post-reversal accuracy on 512 validation sessions, among values that keep the battery
+  within 2 points of the trunk. Ties within 1 point go to the smaller value. If none qualifies, stop and report.
+- An A2 branch runs alongside for the enough-sessions check:
+  - A2 must exceed 0.63, and improve by < 2 points over the last 20 % of training (noisy, about 1 SE);
+  - if it does not, stop and report; no silent extension.
+
+**Time** (measured under 7-way contention: battery step 4.88 s; session batch 40 s; plus 9.5 s for the rule in A3/A4;
++5 % for Adam, clipping and evaluation):
+
+| | shared trunk | separate runs |
+|---|---|---|
+| pilot | about 1.1 days | about 1.1 days |
+| A2 + A3 | about 4.2 days | about 5.2 days |
+| all four arms | about 9.4 days | about 10.3 days |
+
+Pilot plus A2 + A3 comes to about 5.3 days with the trunk.
