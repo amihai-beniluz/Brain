@@ -2874,8 +2874,8 @@ Reproduction check against the lesion map (`atlas_s0_lesion_<seed>.json`), large
 - SNc: 9 % and 6 % of units active in the atlas network (not flagged in the path-matched one);
 - also silent: GPe (both sides), GPi_R and Thal_VA_L in the atlas network; GPe (both sides), GPi_L (9 % active),
   STN_L and Thal_VA in the path-matched network.
-- The striatum was active, but every target it projects to (GPe, GPi, SNr) was silent or nearly so. So its lack of
-  contribution was not a test either.
+- The striatum was active. Of its targets, GPe was silent on both sides and GPi on one side, while SNr and the other
+  GPi were active (seed 0 only). So the striatum was only partly connected to active targets.
 
 So the dopamine projections, gain terms of the form `1 + tanh(W·r_VTA)`, did nothing. Stage 1's finding that VTA and
 the basal ganglia made no contribution was **not a test of dopamine or of basal ganglia function**. The original
@@ -4731,8 +4731,9 @@ region whose mean drive is inhibitory sits below the rectifier floor unless it h
 
 - Not included: Inf_Olive (subthreshold oscillation, not autonomous firing) and the DeLong 1971 abstract, which was not
   available for verification.
-- The proposed entries fall under the user's rule ("all nuclei known to fire autonomously"). LC and the three
-  cerebellar cortex regions are already above 0.2, so they get no drive.
+- **Correction after review:** the proposed entries should have waited for the user ("propose", not "include").
+  They are now excluded by default (`PROPOSED` in the script), and the levels were re-set with the user's list only.
+  Note: Bergman 1994 gives in-vivo rates, not autonomy; GPi autonomy rests on the rat entopeduncular nucleus.
 
 **Levels (v2)**, set by the fixed rule (`brain_sim/scripts/stage4_tonic_levels.py`; output in
 `brain_sim/_runs/stage4/tonic_levels_v2.txt`):
@@ -4786,6 +4787,41 @@ region whose mean drive is inhibitory sits below the rectifier floor unless it h
 (`silent_regions.txt`, the trained reserve networks):
 - **Silent:** VTA; SNc; GPe; GPi (one side in each network); Thal_VA (one or both sides); STN_L (path-matched);
   Dentate; Interposed_Fastigial; Raphe; VPL; S1_L (atlas, mean < 0.01).
-- **Cut off:** Caudate, Putamen and Nuc_Accumbens. They were active, but every target they project to (GPe, GPi, SNr)
-  was silent, so they could not act on anything.
+- **Correction after review:** the striatum was **not** cut off. In v0 it projects to GPe (silent on both sides), GPi
+  (silent on one side), SNr, SNc (Putamen) and Habenula (NAc), and SNr and one GPi were active in the trained networks.
+  It is removed from the list.
+- From seed 0 only (`atlas_s0`, `pm_s0`); Stage 1 had more seeds.
 - **Thal_VL:** silent untrained in v2; not flagged in the trained Stage 1 networks.
+
+**Re-run after review** (user's list only, no Raphe; δ ±0.8 added to (c)):
+- Without Thal_VA (`tonic_levels_v2_required.txt`):
+  - Levels: GPe 4, GPi 4, SNr 4, **STN 1**, VTA 2, **SNc 1**, Dentate 1, Interposed 2.
+  - Thal_VA is still 0 in all seeds, so (a) and (b) still fail.
+  - (c) passes at ±0.8.
+  - Raphe is now silent; it is not a Stage 4 region.
+- With Thal_VA in the rule (`tonic_levels_v2_required_Thal_VA.txt`):
+  - Levels: GPe 4, GPi 4, SNr 4, STN 1, VTA 2, SNc 2, Dentate 1, Interposed 2, Thal_VA 1.
+  - (a) passes in all four seeds: striatum +0.5 → GPi −0.04 to −0.06, Thal_VA +0.07 to +0.10, Thal_MD +0.03; −0.5 the
+    reverse.
+  - (b) passes. Thal_VA rests at 0.12-0.40 (88-100 % of units active).
+  - (c) passes. At δ +0.8, VTA +0.08 to +0.10 and SNc +0.09 to +0.12; at −0.8, VTA −0.11 to −0.15 and SNc −0.13 to
+    −0.16.
+  - Silent: Raphe and VPL only.
+- **Thal_VL sits on the boundary.** Mean 0.010-0.072, 19-38 % of units active; seed 1 VL_R is 0.010. Its inhibition
+  comes from TRN, which predates the tonic drive. Thal_VL is the motor relay to M1, where the readout is, so it matters
+  for Stage 4. It is above the silent criterion by about 0.001 in one seed.
+- **Proposed-fix wording, corrected:**
+  - In the core, Thal_VA has **no excitatory input at all**: an atlas gap, since VL→VA was removed in v1 and there is no
+    cortex→VA tract.
+  - Even if M1→VA were added (Kultas-Ilinsky 2003 shows the connection by tracing; it does not measure strength),
+    centring would zero its mean.
+  - So the drive is type 2, standing in for a missing tract whose mean our method would remove anyway.
+  - The same logic would apply to every Stage 4 region with net-inhibitory input (Thal_VL, held down by TRN). The user
+    should decide: VA alone as an exception, or a general rule.
+- **Other notes:**
+  - The grid steps ×2 and can overshoot: VTA sits at 0.59 against a bar of 0.2.
+  - "Already above" was read on the joint state. STN started at 0.40, fell under the GP drive, and then got a drive.
+  - The path-matched wiring needs its own levels, set by the same rule, before the main run.
+  - The striatum at rest (0.66-0.71) is in the compressed range of the normalisation, so +0.5 current moves it only
+    about 0.04-0.05. That is little room for the direct pathway; reported, not fixed.
+

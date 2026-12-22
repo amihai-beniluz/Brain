@@ -23,8 +23,10 @@ from brain_sim.core import build_sim_graph
 from brain_sim.model import BrainRNN
 
 # Nuclei known to fire autonomously (sources verified at abstract level; HANDOFF).
-AUTONOMOUS = ("GPe", "GPi", "SNr", "STN", "VTA", "SNc", "Dentate", "Interposed_Fastigial",
-              "Locus_Coeruleus", "Raphe", "Cerebellar_Ctx_Motor", "Cerebellar_Ctx_Sensory", "Vermis")
+# REQUIRED: the user's list. PROPOSED: verified, awaiting the user's decision (excluded by default).
+REQUIRED = ("GPe", "GPi", "SNr", "STN", "VTA", "SNc", "Dentate", "Interposed_Fastigial")
+PROPOSED = ("Locus_Coeruleus", "Raphe", "Cerebellar_Ctx_Motor", "Cerebellar_Ctx_Sensory", "Vermis")
+AUTONOMOUS = REQUIRED
 GRID = (0.0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0)
 SEEDS = (0, 1, 2, 7)
 THRESH = 0.2
@@ -108,8 +110,11 @@ def set_levels(sim, b, log):
 def main():
     global AUTONOMOUS
     version = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] != "-" else None
-    # Optional extra regions (diagnostic of a proposed fix), e.g. "Thal_VA".
-    AUTONOMOUS = AUTONOMOUS + tuple(sys.argv[2:])
+    # Optional extra regions, e.g. "Thal_VA", or "+proposed" for the PROPOSED list.
+    extra = []
+    for a in sys.argv[2:]:
+        extra.extend(PROPOSED if a == "+proposed" else [a])
+    AUTONOMOUS = AUTONOMOUS + tuple(extra)
     sim = build_sim_graph(verbose=False, version=version)
     b = batch()
     log = []
@@ -137,7 +142,7 @@ def main():
                          "Thal_VA_L", "Thal_VA_R", "Thal_MD_L", "Thal_MD_R")}
         # (c) VTA/SNc respond to both error signs: delta +-0.5 for 5 steps (150 ms) at 20-25.
         da = {}
-        for dlt in (+0.5, -0.5):
+        for dlt in (+0.5, -0.5, +0.8, -0.8):
             inj = {"VTA": dlt, "SNc_L": dlt, "SNc_R": dlt}
             d = (run(m, b, inj, 20, 25) - base)[:, 20:30].mean((0, 1, 3))
             da[dlt] = {r: round(float(d[sim.idx(r)]), 4) for r in ("VTA", "SNc_L", "SNc_R")}
