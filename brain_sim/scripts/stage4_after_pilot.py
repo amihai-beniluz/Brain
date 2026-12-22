@@ -16,8 +16,10 @@ Phase 2, after the pilot (machine idle):
      rebuilt from the 21,000 snapshot by deterministic replay (resume is bit-identical);
   3. post-trunk and end-of-training activity and sign checks (b, c) pass: trunk, A2 and
      the chosen A3;
-  4. A3 (chosen eta) beats A2 on reversal, on the same 512 validation sessions
-     (futility check, not evidence);
+  4. A3 (chosen eta) beats A2 on reversal by at least 2 points (>= 0.02), on the same
+     512 validation sessions (futility check, not evidence; margin added by the user's
+     amendment of 2026-12-22, committed when no branch result existed: the pilot had
+     stopped at its post-trunk check and never ran a branch);
   5. the time estimate for A2 + A3 is <= 5 days, from a benchmark of the real workload
      under main-run contention (7 processes, 1 thread each).
   Also reported: each A3 branch's battery against A2's (same learning-rate drop).
@@ -105,6 +107,9 @@ def valid_reversal(state, n, outf, logf, threads=6, eta=0.0):
     return json.load(open(outf))
 
 
+FUTILITY_MARGIN = 0.02        # user amendment 2026-12-22: A3 must beat A2 on reversal by >= 2 points
+
+
 def gate(pilot: str, glog: str, bench_procs: int = 7) -> dict:
     import torch
     from brain_sim import stage4 as S
@@ -112,6 +117,7 @@ def gate(pilot: str, glog: str, bench_procs: int = 7) -> dict:
     summ_path = os.path.join(pilot, "pilot_summary.json")
     if not os.path.exists(summ_path):
         g["stop"] = "the pilot did not reach its summary (see pilot.log)"
+        g["launch"] = False
         return g
     summ = json.load(open(summ_path))
     g["pilot_summary"] = summ
@@ -178,9 +184,11 @@ def gate(pilot: str, glog: str, bench_procs: int = 7) -> dict:
                          "A3_reversal_in_training_eval": summ["arms"][f"A3_eta{eta:.3g}"]["valid_100"]["reversal"],
                          "A2_reversal_2048": summ["arms"]["A2"]["valid_100"]["reversal"],
                          "A3_bandit_same_512": a3["bandit"], "A2_bandit_same_512": a2_512["bandit"]}
-        g["conditions"]["A3_beats_A2_reversal"] = a3["reversal"] > a2_512["reversal"]
+        g["futility"]["margin_required"] = FUTILITY_MARGIN
+        g["futility"]["A3_minus_A2"] = a3["reversal"] - a2_512["reversal"]
+        g["conditions"]["A3_beats_A2_reversal_by_2"] = a3["reversal"] - a2_512["reversal"] >= FUTILITY_MARGIN - 1e-12
     else:
-        g["conditions"]["A3_beats_A2_reversal"] = False
+        g["conditions"]["A3_beats_A2_reversal_by_2"] = False
     # 5. time estimate from a benchmark under main-run contention
     if eta is not None:
         bdir = os.path.join(pilot, "bench")
@@ -243,7 +251,8 @@ def main():
         import traceback
         g = {"launch": False, "stop": f"gate error: {e!r}", "traceback": traceback.format_exc(), "conditions": {}}
     json.dump(g, open(os.path.join(a.pilot, "gate.json"), "w"), indent=1, default=float)
-    log(glog, f"gate: launch={g['launch']} conditions={g['conditions']} stop={g.get('stop')}")
+    log(glog, f"gate: launch={g.get('launch', False)} conditions={g.get('conditions')} stop={g.get('stop')}")
+    g.setdefault("launch", False)
     if not g["launch"] or a.no_launch:
         return 0 if g["launch"] else 3
     eta = g["pilot_summary"]["chosen_eta"]

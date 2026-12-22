@@ -5102,3 +5102,49 @@ the benchmark's memory needs it).
 - the descriptive "A2 with online gradient steps, reward-only loss" reference. It is the item that would help read a
   "both pass" outcome;
 - the learning-speed reporting (steps to leave the plateau, steps to criterion), to be rebuilt from the training logs.
+
+## Stage 4 — pilot result: preregistered stop at the post-trunk check (2026-12-22 17:43; seed 0; fdf946c)
+
+The trunk finished its 16,000 battery steps (battery mean 0.951). The post-trunk check
+failed a, b and c, so the pilot driver stopped as preregistered. No branch, eta
+measurement or session training ran; no branch result exists. The watcher found no
+pilot summary and did not launch the main run (gate.json: "the pilot did not reach its
+summary"). It then crashed on logging that early-stop case (KeyError 'launch'), after
+writing gate.json; fixed below.
+
+Before training (drive_levels_v2_final, seed 0) -> after the trunk (check_trunk.json):
+
+| quantity | before | after |
+|---|---|---|
+| Thal_VA L / R rate (fraction active) | 0.145 (1.00) / 0.402 (0.94) | 0.000 (0.00) / 0.004 (0.03) |
+| Thal_MD L / R | 0.223 (0.53) / 0.312 (0.75) | 0.001 (0.03) / 0.107 (0.09) |
+| GPi L / R rate | 0.363 / 0.289 | 0.618 / 0.481 |
+| SNr L / R rate | 0.319 / 0.144 | 0.820 / 0.607 |
+| striatum rest / response to +0.5 | 0.676 / 0.046 | 0.807 / 0.012 |
+| chain: GPi_L change for striatum +0.5 | -0.059 | -0.003 |
+| chain: Thal_VA_L change for striatum +0.5 | +0.086 | 0.000 |
+| VTA / SNc_L / SNc_R change for +0.5 drive | 0.062 / 0.066 / 0.081 | 0.006 / 0.035 / 0.047 |
+
+- b fails: Thal_VA (both sides) and Thal_MD (both) silent. S1_L is newly silent too
+  (VPL was silent before training).
+- c fails on size only: every sign is right, but VTA moves 0.006-0.011 (< 0.01 needed at
+  +-0.5; at +-0.8 it is 0.0097 and -0.0107).
+- a fails: GPi/SNr move 0.002-0.005 and the thalamic targets do not move.
+- Descriptive reading, not tested: the output nuclei (GPi, SNr) roughly doubled their
+  rate during battery training and the thalamic relays they inhibit went silent; the
+  battery does not need the basal-ganglia loop, so nothing in the loss keeps it working.
+  One seed only.
+
+### User amendment to the gate (2026-12-22), committed after the stop above
+
+The user asked that the main run start automatically only if A3 beats A2 on reversal by
+at least 2 points (>= 0.02, same 512 validation sessions), else stop and report. When
+this was committed no branch result existed or had been seen: the pilot had stopped at
+its post-trunk check and never ran a branch. Implemented in
+`scripts/stage4_after_pilot.py` (FUTILITY_MARGIN = 0.02; condition renamed
+`A3_beats_A2_reversal_by_2`; gate.json reports A3_minus_A2). Dry-tested: the full dry
+gate path on a copy of the dry pilot (A3-A2 = 0.000 -> stop, exit 3), and with stubbed
+evaluations at differences 0.019 (stop), 0.020, 0.0201, 0.03 (launch) and -0.01 (stop).
+The same commit fixes the watcher's logging crash on the early-stop path (launch now
+False there; tested: exit 3 with the reason logged). The pilot and the watcher were not
+touched (both had already exited).
