@@ -1,0 +1,5 @@
+{"pallidal GABA output primate": ["(internal pallidum[tiab] OR GPi[tiab] OR entopeduncular[tiab]) AND GABA*[ti] AND (thalam*[tiab]) AND (monkey[tiab] OR primate[tiab])"],
+ "corticostriatal glutamate": ["corticostriatal[ti] AND glutamat*[ti] AND (monkey[ti] OR primate*[ti] OR macaque[ti])"],
+ "thalamocortical glutamate primate": ["(thalamocortical[ti]) AND (glutamat*[ti] OR VGluT2[ti] OR vesicular glutamate[ti]) AND (monkey[tiab] OR primate[tiab] OR macaque[tiab])"],
+ "subiculum/BLA glutamate": ["(subiculum[ti] OR basolateral amygdala[ti]) AND (glutamat*[ti]) AND (nucleus accumbens[ti]) AND (projection*[ti] OR afferent*[ti])"],
+ "GPi->MD": ["(globus pallidus[tiab] OR GPi[tiab]) AND (mediodorsal[tiab]) AND (monkey[tiab] OR primate[tiab] OR macaque[tiab]) AND (tracer[tiab] OR anterograde[tiab] OR retrograde[tiab])"]}

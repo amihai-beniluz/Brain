@@ -220,6 +220,8 @@ def train_battery(seed: int = 0, pathmatched: bool = False,
             "schedule": "hold", "hold": hold, "data_seed": data_seed,
             "eval_seed": EVAL_SEED, "eval_trials": eval_trials,
             "shaping_steps": shaping_steps, "dt_ms": DT_MS}
+    from .core import atlas_identity
+    meta["atlas"] = atlas_identity(sim)
     print(f"[train] {json.dumps(meta)} params="
           f"{sum(p.numel() for p in model.parameters()):,}", flush=True)
 

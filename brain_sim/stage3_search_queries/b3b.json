@@ -1,0 +1,6 @@
+{"dentate->RN primate": ["(dentate nucleus[tiab]) AND (red nucleus[tiab] OR parvocellular[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (anterograde[tiab] OR autoradiograph*[tiab] OR tracer*[tiab])"],
+ "RN->IO primate": ["(red nucleus[tiab] OR rubro-olivary[tiab] OR rubroolivary[tiab]) AND (inferior olive[tiab] OR principal olive[tiab] OR olivary[tiab]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab]) AND (projection*[tiab])"],
+ "M1->pontine/IO primate": ["(pontine nuclei[tiab] OR corticopontine[tiab]) AND (motor cortex[tiab] OR precentral[tiab] OR area 4[tiab]) AND (monkey[tiab] OR macaque[tiab] OR rhesus[tiab]) AND (anterograde[tiab] OR autoradiograph*[tiab])", "Brodal P[au] AND 1978[dp] AND corticopontine[ti]"],
+ "TRN->VL primate": ["(reticular nucleus[tiab] OR reticular thalamic[tiab]) AND (ventral lateral[tiab] OR VL[tiab] OR motor thalamus[tiab]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab]) AND (projection*[tiab] OR GABA*[tiab])"],
+ "Kelly Strick": ["Kelly RM[au] AND Strick PL[au] AND 2003[dp]"],
+ "IO -> hemisphere primate": ["(inferior olive[tiab] OR olivocerebellar[tiab] OR climbing fiber*[tiab]) AND (hemisphere[tiab] OR crus[tiab] OR paramedian[tiab] OR paravermal[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (retrograde[tiab] OR anterograde[tiab])"]}

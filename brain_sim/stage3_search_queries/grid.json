@@ -1,0 +1,5 @@
+{"Morrison 1986": ["Morrison JH[au] AND Foote SL[au] AND (visual[ti]) AND (monkey[tiab] OR primate[ti])"],
+ "LC raphe basalis premotor SMA monkey": ["(premotor[tiab] OR supplementary motor[tiab] OR area 6[tiab]) AND (locus coeruleus[tiab] OR raphe[tiab] OR basal nucleus of Meynert[tiab] OR nucleus basalis[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (retrograde[tiab] OR afferent*[tiab] OR subcortical[tiab])"],
+ "LC raphe basalis parietal S1 monkey": ["(parietal[tiab] OR somatosensory[tiab]) AND (locus coeruleus[tiab] OR raphe[tiab] OR basal nucleus of Meynert[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (retrograde[tiab] OR HRP[tiab] OR afferent*[tiab])"],
+ "monoamine cortex monkey distribution": ["(noradrenergic[tiab] OR serotonergic[tiab] OR dopamine-beta-hydroxylase[tiab]) AND (neocortex[tiab] OR cortical areas[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (distribution[ti] OR innervation[ti])"],
+ "tx sources": ["25681412","32337749","17936513","35031083","9133571","33410202","43022716"]}

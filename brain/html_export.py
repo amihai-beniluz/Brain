@@ -50,12 +50,24 @@ class HtmlExportMixin:
         # Colour convention: Green = Excitatory (+1), Red = Inhibitory (-1),
         # muted blue-grey = Modulatory (0).
         edge_colors = {1: "#43A047", -1: "#E53935", 0: "#666688"}
+        from .provenance import CORTICAL_PROVENANCE, PROVENANCE
+        from .version import ATLAS_VERSION, connection_key, graph_fingerprints
+
+        def _evidence(s, d):
+            # Stage 3 provenance for core connections (tooltip text); empty otherwise.
+            r = PROVENANCE.get(connection_key(s, d)) or CORTICAL_PROVENANCE.get(connection_key(s, d))
+            if not r:
+                return ""
+            ex = r["existence"] if r["existence"] in ("A", "B", "C", "U") else "not tested"
+            src = f"{len(r['sources'])} source(s)" if "sources" in r else r.get("strength", "")
+            return f" [Evidence: existence {ex}, sign {r['sign_level']}; {r['outcome']}; {src}]"
+
         links_data = [
             {
                 "source": s,
                 "target": d,
                 "label": a.get("label", ""),
-                "description": a.get("description", ""),
+                "description": a.get("description", "") + _evidence(s, d),
                 "nt": a.get("neurotransmitter", "Unknown"),
                 "sign": a.get("sign", 0),
                 "color": edge_colors.get(a.get("sign", 0), "#666688"),
@@ -142,6 +154,10 @@ class HtmlExportMixin:
         }
         template = _TEMPLATE_PATH.read_text(encoding="utf-8")
         html = _PLACEHOLDER_RE.sub(lambda m: substitutions[m.group(1)], template)
+        fp = graph_fingerprints(self.G)
+        stamp = (f"<!-- atlas_version={ATLAS_VERSION} full_fingerprint={fp['full']} "
+                 f"node_fingerprint={fp['nodes']} -->\n")
+        html = stamp + html
 
         with open(filename, "w", encoding="utf-8") as f:
             f.write(html)

@@ -1706,6 +1706,95 @@ class CnsGraphBuilder(HtmlExportMixin):
         self._bi("TRN", "Dentate",
                  "Reticular-Thalamic Feedback", sign=-1, nt="GABA")
 
+    def build_atlas_v1_corrections(self):
+        """
+        Atlas version 1 (Stage 3 closure, user decisions of 2026-12-22).
+
+        Every change is listed here, edge by edge, so the diff can be checked
+        against the decision list. Evidence for each is in brain/provenance.py
+        and brain_sim/STAGE3_CLOSURE_PACKAGE.md. Biological basis (CLAUDE.md):
+        additions are type 1 (primate tracer anatomy, source per line);
+        removals take out edges for which no source was found (they are
+        recorded as "no source found", not as disproved).
+        Must run last in the build order (after every node exists).
+        """
+        # ── D6: removals, no source found (10 connections, 20 directed edges) ──
+        removals = []
+        for side in ("_L", "_R"):
+            removals += [
+                # Vermis commissural joins: engineering bridge (type 3), no source
+                ("Cerebellar_Ctx_Motor" + side, "Vermis"),
+                ("Cerebellar_Ctx_Sensory" + side, "Vermis"),
+                ("Vermis", "Cerebellar_Ctx_Motor" + side),
+                ("Vermis", "Cerebellar_Ctx_Sensory" + side),
+                # "Bridge A": intrathalamic VA<->VL coupling, no source
+                ("Thal_VA" + side, "Thal_VL" + side),
+                ("Thal_VL" + side, "Thal_VA" + side),
+                # "Bridge B": Dentate<->TRN, no source
+                ("Dentate" + side, "TRN" + side),
+                ("TRN" + side, "Dentate" + side),
+                # ARAS schematic coupling, no source (primate and rodent searches)
+                ("Nuc_Basalis" + side, "RF"),
+                # PFC -> basal forebrain: no supporting source; lateral part
+                # contradicted (Ghashghaei & Barbas 2001)
+                ("PFC" + side, "Nuc_Basalis" + side),
+            ]
+        for src, dst in removals:
+            if not self.G.has_edge(src, dst):
+                raise RuntimeError(f"atlas v1: edge to remove is missing: {src} -> {dst}")
+            self.G.remove_edge(src, dst)
+        # Nuc_Accumbens -> Habenula (U) is NOT removed: its replacement,
+        # GPi -> Habenula, was skipped overnight as a conservative call. Its effect
+        # is net excitatory in primate physiology (Hong & Hikosaka 2013, sign level
+        # B; stimulation may recruit passing fibres), but its transmitter has not
+        # been shown (Hong & Hikosaka 2008); rodent EP -> LHb terminals co-release
+        # glutamate and GABA (Shabel et al. 2014). Open for the user's decision.
+
+        # ── D1: corticostriatal inputs (type 1) ────────────────────────────────
+        self._bi("PFC", "Caudate", "Corticostriatal — PFC to Caudate (Selemon & Goldman-Rakic 1985)",
+                 sign=+1, nt="Glutamate")
+        self._bi("PFC", "Putamen", "Corticostriatal — PFC to Putamen (Selemon & Goldman-Rakic 1985)",
+                 sign=+1, nt="Glutamate")
+        self._bi("OFC", "Caudate", "Corticostriatal — OFC to Caudate (Haber et al. 1995)",
+                 sign=+1, nt="Glutamate")
+        self._bi("OFC", "Nuc_Accumbens", "Corticostriatal — OFC to NAc core (Haber et al. 1995)",
+                 sign=+1, nt="Glutamate")
+        self._bi("Premotor_Ctx", "Putamen", "Corticostriatal — Premotor to Putamen (Takada et al. 1998)",
+                 sign=+1, nt="Glutamate")
+        self._bi("SMA", "Putamen", "Corticostriatal — SMA to Putamen (Takada et al. 1998)",
+                 sign=+1, nt="Glutamate")
+
+        # ── D2: basal ganglia loops (type 1) ───────────────────────────────────
+        self._bi("Caudate", "SNr", "Striatonigral — Caudate to SNr (Hedreen & DeLong 1991)",
+                 sign=-1, nt="GABA")
+        self._bi("STN", "GPe", "Subthalamo-Pallidal Excitation to GPe (Sato et al. 2000)",
+                 sign=+1, nt="Glutamate")
+        self._bi("GPe", "GPi", "Pallido-Pallidal Inhibition GPe to GPi (Hazrati et al. 1990)",
+                 sign=-1, nt="GABA")
+        self._bi("SMA", "STN", "Hyperdirect — SMA to STN (Nambu et al. 1996)",
+                 sign=+1, nt="Glutamate")
+        self._bi("Nuc_Accumbens", "SNr", "Ventral Striatonigral — NAc to SNr (Lynd-Balta & Haber 1994)",
+                 sign=-1, nt="GABA")
+        self._bi("Nuc_Accumbens", "GPe", "Ventral Striatopallidal — NAc to GPe (Haber et al. 1990)",
+                 sign=-1, nt="GABA")
+        # D2 addition: closes the PFC loop (no other basal ganglia route back
+        # to PFC exists in the atlas: GPi and SNr reach only Thal_VA -> M1/SMA)
+        self._bi("SNr", "Thal_MD", "Nigrothalamic Output to MD (Ilinsky et al. 1985)",
+                 sign=-1, nt="GABA")
+
+        # ── D6: paired additions (type 1) ──────────────────────────────────────
+        # Climbing fibres to the vermis (zone A; Brodal 1981). Bilateral olive ->
+        # midline vermis, as the atlas models the vermis as one midline node.
+        self._to_m("Inf_Olive", "Vermis", "Olivocerebellar Climbing Fibres to Vermis (Brodal 1981)",
+                   sign=+1, nt="Glutamate")
+        # Vermal Purkinje cells -> fastigial (medial) nucleus (Haines 1991)
+        self._from_m("Vermis", "Interposed_Fastigial",
+                     "Vermal Purkinje Projection to Fastigial Nucleus (Haines 1991)",
+                     sign=-1, nt="GABA")
+        # Orbitofrontal -> basal forebrain (Ghashghaei & Barbas 2001; Mesulam & Mufson 1984)
+        self._bi("OFC", "Nuc_Basalis", "Orbitofrontal Input to Basal Forebrain (Ghashghaei & Barbas 2001)",
+                 sign=+1, nt="Glutamate")
+
     def build_cranial_motor_system(self):
         """
         Cranial nerve motor pathways: corticobulbar control of facial, tongue,

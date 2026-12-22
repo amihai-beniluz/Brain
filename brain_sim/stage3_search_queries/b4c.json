@@ -1,0 +1,7 @@
+{"Hip->Mammillary/Septal": ["(subiculum[tiab] OR hippocampal formation[tiab] OR fornix[tiab]) AND (mammillary[tiab] OR septum[tiab] OR septal[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (projection*[tiab]) AND (anterograde[tiab] OR autoradiograph*[tiab] OR retrograde[tiab])"],
+ "Mammillothalamic": ["(mammillothalamic[tiab] OR mammillary[ti]) AND (anterior thalamic[tiab] OR anterior nuclei[tiab]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab])"],
+ "Thal_Ant->Cingulate": ["(anterior thalamic[tiab] OR anterior nuclei[tiab] OR anteroventral[tiab]) AND (cingulate[tiab]) AND (monkey[tiab] OR macaque[tiab] OR rhesus[tiab]) AND (thalamic[ti] OR thalamocortical[ti] OR connections[ti])"],
+ "Septohippocampal primate": ["(septohippocampal[tiab] OR medial septal[tiab] OR diagonal band[tiab]) AND (hippocamp*[tiab]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab]) AND (cholinergic[tiab] OR choline acetyltransferase[tiab] OR retrograde[tiab])"],
+ "Basalis->cortex primate": ["Mesulam MM[au] AND Mufson EJ[au] AND 1983[dp]", "Mesulam MM[au] AND Mufson EJ[au] AND 1984[dp] AND afferent*[ti]"],
+ "LC->cortex primate": ["Morrison JH[au] AND Foote SL[au] AND (noradrenergic[ti] OR locus coeruleus[ti])", "(locus coeruleus[ti]) AND (monkey[ti] OR macaque[ti] OR primate[ti]) AND (cortex[tiab] OR prefrontal[tiab]) AND (projection*[tiab] OR innervation[tiab])"],
+ "PFC->LC/raphe": ["Arnsten AF[au] AND Goldman-Rakic PS[au] AND 1984[dp]"]}

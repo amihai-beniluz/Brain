@@ -1,0 +1,6 @@
+{"Amygdala->VTA": ["Fudge JL[au] AND Haber SN[au] AND central nucleus[ti] AND dopamine[ti]"],
+ "Habenula->VTA": ["Hong S[au] AND Hikosaka O[au] AND rostromedial[ti]", "habenula[ti] AND (monkey[ti] OR macaque[ti] OR primate[ti]) AND (tegmental[ti] OR dopamine[ti]) AND projection*[ti]"],
+ "Putamen->SNc + SNc->striatum + VTA->NAc": ["Lynd-Balta E[au] AND Haber SN[au] AND 1994[dp]", "10704511"],
+ "STN->SNc": ["Smith Y[au] AND Parent A[au] AND subthalamic[ti] AND efferent[ti]"],
+ "VTA->PFC": ["Williams SM[au] AND Goldman-Rakic PS[au] AND mesofrontal[ti]"],
+ "VTA->RF": ["ventral tegmental area[ti] AND (reticular formation[ti] OR brainstem[ti]) AND projection*[ti] AND (monkey OR primate OR macaque)", "ventral tegmental area[ti] AND descending projections[ti]"]}

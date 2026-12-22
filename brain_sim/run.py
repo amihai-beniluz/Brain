@@ -90,8 +90,21 @@ def save_checkpoint(path: str, model: BrainRNN, seed: int, meta: Dict) -> None:
         "io": {"n_visual": model.n_visual, "n_auditory": model.n_auditory},
         "regions": list(model.sim.regions),
         "wiring": _wiring_of(model.sim),
+        # Atlas version and fingerprints (Stage 3); reuse the run's own record if present.
+        "atlas": meta.get("atlas") or _atlas_identity(model.sim),
         "meta": meta,
     }, path)
+
+
+_ATLAS_ID_CACHE: Dict = {}
+
+
+def _atlas_identity(sim: SimGraph) -> Dict:
+    key = id(sim)
+    if key not in _ATLAS_ID_CACHE:
+        from .core import atlas_identity
+        _ATLAS_ID_CACHE[key] = atlas_identity(sim)
+    return _ATLAS_ID_CACHE[key]
 
 
 def _wiring_of(sim: SimGraph) -> Dict:
@@ -109,11 +122,14 @@ def load_checkpoint(path: str, sim: Optional[SimGraph] = None):
     Rebuild a checkpoint's network. A shuffled-wiring checkpoint is rebuilt
     from its wiring seed (``shuffle_sim_graph`` is deterministic) and its edge
     list must match the stored one; checkpoints without a ``wiring`` entry
-    predate stage 0 and are atlas-wired.
+    predate stage 0 and are atlas-wired. The atlas version comes from the
+    checkpoint's ``atlas`` block; checkpoints without one predate Stage 3 closure
+    and are atlas version 0.
     """
     ckpt = torch.load(path, map_location="cpu")
     wiring = ckpt.get("wiring", {"kind": "atlas"})
-    sim = sim or build_sim_graph(verbose=False)
+    version = ckpt.get("atlas", {}).get("atlas_version", 0)
+    sim = sim or build_sim_graph(verbose=False, version=version)
     if wiring["kind"] == "shuffled" and sim.graph.graph.get("wiring") != "shuffled":
         sim = shuffle_sim_graph(sim, int(wiring["seed"]),
                                 match_paths=bool(wiring.get("match_paths", False)))

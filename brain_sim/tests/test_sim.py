@@ -129,8 +129,11 @@ def test_only_sign_zero_glutamate_is_reinterpreted(sim):
             continue
         assert (edge.atlas_sign, edge.neurotransmitter, edge.sign) == \
             (0, "Glutamate", 1), f"unexpected sign override on {edge.key}"
-    assert any(e.sign != e.atlas_sign for e in sim.edges), \
-        "the Glutamate rule matched nothing - has the atlas changed?"
+    # Atlas v0 had 12 such edges (8 vermis joins, 4 Thal_VA<->Thal_VL); all were
+    # removed in atlas v1 (no source found), so the rule now matches nothing.
+    from brain.version import ATLAS_VERSION
+    promoted = sum(e.sign != e.atlas_sign for e in sim.edges)
+    assert promoted == {0: 12, 1: 0}[ATLAS_VERSION], f"{promoted} promoted edges"
 
 
 def test_signs_survive_a_gradient_step(sim):

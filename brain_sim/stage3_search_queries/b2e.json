@@ -1,0 +1,3 @@
+{"raphe striatum": ["(raphe[tiab]) AND (neostriatum[tiab] OR caudate nucleus[tiab]) AND (horseradish peroxidase[tiab] OR retrograde*[tiab]) AND (monkey[tiab] OR primate[tiab] OR cat[tiab])", "Azmitia EC[au] AND Gannon PJ[au]"],
+ "ventral pallidum habenula primate": ["(ventral pallidum[tiab]) AND (habenula[tiab]) AND (monkey[tiab] OR primate[tiab] OR macaque[tiab])"],
+ "M1 caudate weak": ["9628410"]}

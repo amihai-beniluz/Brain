@@ -1,0 +1,6 @@
+{"hemisphere->dentate primate": ["(corticonuclear[tiab] OR Purkinje[tiab]) AND (dentate nucleus[tiab] OR lateral cerebellar nucleus[tiab]) AND (monkey[tiab] OR macaque[tiab] OR Saimiri[tiab] OR primate[tiab]) AND (hemisphere[tiab] OR lateral zone[tiab] OR D zone[tiab] OR crus[tiab])"],
+ "dentate->RN parvo": ["(dentate[tiab]) AND (parvocellular red nucleus[tiab] OR parvicellular red nucleus[tiab] OR dentatorubral[tiab]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab])"],
+ "M1->IO": ["(inferior olive[tiab] OR olivary[tiab]) AND (cortex[tiab]) AND (cortico-olivary[tiab] OR corticoolivary[tiab] OR corticobulbar[tiab]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab])"],
+ "TRN->VL primate tracer": ["(thalamic reticular nucleus[tiab] OR reticular nucleus of the thalamus[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (anterograde[tiab] OR retrograde[tiab] OR PHA-L[tiab]) AND (ventral lateral[tiab] OR ventral anterior[tiab] OR motor thalamus[tiab] OR VLo[tiab])"],
+ "IO->paravermal/intermediate primate": ["(inferior olive[tiab] OR olivocerebellar[tiab] OR accessory olive[tiab]) AND (intermediate[tiab] OR paravermal[tiab] OR C zone[tiab] OR C1[tiab]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab])"],
+ "Purkinje GABA": ["Purkinje[ti] AND GABA[ti] AND (cerebellar nuclei[ti] OR deep cerebellar[ti] OR inhibit*[ti])"]}

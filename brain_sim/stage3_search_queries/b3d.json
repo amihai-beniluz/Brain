@@ -1,0 +1,4 @@
+{"M1->IO any species": ["(motor cortex[tiab] OR sensorimotor cortex[tiab] OR pericruciate[tiab]) AND (inferior olive[tiab] OR olivary nucleus[tiab]) AND (anterograde[tiab] OR retrograde[tiab] OR autoradiograph*[tiab] OR degeneration[tiab]) AND (projection*[ti])"],
+ "IO->intermediate zone": ["(olivocerebellar[tiab] OR climbing fibre*[tiab] OR climbing fiber*[tiab]) AND (C1[tiab] OR C2[tiab] OR C3[tiab] OR intermediate zone[tiab] OR paravermal[tiab]) AND (accessory olive[tiab] OR rostral dorsal accessory[tiab]) AND (projection*[ti] OR zone*[ti])"],
+ "Purkinje GABA classic": ["Obata K[au] AND Ito M[au] AND 1967[dp]", "Ito M[au] AND Yoshida M[au] AND 1966[dp]"],
+ "gcfirst": ["2289174"]}

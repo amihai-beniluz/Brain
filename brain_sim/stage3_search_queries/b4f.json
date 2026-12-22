@@ -1,0 +1,6 @@
+{"auditory cortex monoamine/ACh primate": ["(auditory cortex[tiab]) AND (noradrenergic[tiab] OR dopamine-beta-hydroxylase[tiab] OR locus coeruleus[tiab] OR cholinergic[tiab] OR basal forebrain[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (innervation[tiab] OR afferent*[tiab] OR retrograde[tiab])"],
+ "raphe->reticular": ["(raphe[tiab]) AND (reticular formation[tiab]) AND (anterograde[tiab] OR autoradiograph*[tiab]) AND (efferent*[ti] OR projections[ti]) AND (rat[tiab] OR cat[tiab] OR monkey[tiab])"],
+ "Hb->raphe rodent": ["Herkenham M[au] AND Nauta WJ[au] AND 1979[dp]"],
+ "TRN->VB rodent/cat": ["(reticular nucleus[tiab] OR thalamic reticular[tiab]) AND (ventrobasal[tiab] OR ventroposterior[tiab]) AND (projection*[ti]) AND (rat[tiab] OR cat[tiab])"],
+ "M1->TRN any": ["(motor cortex[tiab]) AND (reticular thalamic nucleus[tiab] OR thalamic reticular nucleus[tiab]) AND (corticothalamic[tiab]) AND (anterograde[tiab] OR collateral*[tiab])"],
+ "basalis->RF": ["(nucleus basalis[tiab] OR substantia innominata[tiab]) AND (brainstem[tiab] OR reticular formation[tiab]) AND (descending[tiab]) AND (projection*[ti])"]}

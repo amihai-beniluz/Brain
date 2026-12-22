@@ -1,0 +1,5 @@
+{"corticonuclear primate": ["(corticonuclear[ti] OR Purkinje cell projection*[ti] OR cerebellar cortex[ti]) AND (dentate[tiab] OR interpos*[tiab] OR cerebellar nuclei[tiab]) AND (monkey[ti] OR primate*[ti] OR macaque[ti] OR rhesus[ti] OR squirrel[ti])"],
+ "dentatorubral/dentatothalamic primate": ["(dentatorubral[ti] OR dentatothalamic[ti] OR cerebellothalamic[ti] OR cerebellorubral[ti]) AND (monkey[tiab] OR primate[tiab] OR macaque[tiab])", "Asanuma C[au] AND Thach WT[au] AND Jones EG[au] AND 1983[dp]"],
+ "interposed rubral primate": ["(interpositus[tiab] OR interposed[tiab]) AND (red nucleus[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (anterograde[tiab] OR autoradiograph*[tiab] OR retrograde[tiab])"],
+ "olivocerebellar primate": ["(olivocerebellar[ti] OR climbing fib*[ti] OR inferior olive[ti]) AND (monkey[ti] OR macaque[ti] OR rhesus[ti] OR primate*[ti]) AND (projection*[ti] OR organization[ti])"],
+ "corticoolivary/rubral/pontine primate": ["(cortico-olivary[ti] OR corticoolivary[ti] OR corticorubral[ti] OR corticopontine[ti]) AND (monkey[tiab] OR macaque[tiab] OR rhesus[tiab])"]}

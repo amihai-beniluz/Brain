@@ -29,6 +29,7 @@ def main():
     b.build_trigeminal_pathway()
     b.build_connectivity_patches()
     b.build_functional_system_patches()
+    b.build_atlas_v1_corrections()
 
     # 2. אימות תקינות הגרף
     b.verify_connectedness()

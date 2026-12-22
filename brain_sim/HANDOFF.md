@@ -1,6 +1,8 @@
 # Handoff — stage 1b (branch `sim-stage-1b`)
 
-**Stage 2 is closed (user decision, 2026-12-21): one model step = 30 ms** (biological convention: unit τ = 100 ms, synaptic/NMDA). Definition only; nothing trained. See "Stage 2 — closed" at the end. Branch `sim-stage-2-timescale`; not yet merged into master.
+**Stage 3 (atlas validation) is closed (user decisions, 2026-12-22): atlas version 1.** 16 connections added, 10 removed (no source found), NAc->Habenula kept open. Core: 92 regions, 237 edges. **Stage 0-2 results belong to atlas version 0.** See "Stage 3 — closure: atlas version 1" at the end. Stage 4 (dopamine) is next, on its own branch; no training without approval.
+
+**Stage 2 is closed (user decision, 2026-12-21): one model step = 30 ms** (biological convention: unit τ = 100 ms, synaptic/NMDA). Definition only; nothing trained. See "Stage 2 — closed" near the end. Merged into master (64a7715, tag stage-2-closed).
 
 **Stage 1 is closed (user decision, 2026-12-21).** H1 failed under the
 locked rule (option D); H2-H4 were not tested. No further checks will be run.
@@ -3093,3 +3095,902 @@ Descriptive (n = 1 per arm, no training). Probe: RT Go catch trial, 512 trials, 
 * **Open for Stage 6:** the compute cost of BTSP-length trials (above).
 
 **Next step:** the user decides. Stage 3 (atlas validation) is next in ROADMAP order. Nothing is running. Branch `sim-stage-2-timescale`; master unchanged since a494511.
+
+## Stage 3 — atlas validation: plan and user decisions (2026-12-21)
+
+Branch `atlas-stage-3-validation`, created from master 64a7715 ("Close roadmap Stage 2"). Plan as proposed in chat (scope, source order, levels A/B/C/U, versioning, path to master and the visualizer), with these user decisions:
+
+1. **Closing rule:** Stage 3 closes when every core connection is scored, counts per level are reported, and every U connection and every proposed add / remove / re-sign has the user's decision. No minimum A/B share.
+2. **No re-check of saved networks after wiring changes:** their weights belong to the old wiring. The next training stage uses the new atlas version.
+3. **Second pass** (the connections only the visualizer uses) comes later, separately.
+4. **"Any matched pair" is too lenient for broad regions:** for each connection also record the fraction of matched area pairs that are connected and the strongest and median FLNe, and flag connections supported only by very weak projections, with the threshold taken from Markov 2014 (verified below).
+
+## Stage 3 — pre-registration (written before any work; reviewer to check)
+
+**What this stage is.** A descriptive curation stage: no hypothesis test, no training, no change to the model. Its product is a source record for every core connection and a count per confidence level. Any change to the wiring is a separate user decision.
+
+**Scope (counted on master 64a7715, read-only).**
+* The simulation core: 92 nodes (49 base regions) and 225 directed edges, giving **114 connections** when `_L`/`_R` copies are merged: 81 same-side, 10 crossed, 23 involving a midline node. In the scoring unit the `_L`/`_R` copies never differ in sign.
+* 21 of the 114 are cortico-cortical (the only ones Markov's FLNe can speak to).
+* 12 of the 225 edges are atlas sign 0 with glutamate, promoted to +1 by `brain_sim.core._simulation_sign`. Both the atlas sign and the simulation sign are scored.
+* No new regions in Stage 3. The other 296 atlas edges are the later second pass.
+
+**Atlas version 0 (recorded now, so the implementation must reproduce it).** The fingerprint is the sha256 of the compact JSON of the sorted list of (src, dst, atlas sign, neurotransmitter):
+* full atlas, 521 edges: `641740a0e9705a54daa2a480bdc8a4b0be1198e690d958d24fabbbae73dbca1a`
+* simulation core, 225 edges: `2e61cd5c17ca9e0731eac549eadd1980d4d1aadab44d5d16df64cada9a3398b9`
+
+Every checkpoint trained before Stage 3 (Stages 0–2) used version 0.
+
+**Sources, strongest first.** Citations were checked in PubMed on 2026-12-21; the Markov thresholds were checked in the full text (Europe PMC, PMC3862262).
+1. **Macaque tract-tracing:**
+   * Markov et al. 2014, Cereb Cortex 24:17–36, doi 10.1093/cercor/bhs270: retrograde tracers in 29 of 91 areas; 1,615 pathways, a third of them new; FLNe range 5 log units.
+   * CoCoMac collations (Stephan et al. 2001, Phil Trans R Soc B 356:1159; Bakker, Wachtler & Diesmann 2012, Front Neuroinform 6:30).
+   * Primary primate tracer papers for subcortical loops, e.g. Kelly & Strick 2003, J Neurosci 23:8432 (cerebellum); Haber & Knutson 2010, Neuropsychopharmacology 35:4 (basal ganglia and reward).
+2. **Rodent tract-tracing, only where primate data are missing:**
+   * Oh et al. 2014, Nature 508:207 (Allen mouse connectivity atlas).
+   * Schwarz et al. 2015, Nature 524:88 (LC inputs: convergent input from many regions, including cerebellar Purkinje cells).
+3. **Human diffusion MRI, supporting only:** never enough alone, and it gives neither direction nor sign.
+   * Thomas et al. 2014, PNAS 111:16574: no method was highly accurate against macaque tracers.
+   * Maier-Hein et al. 2017, Nat Commun 8:1349: 90 % of true bundles found, but more invalid bundles than valid.
+   * Donahue et al. 2016, J Neurosci 36:6758: log tractography vs tracer weights r = 0.59.
+4. **Reviews and textbooks:** lowest weight; used mainly for sign and transmitter.
+
+**Data access (checked 2026-12-21).**
+* core-nets.org (Markov data) responds, and so does connectivity.brain-map.org (Allen).
+* The CoCoMac server returned 503. If it stays down, the primary papers it collates are used directly and the gap is reported.
+* If the Markov 29 × 91 FLNe matrix cannot be obtained, work stops and the user decides.
+
+**Confidence levels.** Each connection gets one level for existence and direction, and a separate level for sign and transmitter:
+* A: direct primate tracer evidence.
+* B: a primate collation or review, or direct rodent tracer evidence.
+* C: a rodent review, human diffusion MRI only, or a textbook.
+* U: no source found.
+
+A connection with any human-specific region (Broca, Wernicke) is capped at B, because the macaque homologue (areas 44/45; Tpt/posterior STG) is assumed.
+
+**Region mapping, fixed before any scoring.**
+* The table from each cortical atlas region to Markov's 91 areas is committed, and checked by the reviewer, before any FLNe is looked up. It is not changed after scores are seen; any later change is reported with both versions.
+* Subcortical regions map to the structure names in the source papers.
+
+**Breadth metrics (user decision 4), for each cortico-cortical connection X → Y:**
+* Testable pairs are (source area in X's mapping, injected target area in Y's mapping). Markov's injections are retrograde, so only injected targets can be tested.
+* Recorded:
+  - the number of testable pairs;
+  - the **fraction connected** (pairs with FLNe > 0 over testable pairs);
+  - the **strongest FLNe**;
+  - the **median FLNe** over connected pairs, and also over all testable pairs counting absent ones as 0.
+* **Weak-only flag:** strongest FLNe < 10⁻⁴. This is Markov 2014's own "sparse" class: "strong (log10(FLNe) greater than −2), moderate (log10(FLNe) equal or less than −2 and greater or equal to −4), or sparse (log10(FLNe) less than −4)". The paper also states a reliability floor of the FLNe of < 6 × 10⁻⁵ for its repeat injections, so sparse values are close to the detection limit.
+* **Not-testable flag:** no injected target in Y's mapping. The connection is then scored from other sources.
+* Subcortical and rodent sources have no FLNe. Their quantitative measure (e.g. Allen normalized projection volume) is recorded when available, with no pre-set threshold, because Markov's classes don't carry over.
+* Flags are reported. They don't change the level automatically; what to do with a flagged connection is a user decision.
+
+**Reverse check.** Connections between two core regions with level A or B evidence that are absent from the atlas are listed as candidates to add (for example LC inputs beyond the amygdala). Nothing is added in Stage 3 without a decision.
+
+**Procedure.**
+* Every reference is verified against PubMed or the paper text before it is entered, and each entry cites a page, figure or table. A source that cannot be verified is not used, as in Stage 2.
+* The full scoring table is checked by the reviewer before it is reported.
+* The basis rule (CLAUDE.md) applies: every proposed add / remove / re-sign states its anatomical source (type 1).
+* How neuroscience handles the same issue: CoCoMac grades each report's precision; Markov reports graded weights rather than presence alone; diffusion MRI is validated against tracers (Thomas 2014; Donahue 2016).
+
+**Outputs.**
+* `brain/provenance.py`: one record per core connection, with fields reference(s), species, method, mapping, levels, breadth metrics and flags.
+* The committed region-mapping table.
+* `ATLAS_VERSION` in `brain/__init__.py` and a build-time fingerprint that reproduces the hashes above. Both are saved in every brain_sim checkpoint and run's metadata.
+* Visualizer tooltips with source and level, and an optional confidence colouring. `cns_complete_atlas.html` is rebuilt in the same commit.
+* Tests check that every core connection has a record, that the version and fingerprint match, and that the committed HTML carries the current fingerprint.
+* A HANDOFF report with counts per level, flag counts, the U list and the add/remove/re-sign proposals.
+
+**Not in Stage 3:** training; re-checking saved networks; wiring changes without a decision; the second pass.
+
+**Closing rule:** user decision 1 above.
+
+## Stage 3 — pre-registration additions after review (2026-12-21, before any work)
+
+The reviewer returned "revise", with 7 blocking and 7 minor issues and no escalation. These additions are part of the pre-registration and override the text above where they differ. Issue numbers follow the review.
+
+1. **Outcome per connection, separate from its level:** supported / contradicted / not tested / conflict.
+   * **Contradicted by Markov:** at least 3 testable pairs, and FLNe = 0 for all of them in all injections. Fewer than 3 all-zero pairs counts as not tested by Markov.
+   * A contradicted connection goes to the user as a remove candidate. It is never removed automatically.
+   * **Add candidates (reverse check):**
+     - Cortex: a pair of core regions not connected in the atlas, with at least 3 testable pairs, strongest FLNe ≥ 10⁻⁴ (Markov's moderate class or above), and fraction connected ≥ 0.5 at FLNe ≥ 10⁻⁴.
+     - Elsewhere: a level-A primate tracer paper that explicitly reports the projection.
+     - The number of region pairs meeting only the lax rule (any FLNe > 0) is reported as a count, not as candidates.
+   * The subcortical reverse check is limited to projections stated in sources already read for scoring, plus LC inputs (Schwarz 2015), which ROADMAP names. There is no separate open-ended search.
+2. **Conflicting sources:** the higher-ranked source wins and sets the level. A conflict between sources of the same rank is flagged "conflict" and goes to the user like a U.
+3. **Markov data:**
+   * **(a) File.** First choice: the Markov 2014 29 × 91 FLNe dataset from core-nets.org. It answered HTTP 200 on the first check today; a TLS error followed on retry. Fallback: the paper's Supplementary Table 3 neuron counts, with FLNe recomputed by the paper's definition (labelled neurons in the source area ÷ all labelled neurons minus those intrinsic to the injected area). The file used, its sha256 and the download time go in HANDOFF.
+   * **(b) Repeat injections.** If the file gives one averaged value per pathway, it is used as given. If it gives values per injection:
+     - connected = labelled in at least 1 injection;
+     - strength = arithmetic mean over injections, with absent counted as 0;
+     - Markov's geometric mean (which excludes absent cases) and "present in all injections" are reported alongside.
+   * **(c) The reliability floor.** The fraction connected is reported twice, at FLNe > 0 and at FLNe ≥ 10⁻⁴, both fixed now. The earlier remark that sparse values are "close to the detection limit" is withdrawn. Only the quoted sentence stands: "a lower limit to the reliability of the FLNe of <6 × 10⁻⁵".
+4. **Sign and transmitter:**
+   * **Convention:** the sign is the transmitter of the projection neurons (Dale's principle), not the net effect on the target. Pallidal disinhibition, for example, is scored −1.
+   * **Sign levels:**
+     - A: primate evidence for the projection neurons' transmitter (retrograde label combined with VGLUT, GAD or similar markers);
+     - B: rodent evidence of the same kind, or a primate review;
+     - C: a textbook;
+     - U: none.
+   * **Sign 0** is correct when the principal transmitter is dopamine, noradrenaline, serotonin, acetylcholine or histamine.
+   * **Mixed transmitters** (for example VTA's dopamine, GABA and glutamate) are scored on the principal transmitter the source names. Co-transmitters are recorded and flagged "mixed".
+   * **The 12 promoted edges** (atlas 0, glutamate) are judged as atlas labels. A glutamatergic projection labelled 0 is mislabelled, so it becomes a re-sign proposal (to +1) for the user. The simulation already treats these edges as +1, so the dynamics would not change; the fingerprint would.
+5. **Region mapping:**
+   * Each row cites its parcellation or homology source.
+   * No area belongs to two regions. Where regions overlap (PFC and OFC; Cingulate and SMA), each area goes to the one region its source names, and the assignment is listed.
+   * Pairs whose source and target are the same area are dropped, since Markov excludes intrinsic label.
+   * The subcortical name table (for example Thal_MD to MD, MDmc and MDpc; striatal subdivisions after Haber) is fixed in the same committed table, before any source is read for scoring.
+6. **Ipsilateral only (verified in the full text):** Markov determined "the full set of ipsilateral cortical source areas projecting to each injected area". Testable pairs are therefore ipsilateral only. The 10 crossed connections, and any midline case that rests on contralateral projections, are flagged not testable by Markov.
+7. **Existence and direction are scored separately.**
+   * Diffusion MRI alone gives existence C and direction U, so the direction goes to the user.
+   * A retrograde injection into the target gives direction at the level of the existence evidence.
+8. **Rodent evidence for cortico-cortical connections** is capped at C, unless the homology of the rodent area is stated with a source, in which case the cap is B.
+9. **Order can be checked afterwards:** HANDOFF records the commit hash of the reviewed mapping table before the Markov file is downloaded, and then the file's download time and sha256.
+10. **Overwritten edges, checked read-only:**
+    * Instrumenting `add_path_edge` during one full build shows that all 521 edges are written exactly once. None is written twice and no sign or transmitter is overwritten, so provenance describes the final edge data.
+    * The check becomes a test.
+11. **Every add, remove or re-sign proposal** reports its effect on core membership (the LGB/MGB → M1 path rule in `core.py`) and on the core fingerprint, so the decision is made with that in view.
+12. **Node fingerprint, version 0:** sha256 of the sorted (node, region, group) list over the 271 atlas nodes is `7303a74e0c720d9ccb04518ea0ebf65fab68e233f30448c707ce6d1bd3e8c591`. It is recorded and checked alongside the two edge fingerprints.
+13. **Testable count first:** once the mapping is fixed, and before any FLNe is read, the number of core connections Markov can test is reported. This is information, not a bar.
+14. **Master:** Stage 3's outputs are meant to reach master (ROADMAP Stage 3). The merge needs the user's explicit approval at that point.
+
+## Stage 3 — clarifications after the second review (2026-12-21, before any work)
+
+The reviewer returned "proceed", with three clarifications to write in before any scoring and four minor ones. All seven are part of the pre-registration.
+
+1. **Rank means level (A > B > C).** Where the source list and the levels disagree, the level decides. For example, CoCoMac is listed in group 1 but is level B, so a Markov contradiction (A) outranks a CoCoMac "present" (B), and the connection becomes a remove candidate. Two level-A sources that disagree (for example Markov against a primary primate tracer paper) count as a **conflict** and go to the user.
+2. **Named exception for LC inputs.** LC inputs reported by Schwarz et al. 2015 (mouse, level B) may be proposed as add candidates, labelled "rodent only", because ROADMAP Stage 3 names LC inputs. No other level-B add is proposed outside cortex.
+3. **Stop rule, stated precisely.** Work stops for a user decision only if both routes fail: the core-nets file, and the Supplementary Table 3 counts.
+   * The paper says the table reports labelled-neuron counts per pathway ("the number of neurons reported in Supplementary Table 3 corresponds to about one-third of the expected number in the brain for a given injection"). That the table is complete per area is checked before it is relied on.
+   * FLNe needs no intrinsic counts: its denominator, all labelled neurons minus those intrinsic, is the sum of extrinsic counts over all source areas of that injection.
+4. **The 0.5 cutoff in the add rule is our own pre-set choice,** not taken from Markov. Only the 10⁻⁴ cutoff is Markov's.
+5. **"Absent, fewer than 3 pairs"** is its own outcome: Markov tested 1–2 pairs and all were zero. It is reported separately from "not tested", goes to the user like a U, and changes no proposal rule.
+6. **Primary strength.** The weak-only flag and the fraction connected at ≥ 10⁻⁴ both use the primary strength: the value as given if the file is averaged, otherwise the arithmetic mean with absent counted as 0. Markov's geometric mean is reported for information only.
+7. **Flags reach the user.** The closing report lists the weak-only, "mixed" and "conflict" connections separately, alongside the U list and the proposals. Each list needs the user's decision under closing rule 1.
+
+## Stage 3 — region-to-area matching table (work item 1; draft for review)
+
+User decision (2026-12-21): keep the LC rodent-only rule as written. Start work item 1, the matching table; the reviewer checks it, and it is committed before any connection data are downloaded.
+
+**Table:** `brain/area_map.py` (data only), with tests in `tests/test_area_map.py` (4 pass).
+* All 91 Markov areas are accounted for exactly once: **70 matched to the 15 core cortical regions**, 4 matched to non-core atlas regions (Insula: INSULA, Gu, Parainsula; Piriform_Ctx: PIRIFORM), and **17 unmatched** because the atlas has no such region:
+  - extrastriate visual: V2, V3, V3A, V4, V4t, MT, MST, FST, V6, DP, Pro.St.;
+  - parietal operculum: SII, 7op;
+  - parahippocampal: PERIRHINAL, TH/TF;
+  - auditory parabelt: PBr, PBc.
+* All 34 subcortical core regions have a fixed structure-name row. Hippocampus has both a cortical row (SUBICULUM only) and a subcortical row.
+* Every row names its source. SOURCES records what was checked for each: "abstract" means the claim used was read in the PubMed abstract; "citation" means the reference exists but the specific claim was not read in the text.
+* Weakest rows, all "citation" level:
+  - Wernicke = TPt (Galaburda & Pandya 1983);
+  - ventral premotor F4/F5 (Rizzolatti 1998);
+  - cingulate area list (Vogt 2005);
+  - cerebellar zones (Voogd & Glickstein 1998).
+* Judgement calls (listed for review):
+  - area 8 goes to PFC (the atlas has no FEF region);
+  - 25 and 32 go to Cingulate, not OFC;
+  - 24c/24d stay in Cingulate, not SMA;
+  - 7op goes with SII (unmatched);
+  - the parabelt is unmatched because Aud_Cortex is defined as 41/42;
+  - Cerebellar_Ctx_Sensory is intermediate cortex only. Its atlas description says "intermediate and vermal"; the vermal cortex goes to Vermis so that no structure is in two regions. The mismatch is reported, not changed.
+
+**Area names: source and a deviation.**
+* The main text of Markov et al. 2014 (Cereb Cortex) does not list all 91 areas. The names were taken from Markov et al. 2014, J Comp Neurol 522:225–259 (doi 10.1002/cne.23458; Europe PMC PMC4255240; same M132 atlas), which gives exactly 91.
+* **Deviation from the pre-registration:** that paper also contains a connectivity table (laminar SLN values, not FLNe). While locating the names, a few table rows appeared in my search output: fragments of the inputs to 8L, 8m, MT, STPc and 7A, including some 0.00 SLN entries.
+* After that, only the set of table-cell names was extracted (no values were read), and no FLNe was seen.
+* Rows that could have been influenced: area 8 in PFC, the OFC areas (OPRO, OPAI), and the parietal and temporal rows. The placement of area 8 follows the atlas description and Petrides & Pandya 1999, not those rows. The reviewer is asked to judge whether this compromises the order rule.
+
+## Stage 3 — matching table: reviewer escalation and user decision (2026-12-21)
+
+**Reviewer (first check of the table): escalate.** The SLN fragments count as connection data, because an SLN value exists only for a pathway that exists. They touched open choices (8L/8m in PFC, STPc in Temporal_Assoc, 7A in Parietal_Assoc). Mechanical checks passed. Fixes were requested: the area-8 source, the broad readings of Temporal_Assoc and Parietal_Assoc, the VA/VL split, an incomplete weak-source list, and some unlisted judgement calls.
+
+**User decision (2026-12-21), in full:**
+* The deviation is accepted on the reviewer's condition: PFC, Temporal_Assoc and Parietal_Assoc edges are scored twice, and "mapping-sensitive" edges go to the user. Fixes 1–5 are approved.
+* The paper copy is kept in `_runs/stage3/`, and its SLN table is not opened again before the table is committed.
+* Additions:
+  1. The double scoring separates "outcome changed" from "became untested", and lists the second separately.
+  2. The VA/VL territory split is approved. GPi/SNr → Thal_VA and cerebellar → Thal_VL are tagged "definitional".
+  3. 7A/7B: check whether another atlas region fits them better.
+  4. State how MT is mapped.
+  5. Area 8: if no source supports it, label it a judgement call; if the atlas has a FEF region, report back.
+  6. 25/32 → Cingulate is approved.
+  7. The amendment below.
+  8. The cerebellar description mismatch goes into the proposals.
+* Order: fixes → reviewer → commit and push → record the hash → download.
+
+**Exposure record (reviewer mitigation 1a).**
+* URL: https://www.ebi.ac.uk/europepmc/webservices/rest/PMC4255240/fullTextXML, fetched 2026-12-21 23:39:27 EET.
+* Copy: `brain_sim/_runs/stage3/exposure/PMC4255240_markov2014_jcn.xml` (gitignored), sha256 `bfe0e2084c434b616ad41dac18ceac1517432f20e7ff34c8c8148954f4f79bf5`.
+* Target rows seen in fragments: 8L, 8m, MT, STPc, 7A. No values are recorded here.
+* The Markov 2014 Cereb Cortex full text, used for the thresholds and the ipsilateral quote, is copied alongside: `PMC3862262_markov2014_cercor.xml`, sha256 `b847c66985de790feb1bc0b6333014382b02582de8ef619178e0a6a4ddb50f24`. Its text contains no connectivity matrix; its matrix is a figure.
+
+**Checks for items 3 and 5: nothing to report.** A search of `brain/data.py` and `brain/builder.py` found no FEF or other area-8 region, and no inferior parietal, superior temporal sulcus or temporal pole region. So no atlas region fits 7A/7B better than Parietal_Assoc. Area 8 has no source read (Petrides & Pandya 1999's abstract covers 9, 46 and 9/46 only), so it is a labelled judgement call.
+
+**Item 4: MT.**
+* MT is unmatched, together with all extrastriate areas, because the atlas has no extrastriate region. This was forced, not chosen. *(A sentence claiming MT was unmatched before the exposure was deleted after review: the exposure happened while the names were being found, before any draft existed.)*
+* Since MT belongs to no region, no core connection can be tested with MT as source or target, so the fragment cannot affect any direct score.
+* MT can enter only as an intermediate X in an "indirect via X" label (amendment 7b). That label follows a fixed threshold rule on the Markov file, so the fragment cannot steer it either.
+
+## Stage 3 — matching table, revised (fixes 1–5 and user additions; for review)
+
+`brain/area_map.py`, with tests in `tests/test_area_map.py` (7 pass).
+
+* **Matching rule, written in the module and applied to every row:**
+  - The atlas definition decides.
+  - An area outside the definition is matched only if a cited source places it there. If the atlas has no other region for it, it can be matched as a labelled judgement call with mapping confidence C.
+* **Mapping confidence per area:**
+  - A: the claim was read in a source, the atlas definition names the same area, or it is the same named structure.
+  - B: a source is cited, but the specific claim was not read.
+  - C: a judgement call with no source.
+* **Cortical counts (70 matched areas):** 27 A, 29 B, 14 C.
+* **Judgement calls (C):**
+  - PFC: 8B, 8L, 8m, 8r (fix 1; no FEF region in the atlas).
+  - Temporal_Assoc: STPr, STPi, STPc, IPa, PGa, TEMPORAL_POLE (fix 2: outside "inferior temporal", and the atlas has no other region for them).
+  - Parietal_Assoc: 7A, 7B (fix 2: macaque inferior parietal lobule; no other region).
+  - OFC: OPAI. Premotor_Ctx: ProM.
+* **Sensitivity set:** the PFC, Temporal_Assoc and Parietal_Assoc judgement areas.
+* **Thal_VA / Thal_VL (fix 3, read in the Ilinsky & Kultas-Ilinsky 1987 abstract):**
+  - Thal_VA is the basal ganglia territory: VAmc (nigral), VAdc (= VLo of Olszewski) and VApc (pallidal).
+  - Thal_VL is the cerebellar territory: area X, VPLo, VLc and VLps. It "does not receive basal ganglia projections".
+  - VM (VLm) is in neither. A source that names only VM leaves the edge not tested.
+  - VPL means the caudal part only; VPLo belongs to Thal_VL.
+  - `DEFINITIONAL_EDGES`: GPi → Thal_VA, SNr → Thal_VA and Dentate → Thal_VL are tagged "definitional" (addition 2). These are the core edges of this kind; there is no Interposed_Fastigial → Thal_VL edge in the core.
+* **Sources at "citation" level (fix 4, complete list):**
+  - Rizzolatti 1998 (F4/F5)
+  - Vogt 2005 (the cingulate list)
+  - Galaburda & Pandya 1983 (Wernicke = Tpt)
+  - Kaas 1983 (S1; the mapping is A anyway, because the atlas names Brodmann 3, 1, 2)
+  - Lewis & Van Essen 2000 (the parietal areas' placement)
+  - Felleman & Van Essen 1991 (TE/TEO)
+  - Mesulam 1983 (septal and basalis)
+  - Haber 2000 (striatum)
+  - Voogd & Glickstein 1998 (cerebellar zones)
+  - Carmichael & Price 1994 for OPRO (not in the part of the abstract read)
+* **Subcortical rows:**
+  - The standard nuclei now cite the SARM atlas (Hartig et al. 2021, NeuroImage 235:117996: 210 rhesus subcortical regions, Paxinos nomenclature, read in the abstract) instead of the atlas description alone.
+  - Mapping confidence A: same named structure, or Ilinsky read for VA/VL.
+  - Mapping confidence B: septal, basalis and the three cerebellar-cortex rows.
+* **Other judgement calls listed:**
+  - Wernicke = TPt only; the caudal parabelt is not added.
+  - The parabelt is unmatched: it lies outside both candidate definitions.
+  - 24c/24d stay in Cingulate; 7op goes with SII.
+  - Hippocampus matches SUBICULUM only.
+
+## Stage 3 — pre-registration amendment (2026-12-21, before any connection data; user decision)
+
+1. **Mapping sensitivity (reviewer condition, user additions 1 and 2):**
+   * Every connection that involves PFC, Temporal_Assoc or Parietal_Assoc is scored a second time with `SENSITIVITY_SET` removed. The committed table stays the primary version.
+   * Changes between the two versions are reported in two separate lists:
+     - **outcome changed:** supported in one version and contradicted or absent in the other. These connections are flagged "mapping-sensitive" and go to the user.
+     - **became untested:** no testable pair is left once the sensitivity areas are removed.
+   * Changes in fraction or strength that leave the outcome unchanged are recorded, not flagged.
+   * Edges in `DEFINITIONAL_EDGES` are tagged "definitional" and are not counted as independently validated.
+2. **(7a) Mapping confidence caps the level:**
+   * An edge's existence level cannot exceed the mapping confidence of the areas that support it.
+   * For a Markov-supported connection, the cap is the best min(confidence of the source area, confidence of the target area) over its connected pairs.
+   * For a contradiction, the cap is the lowest confidence among the tested pairs.
+   * For other sources, the cap is the confidence of the name rows (or areas) the source actually names.
+3. **(7b) Indirect via X.** Suppose a direct connection comes out absent, contradicted or weak-only, and there is an unmatched area X with both legs at FLNe ≥ 10⁻⁴ in the Markov file (source-region area → X, and X → target-region area), each leg testable. Then the connection is labelled **"indirect via X"**, not absent or contradicted.
+   * If one leg cannot be tested, the label is "possibly indirect via X (leg untested)".
+   * For subcortical edges, a source stating that the route runs through a structure with no atlas region gives the same label.
+   * These connections go to the user and are listed separately in the closing report.
+4. **(7c) Absent needs an injected target, and partial coverage gives "not tested".**
+   * Absent and contradicted already require testable pairs, meaning an injected target area.
+   * Where a region's mapping covers only part of its structure (Hippocampus = SUBICULUM only), a missing Markov connection means "not tested", never absent or contradicted.
+5. **Proposals list (user addition 8), for the closing report:**
+   * P1: the description of `Cerebellar_Ctx_Sensory` says "intermediate and vermal", which overlaps `Vermis`. In the table, vermal cortex goes to Vermis only. The atlas is unchanged pending the user's decision.
+
+## Stage 3 — matching table, second revision after review (2026-12-21)
+
+The reviewer returned "revise", with 4 blocking and 6 minor issues and no escalation. Items 3 and 5 of the user's decision raise nothing. Applied:
+
+1. **Thalamic nomenclatures.**
+   * Thal_VA lists VAmc, VAdc and VApc (Ilinsky), VA and VLo (Olszewski), and VA and VLa (Jones / Hirai–Jones).
+   * Thal_VL lists VL (Ilinsky), area X, VPLo, VLc and VLps (Olszewski), and VLp (Jones / Hirai–Jones).
+   * The Jones convention (VLa pallidal-recipient, VLp cerebellar-recipient) comes from the reviewer and was not read in a source; the row says so.
+   * A thalamic name not listed in these rows leaves the edge not tested.
+2. **The two change lists in the double scoring, made exhaustive.** This replaces amendment item 1's definitions.
+   * **Outcome changed:** any change other than a change to "not tested", in any of:
+     - the outcome category (supported, contradicted, absent with fewer than 3 pairs, conflict);
+     - the weak-only flag;
+     - the "indirect via X" label.
+
+     These go to the user as "mapping-sensitive".
+   * **Became untested:** any change to "not tested". Listed separately.
+3. **The reverse check is double-scored too.** Add candidates are computed in both versions. An add candidate that exists in only one version is flagged mapping-sensitive and goes to the user. This applies the condition the user accepted.
+4. **MT:** the unsupported sentence was deleted (see above). The argument stands without it: placing MT in no region was forced, and the indirect label follows a fixed rule.
+5. **Aud_Cortex areas (CORE, LB, MB) moved from A to B.** The equivalence 41/42 = core + belt was not read.
+6. **PBc added to Wernicke as a judgement call (C).** Wernicke is defined as "left posterior superior temporal", and the caudal parabelt lies on the posterior STG. Wernicke edges stay capped at B. PBr alone remains unmatched. PBc was not an exposed row.
+7. **Parietal note:** LIP, AIP and VIP lie in the intraparietal sulcus. They are admitted through the definition's dorsal-stream clause (B, placement not read).
+8. **The indirect-via-X rule, pinned down:**
+   * X ranges over `UNMATCHED_AREAS` only, not the non-core Insula or Piriform areas.
+   * For "possibly indirect", the leg that can be tested must still be ≥ 10⁻⁴.
+   * If several X qualify, all are listed.
+9. **Partial coverage** applies to Hippocampus only, the one partly covered core region. The mapping cap limits the direction level as well as the existence level.
+
+**Counts now (71 Markov areas matched to core regions):** 24 A, 32 B, 15 C. 4 areas go to non-core regions and 16 are unmatched. The tests pass (7).
+
+**For the user, as information (reviewer item 10):** because most cortical rows are B (sources cited but claims not read), most Markov-supported cortico-cortical connections will score at most B. Reading the cited texts would raise rows to A, but only before scoring.
+
+**Third check by the reviewer: commit.** One minor fix was applied in the same commit: sources that use the Jones thalamic names (VLa, VLp) get mapping confidence B, because that convention was not read in a source. The Ilinsky and Olszewski names keep A.
+
+## Stage 3 — matching table locked (2026-12-21)
+
+* **Lock commit:** `d1bf38ca74076112058e4d600ff7705168818270`, pushed to `atlas-stage-3-validation` at 2026-12-21 23:56:13 +0200, before any connection data was downloaded.
+* `brain/area_map.py`: git blob `4a723e4ead99c18932f83ad93b97f72306e303fa`, sha256 `d2a1dbff9a6d5b7319956e17f9231b322a3618f614d2f9e4b6fdefa23529db49`.
+* **Date correction:** the user decision, the amendment and the revision sections were wrongly dated 2026-12-22. All of it happened on 2026-12-21, and the HANDOFF dates are now corrected. The same wrong date appears in comments in the locked `brain/area_map.py` (the module docstring and the SENSITIVITY_SET and DEFINITIONAL_EDGES comments). It is left unchanged so that the locked file stays identical; read it as 2026-12-21.
+
+## Stage 3 — connection data downloaded (2026-12-22, after the lock)
+
+* **core-nets.org (first route):** the site now shows only a login/registration page, so the dataset is behind an account. Registering needs the user's personal details, so it was not done.
+* **Fallback route: the Markov 2014 supplementary material from Europe PMC.**
+  - URL: https://www.ebi.ac.uk/europepmc/webservices/rest/PMC3862262/supplementaryFiles. The first attempt timed out partway through and was discarded.
+  - Completed download: 2026-12-22 00:09:12 EET, 44,506,465 bytes. That is about 13 minutes after the lock push (2026-12-21 23:56:13 +0200).
+  - Stored at `brain_sim/_runs/stage3/markov/supp_PMC3862262.zip` (gitignored), sha256 `087c5204344cf557fe143e258600044f2dde97312821d2f02c763be56c70b4fe`.
+  - It contains one data file, `supp_bhs270_bhs270supp_data.pdf` (156 pages), sha256 `821c3bb3771785bc1525ae58e7abdf5a26a24c80bd82c9e351d537ea4265377f`.
+* **The data source is Table S6 of the supplement,** "FLNe values and Bibliographic analysis" (pp. 17–61): "values (FLNe …) for all pathways are reported in Table S6" (p. 3). This is the published FLNe itself, so nothing has to be recomputed from counts. Pre-registration addition 3(a) named the "Supplementary Table 3 counts" as the fallback. The supplement's own table headings (S1 new projections and references, S2 cases, S3 probability of weak projections, S4 bidirectionality, S5 dominating sets, S6 FLNe and bibliography, S7 injection coordinates) include no neuron-count table, so the counts table the main text calls "Supplementary Table 3" was not identified. **Route used:** the published FLNe from Table S6 (user decision 2026-12-22), in place of both pre-registered routes (core-nets now requires a login; counts are not needed). Whether Table S6 gives values per injection or averaged is checked when it is first read, and rule 3(b) applies either way.
+* **Read so far:** only Table S2 (p. 10, cases and injection sites). No FLNe value has been read.
+* **Injected targets (Table S2):** 39 injections in 28 monkeys (plus M132 for the atlas), covering 29 areas:
+  - V1 ×5, V2 ×3, V4 ×2, 10 ×4;
+  - one injection each in TEO, 9/46d, F5, 8m, 7A, DP, 2, 5, 7B, STPr, STPi, STPc, PBr, TEpd, 24c, F1, F2, F7, ProM, 8l, 9/46v, 46d, 8B, MT and 7m.
+
+**Testable count (reviewer issue 13), computed from the locked table and the injected list only, before any FLNe.**
+* There are 24 core cortex-to-cortex connections (with Hippocampus = SUBICULUM): 20 same-side and 4 crossed. The crossed ones (PFC↔PFC, Parietal↔Parietal, SMA↔SMA, Temporal↔Temporal) cannot be tested by Markov.
+* **12 connections are testable, 11 of them with at least 3 pairs.** Testable pairs, primary version / sensitivity version:
+  - Temporal_Assoc→PFC 98/32
+  - Parietal_Assoc→PFC 70/32
+  - Cingulate→PFC 63/36
+  - PFC→Premotor_Ctx 40/24
+  - Aud_Cortex→Temporal_Assoc 15/6
+  - S1→Temporal_Assoc 15/6
+  - PFC→M1 10/6
+  - Premotor_Ctx→M1 5/5
+  - V1→Temporal_Assoc 5/2
+  - V1→Parietal_Assoc 4/2
+  - Broca→M1 3/3
+  - SMA→M1 2/2 (fewer than 3 pairs)
+* **Not testable, because no target area was injected:**
+  - Aud_Cortex→Wernicke, Wernicke→Broca (Tpt, PBc, 44 and 45 not injected);
+  - PFC→OFC, PFC→SMA (OFC areas, F3 and F6 not injected);
+  - Temporal_Assoc→Entorhinal_Ctx;
+  - Cingulate→Hippocampus, Entorhinal_Ctx→Hippocampus, Hippocampus→Entorhinal_Ctx (Hippocampus also falls under partial coverage).
+* No connection becomes untested in the sensitivity version.
+* The other 90 of the 114 core connections involve subcortical regions and are scored from the other sources.
+
+**Next:** scoring (work item 2). It starts by reading Table S6.
+
+## Stage 3 — user decision and amendment before reading Table S6 (2026-12-22)
+
+**User decision:**
+* Score the 12 testable connections from Table S6; core-nets is not needed.
+* Before opening Table S6: (1) add the base-rate amendment below; (2) state how the 114 connections relate to the 225 core edges; (3) the reviewer approves, then commit and push.
+* After extraction and before scoring: validate the PDF parsing, and stop if any check fails.
+* Then score, including the double scoring, and send the raw results to the reviewer. Strong pathways missing from the atlas go to the proposals only.
+* Propose a source plan for the 90 subcortical connections (basal ganglia, dopamine and cerebellum first). They are not graded before the user approves the plan.
+
+**114 connections and 225 core edges.** The core has 92 nodes and 225 directed edges.
+* Merging each `_L`/`_R` pair of edges into one connection gives 114:
+  - 81 same-side connections = 162 edges (2 each);
+  - 10 crossed connections = 20 edges (2 each);
+  - 23 connections involving a midline node = 43 edges: 20 with 2 edges (bilateral ↔ midline) and 3 with 1 edge (midline → midline: PAG→RF, Raphe→RF, VTA→RF).
+* A connection's score applies to all of its edges. The `_L`/`_R` copies never differ in sign or transmitter.
+
+**Amendment (descriptive only; dated 2026-12-22, written before Table S6 is opened).** It adds a base rate:
+* **Population.** Every ordered pair of core cortical regions (rows of `CORTICAL_AREA_MAP`, Hippocampus included) with:
+  - no same-side edge in the atlas;
+  - at least 1 testable pair under the locked rules (ipsilateral, injected target area, intrinsic same-area pairs dropped);
+  - source ≠ target. Within-region pairs are excluded, because the model has no edges inside a region.
+
+  Computed from the locked table and the injected list: **100 such pairs, 79 of them with at least 3 testable pairs.**
+* **Same rules as the 12 atlas connections.** The outcome uses the pre-registered presence rule: supported if any testable pair has FLNe > 0; contradicted if there are at least 3 testable pairs, all zero; "absent, fewer than 3 pairs" otherwise. The same metrics are reported:
+  - the fraction connected at FLNe > 0 and at ≥ 10⁻⁴;
+  - the strongest FLNe;
+  - the median FLNe over connected pairs and over all testable pairs;
+  - the weak-only flag;
+  - the same primary strength (rule 3(b) and clarification 6), in both versions of the double scoring.
+* **Reported side by side:** the share supported, the FLNe distributions and the flag counts for the 12 atlas connections and for the 100 non-atlas pairs.
+* **Descriptive only.** No grade, level, outcome or rule changes, and there is no statistical test.
+* **Fixed now:** the report says plainly that "present" is weak evidence of a specific connection if the presence rule accepts **at least 80 % of the 79 non-atlas pairs with ≥ 3 testable pairs**. The share for all 100 is reported alongside. The 80 % is our own pre-set choice, not taken from Markov.
+* **Pair counts (review issue 2).** "Any pair > 0" passes more easily the more pairs a connection has, so:
+  - the distribution of testable-pair counts is reported for both groups;
+  - the comparison is also given per area pair: the fraction connected at > 0 and at ≥ 10⁻⁴, and the median FLNe over all testable pairs.
+* **Information only (review issue 4):**
+  - the 100 pairs are split into those whose reverse direction is an atlas connection and those with no atlas connection either way;
+  - the number that become untested in the sensitivity version is reported.
+* The non-atlas pairs also feed the existing reverse check (add candidates under addition 1 and the double scoring). That rule is unchanged.
+
+
+**Reviewer: commit**, with three wording fixes applied before Table S6 is opened: the 80 % denominator, the pair-count reporting, and the naming of the route used.
+
+## Stage 3 — Table S6 extraction and validation (2026-12-22)
+
+* **Parser:** `brain_sim/scripts/stage3_parse_s6.py`. It reads pp. 17–61 with pypdf, one row per injection × source area, into `brain_sim/_runs/stage3/markov/s6_rows.json` (gitignored).
+* **Two parser fixes, made during validation:**
+  - one neuron count is written with a decimal comma ("40660,5", case 30);
+  - case 25's monkey ("NICO", the rhesus case) has no LH/RH suffix.
+
+  The first full parse missed case 25, which failed the target and pathway checks (28 targets, 1,562 pathways). That was a parsing error, not a data problem, and it was fixed before any scoring.
+* **Validation, all passed on the final parse (1,989 rows):**
+  - 39 injections and **29 target areas**, matching Table S2;
+  - **91 area names**, all in the locked table once the name-only aliases are applied (8l, ENTO, PERI, PIRI, POLE, SUB);
+  - **1,615 distinct pathways**, exactly the paper's number;
+  - **FLNe sums to 1** for every injection (range 0.9993–1.0015), and every FLNe equals the area's neuron count divided by the injection total, to within 5 × 10⁻⁴. This is the paper's definition.
+* Table S6 gives values per injection, so rule 3(b) applies: connected = labelled in at least 1 injection of the target; strength = mean over injections, absent counted as 0.
+
+## Stage 3 — Markov scoring of the cortico-cortical connections (2026-12-22; automated, not yet reviewed)
+
+* **Script:** `brain_sim/scripts/stage3_markov_score.py`. Raw output: `brain_sim/_runs/stage3/score_markov.json` (gitignored).
+* **One implementation error, fixed before this record:** the first run kept "contradicted" when an "indirect via X" label applied. Amendment 7b says the label replaces the outcome, and the script now does that. The pre-label outcome is kept as `direct_outcome`.
+
+**The 12 testable atlas connections (primary version; sensitivity version in brackets).**
+
+| connection | testable pairs | outcome | frac ≥ 10⁻⁴ | strongest FLNe (pair) | level | mapping-sensitive |
+|---|---|---|---|---|---|---|
+| Premotor_Ctx → M1 | 5 | supported | 1.00 | 0.40 (F2→F1) | A | no |
+| SMA → M1 | 2 | supported | 1.00 | 0.23 (F3→F1) | A | no |
+| PFC → Premotor_Ctx | 40 [24] | supported | 0.53 | 0.12 (9→F7) | A | no |
+| Cingulate → PFC | 63 [36] | supported | 0.81 | 0.094 (24c→8B) | B | no |
+| Aud_Cortex → Temporal_Assoc | 15 [6] | supported | 0.60 | 0.073 (LB→STPi) | B | **yes**: weak-only without the STS areas (strongest 3.9 × 10⁻⁵) |
+| Temporal_Assoc → PFC | 98 [32] | supported | 0.52 | 0.035 (STPr→10) | B | no |
+| Parietal_Assoc → PFC | 70 [32] | supported | 0.47 | 0.035 (7m→9/46d) | B | no |
+| Broca → M1 | 3 | supported | 0.33 | 4.0 × 10⁻⁴ (44→F1) | B (human-specific cap) | no |
+| PFC → M1 | 10 [6] | supported | 0.10 | 3.6 × 10⁻⁴ (8B→F1) | A | **yes**: weak-only without area 8 (4.5 × 10⁻⁵) |
+| S1 → Temporal_Assoc | 15 [6] | supported | 0.07 | 1.2 × 10⁻⁴ (3→TEO) | B | no |
+| V1 → Parietal_Assoc | 4 [2] | supported, **weak-only** | 0.00 | 2.7 × 10⁻⁵ (V1→7m) | B | **yes**: indirect labels change |
+| V1 → Temporal_Assoc | 5 [2] | **indirect via X** (direct: contradicted, 5 pairs all zero) | 0.00 | 0 | C | **yes**: contradicted → absent with < 3 pairs |
+
+* "Indirect via X" for V1 → Temporal_Assoc: both legs reach ≥ 10⁻⁴ for X = V2, V4 and MT. More X qualify as "possibly indirect" (one leg untested).
+* V1 → Parietal_Assoc carries the same labels (indirect via V2, V4, MT).
+* No change in the sensitivity version is "became untested".
+* No connection here is definitional, and there is no conflict (Markov is the only source so far). Sign is not given by tracer data and is not scored here.
+* The 12 others are not testable: 4 crossed, and 8 whose target area was never injected.
+
+**Base rate (descriptive amendment).** Same rules on the 100 testable non-atlas pairs.
+
+| group | share supported | testable pairs (median) | frac > 0 (median) | frac ≥ 10⁻⁴ (median) | strongest FLNe (median) | median FLNe over all pairs (median) | weak-only |
+|---|---|---|---|---|---|---|---|
+| atlas, 12 | 11/12 = 92 % | 12 | 0.74 | 0.50 | 0.035 | 1.0 × 10⁻⁴ | 1 |
+| non-atlas, all 100 | 78/100 = 78 % | 7 | 0.52 | 0.33 | 0.0018 | 2.2 × 10⁻⁵ | 9 |
+| non-atlas, ≥ 3 pairs (79) | **72/79 = 91 %** | 10 | 0.58 | 0.40 | 0.0052 | 3.8 × 10⁻⁵ | 9 |
+
+* **The pre-set statement applies: 91 % of the 79 non-atlas pairs with ≥ 3 testable pairs pass the presence rule (threshold 80 %), so "present" is weak evidence of a specific connection.**
+* Per pair, the atlas connections are somewhat denser and stronger than the non-atlas pairs. But the distributions overlap widely (non-atlas strongest FLNe: interquartile range 2.4 × 10⁻⁴ to 0.066).
+* **No non-atlas pair ends up contradicted.** Before the 7b label, 6 were contradicted and 11 absent with < 3 pairs. Every one of them gets an "indirect via X" or "possibly indirect via X" label, so in this dense network, the indirect rule as written absorbs every absence.
+* 5 are not tested (the Hippocampus partial-coverage rule).
+* Split by reverse direction: of the 13 pairs whose reverse is an atlas connection, 12 are supported. Of the 87 with no atlas connection in either direction, 66 are supported.
+* Sensitivity version: 10 non-atlas pairs change outcome and 1 becomes untested.
+
+**Reverse check (proposals only, nothing added).**
+* The add rule (≥ 3 pairs, strongest ≥ 10⁻⁴, fraction ≥ 0.5 at ≥ 10⁻⁴) gives **32 add candidates** in the primary version and 28 without the sensitivity areas. **8 are one-sided, so mapping-sensitive.**
+* 25 candidates are strong (strongest ≥ 10⁻², Markov's "strong" class). The ten strongest:
+  - SMA→Premotor_Ctx 0.34 (F3→F2)
+  - M1→Parietal_Assoc 0.34 (F1→5; mapping-sensitive)
+  - OFC→PFC 0.21 (14→10)
+  - S1→Premotor_Ctx 0.20 (2→F5)
+  - Wernicke→Parietal_Assoc 0.16 (TPt→7A)
+  - M1→Premotor_Ctx 0.16 (F1→F2)
+  - Premotor_Ctx→PFC 0.15 (F7→8B)
+  - Premotor_Ctx→S1 0.14 (F5→2)
+  - Cingulate→Premotor_Ctx 0.14 (24d→F2)
+  - OFC→Premotor_Ctx 0.13 (12→ProM)
+* Each candidate would need its own decision, and its effect on core membership and the fingerprints reported (addition 11).
+
+**File hashes (sha256):**
+* `s6_rows.json`: `3ccafd433941401dae83aea29adea83176d85177789a0a9202d7c9d57e28ca5b`
+* `score_markov.json`: `dc5967c20681d236a5bc66f0dbd5f1692137d367275034adb23ad0fd12cfbd17`
+
+## Stage 3 — Markov scoring: reviewed reading (2026-12-22)
+
+**Reviewer: revise**, with fixes to the record only. Every spot-checked number matches the raw JSON, the script follows the pre-registered rules, and no escalation trigger fired. Corrections and additions to the section above:
+
+1. **Add candidates: 34, not 32.** 32 pairs are candidates in the primary version and 2 more only without the sensitivity areas: **S1→Parietal_Assoc** (primary fraction 0.42 at ≥ 10⁻⁴) and **Aud_Cortex→Parietal_Assoc** (0.42). Mapping-sensitive candidates (8), all to the user:
+   * primary only: M1→Parietal_Assoc, PFC→Temporal_Assoc, OFC→Temporal_Assoc, Broca→Parietal_Assoc, Entorhinal_Ctx→Parietal_Assoc, Entorhinal_Ctx→Temporal_Assoc;
+   * sensitivity version only: S1→Parietal_Assoc, Aud_Cortex→Parietal_Assoc.
+2. **Validation can now be rerun.** `brain_sim/scripts/stage3_validate_s6.py` runs the four user checks and a loose missed-row check: every line on pp. 17–61 that starts with a known case number and a monkey label must have been parsed. All five pass. Saved output: `brain_sim/_runs/stage3/validate_s6.txt`, sha256 `6b1bf692bfcc4702240438bfdfa3788f8987f991fff5598f0ef6dc0483d6de7e`. The unused alias "Core" in the scoring script is harmless; the file spells it CORE.
+3. **Base rate, restated under the amendment's own outcome definition (presence rule only):**
+   * the 100 non-atlas pairs: 78 supported, 6 contradicted, 11 absent with < 3 pairs, 5 not tested (Hippocampus partial coverage);
+   * the 79 with ≥ 3 pairs: 72 supported, 6 contradicted, 1 not tested. Excluding that untested pair, 72/78 = 92 %. The conclusion is unchanged: **"present" is weak evidence.**
+   * Second line, the 7b label. Of the 17 absences:
+     - **only 4 get the two-leg label "indirect via X"**, with both legs measured;
+     - **13 get only "possibly indirect (leg untested)"**.
+   * The "possibly" variant is close to empty. 11 of the 16 unmatched areas were never injected, so for those X only the X → target leg is ever looked at, and almost any target has such an input. Examples:
+     - OFC→V1: 0 of 6 pairs labelled across 5 injections, yet "possibly indirect via V3/MST/…";
+     - OFC→M1: "possibly indirect via MST" (MST→F1 = 1.9 × 10⁻⁴);
+     - S1→V1: likewise.
+   * **In Markov's data the "possibly" label cannot tell an absence from routing. Only the two-leg label carries information.** The rule is working as written (amendment 7b, revision item 8); this is a reported finding, not an escalation. Tightening it would change a pre-registered rule and would need the user's decision.
+4. **What the level column means:**
+   * V1→Temporal_Assoc's "C" is the confidence of the absence evidence: the lowest-confidence tested pair, V1→STP areas, which are C. Treating "indirect" like "contradicted" for the cap is the script's own reading; rule 7a names only supported and contradicted.
+   * PFC→M1's "A" rests on a single A-area pair, 9→F1, with FLNe 4.5 × 10⁻⁵, below Markov's stated reliability floor of 6 × 10⁻⁵. The strength shown (3.6 × 10⁻⁴) comes from 8B→F1, a C area. Without area 8 the connection is weak-only.
+   * Aud_Cortex→Temporal_Assoc: its B comes from the TE pairs (all ≤ 3.9 × 10⁻⁵), while its strength comes from the STS areas (C).
+   * The rules allow all of this (flags don't change levels). But **"A" here does not mean "strong and well-matched".**
+5. **What triggered each atlas sensitivity flag:**
+   * Aud_Cortex→Temporal_Assoc and PFC→M1: the weak-only flag turns on.
+   * V1→Parietal_Assoc: only its "possibly indirect" list shrinks (FST and SII drop). The two-leg labels (V2, V4, MT) are identical in both versions.
+   * V1→Temporal_Assoc: the final outcome is "indirect via X" in both versions. The flag comes from the X list and the direct outcome (contradicted → absent with < 3 pairs).
+6. **Small corrections:** the atlas median testable-pair count is 12.5, not 12.
+
+## Stage 3 — user decision on cortical results and subcortical plan (2026-12-22)
+
+* **Cortical results accepted. No rule is tightened.** Every report shows strength next to grade, and PFC→M1 is marked **"A, weak"**. V1→Temporal_Assoc stays for now, labelled indirect.
+* **The 34 add candidates are held** for one decision at stage closure, sorted by FLNe, with the mapping-sensitive ones marked.
+* **The subcortical plan is approved for batches 1–3, with amendments.** Plan and amendments: `brain_sim/STAGE3_SUBCORTICAL_PLAN.md`, committed and pushed before any grading.
+* **Batches 1–3 run in sequence.** The reviewer checks each, and work stops only if it escalates. Then one short report follows. Batch 4 waits for approval.
+* **Grading record:** `brain/provenance.py`, one record per connection with fields for source(s), species, method, what was read, existence/direction level, sign level, strength where available, flags and outcome.
+
+## Stage 3: subcortical batch 1 (dopamine), graded and reviewed (2026-12-22)
+
+Records are in `brain/provenance.py` (PROVENANCE, MISSING_PATHWAYS["batch1"]). The evidence is PubMed abstracts,
+quoted or paraphrased in `_S`. The reviewer asked for revisions in round 1 (8 issues, all fixed) and accepted in round 2.
+
+| connection | outcome | existence | sign level (Dale sign vs atlas) | strength | flags |
+|---|---|---|---|---|---|
+| Amygdala->VTA | supported | B (tier mapping) | C (-1 vs atlas +1) | none | re-sign proposal, single source |
+| Habenula->VTA | indirect via RMTg | not tested (route A) | B (+1 vs atlas -1) | none | doubtful route; 3 options at closure |
+| Putamen->SNc | supported | B | B | none | doubtful (target compartment) |
+| SNc->Caudate | supported | A | B | none | |
+| SNc->Putamen | supported | A | B | none | |
+| STN->SNc | supported | A | A | none | weak (mostly SNr) |
+| VTA->Nuc_Accumbens | supported | B (tier mapping) | B | none | |
+| VTA->PFC | supported | A (area 46 only) | A | none | minor, single source |
+| VTA->RF | supported | C (rodent only) | U | none | mapping judgement, single source |
+
+Rule applied from here on: rodent tracer evidence is B when primate data also exist. The C cap of
+amendment 3 applies only to the rodent-only fallback.
+
+Missing pathways (proposals only). Level-A add candidates: Nuc_Accumbens->SNc and Nuc_Accumbens->SNr
+(Lynd-Balta 1994a). Listings: Caudate->SNr B (the atlas striatonigral direct pathway comes only from Putamen),
+Caudate->SNc B, VTA->M1 "A, minor", VTA->Cingulate B, SNc->PFC C. VTA->OFC was dropped because area 12 is not
+described separately.
+
+## Stage 3: subcortical batch 2 (basal ganglia), graded and reviewed (2026-12-22)
+
+Records are in `brain/provenance.py`. The reviewer asked for revisions in round 1 (7 issues, all fixed) and accepted in round 2.
+Strength is "none (no quantitative measure)" for every record in this batch.
+
+| connection | outcome | existence | sign level | flags |
+|---|---|---|---|---|
+| Amygdala->Nuc_Accumbens | supported | A | C | |
+| Caudate->GPe | supported | B (segments/origin not separated) | B | |
+| Caudate->GPi | supported | A | B | |
+| GPe->SNr | supported | A | B | single source |
+| GPe->STN | supported | A | A | |
+| GPi->Thal_VA | supported | A | B | definitional |
+| Hippocampus->Nuc_Accumbens | supported | A | C | single source |
+| M1->Caudate | supported | A | C | doubtful, weak ("very few"), single source |
+| M1->Putamen | supported | A | C | |
+| M1->STN | supported | A | C | single source |
+| Nuc_Accumbens->GPi | supported | A | B | minor |
+| Nuc_Accumbens->Habenula | U (no source) | U | B (-1 vs atlas +1) | doubtful; remove/route; re-sign if kept |
+| Putamen->GPe | supported | B | B | |
+| Putamen->GPi | supported | A | B | |
+| Putamen->SNr | supported | B | B | |
+| Raphe->Caudate | supported | A | B | single source |
+| Raphe->Putamen | supported | A | B | single source |
+| SNr->Thal_VA | supported | B (SN not named as SNr) | C | definitional |
+| STN->GPi | supported | A | A | |
+| STN->SNr | supported | A | A | minor |
+| Thal_VA->M1 | supported | A | C* | |
+| Thal_VA->SMA | supported | A | C* | |
+| Thal_VA->Thal_VL, Thal_VL->Thal_VA | U | U | U | doubtful; remove (no source); promoted edges |
+
+\* The thalamocortical sign was U when reviewed. It was raised to C after review (Bhagwandin 2024, VGLUT2
+background) and is re-checked in the batch 3 review.
+
+Answers to the user's questions:
+- PFC->Caudate is missing from both the core and the full atlas. In Stage 1 the striatum's only neocortical input was
+  M1->Caudate/Putamen. Its other inputs were Amygdala and Hippocampus->NAc, SNc and Raphe->Caudate/Putamen, and
+  VTA->NAc (plus Olfactory_Tubercle->NAc in the full atlas).
+- Of the named pathways:
+  - Level-A add candidates: PFC->Caudate, OFC->Caudate, OFC->NAc, Premotor->Putamen, SMA->Putamen, STN->GPe and GPe->GPi.
+  - SNr->Thal_MD is B.
+  - GPi->Thal_MD: no primate source found.
+
+Conflict for the user at closure: GPi->Thal_VL. Sakai 2002 reports pallidal foci in VLc (Olszewski, A) and
+Sidibe 1997 reports GPi->rostral VLp (Jones, B). Both contradict the premise of the locked VA/VL split. The lock is
+unchanged.
+
+The other missing pathways (A unless noted) are in MISSING_PATHWAYS["batch2"]:
+- GPi->Habenula, SMA->STN, GPe->Putamen, Amygdala->Putamen and NAc->GPe;
+- GPe->Caudate B, Amygdala->ventral striatum B, Cingulate->NAc B and Cingulate->Caudate/Putamen B;
+- Temporal_Assoc->Caudate/Putamen C.
+
+Batch 3 (cerebellum) is in provenance.py as a draft under review.
+
+## Stage 3: subcortical batch 3 (cerebellum), graded and reviewed (2026-12-22)
+
+Records are in `brain/provenance.py`. The reviewer asked for revisions in round 1 (8 issues) and round 2 (3 small
+fixes; it said no further round was needed once those were applied). All are applied. Strength is "none (no
+quantitative measure)" for every record.
+
+| connection | outcome | existence | sign level | flags |
+|---|---|---|---|---|
+| Cerebellar_Ctx_Motor->Dentate | supported | B (row cap) | C | single source |
+| Cerebellar_Ctx_Sensory->Interposed_Fastigial | supported | B (row cap) | C | |
+| 4 x Cerebellar cortex <-> Vermis | U | U | U | doubtful; remove (no source); promoted; builder type-3 fix; P1 |
+| Dentate->Red_Nucleus (crossed) | supported | A | U | single source; side not stated |
+| Dentate->TRN | U | U | U | doubtful; remove (no source) |
+| Dentate->Thal_VL (crossed) | supported | A | B (preprint) | definitional; side stated |
+| Inf_Olive->Cerebellar_Ctx_Motor (crossed) | supported | B (row cap) | U | side stated |
+| Inf_Olive->Cerebellar_Ctx_Sensory (crossed) | supported | B (row cap) | U | side stated |
+| Interposed_Fastigial->Red_Nucleus (crossed) | supported | A | U | interposed only; side not stated |
+| M1->Inf_Olive | supported | C (cat fallback; alternative U) | C | single source |
+| M1->Pontine_Nuclei | supported | A | C | side stated |
+| M1->Red_Nucleus | supported | A | C | side stated |
+| M1->Thal_VL | supported | A | C | side not stated |
+| Pontine_Nuclei->Cerebellar_Ctx_Motor (crossed) | supported | B (row cap) | U | side via paraflocculus (judgement) |
+| Red_Nucleus->Inf_Olive | supported | A | U | single source; side not stated |
+| TRN->Dentate | U | U | U | doubtful; remove (no source) |
+| TRN->Thal_VL | supported | C (background only) | B | mapping not specific |
+| Thal_VL->M1 | supported | A | C | |
+
+Rule reading for the user at closure: cat data are treated like the rodent-only fallback (only when no primate data
+exist, capped at C). This applies to M1->Inf_Olive. The alternative reading would make it U.
+
+Missing pathways (MISSING_PATHWAYS["batch3"]):
+- Level-A add candidates: Interposed_Fastigial->Thal_VL, Interposed_Fastigial->Inf_Olive,
+  Interposed_Fastigial->Pontine_Nuclei, SMA->Red_Nucleus and SMA->Pontine_Nuclei.
+- Listings: Vermis->Interposed_Fastigial B, Inf_Olive->Vermis B, Cingulate->Red_Nucleus B, Parietal->Red_Nucleus B/C
+  and PFC->Red_Nucleus C.
+- Not add candidates because there is no atlas region: Dentate->NRTP and Dentate->CL.
+
+Effect on the core: if the four doubtful vermis edges are removed and neither Vermis listing is added, Vermis
+leaves the core (item 11).
+
+## Stage 3: batches 1-3 summary (54 subcortical connections), 2026-12-22
+
+- Existence: A 29, B 12, C 3, U 9, not tested 1 (Habenula->VTA, indirect via RMTg).
+- Sign: A 5, B 18, C 16, U 15.
+- Single source for existence: 14.
+- No source at all: 8, all doubtful with remove proposals (Thal_VA<->Thal_VL, 4 vermis edges, Dentate->TRN,
+  TRN->Dentate).
+- Re-sign proposals: Amygdala->VTA, Habenula->VTA and Nuc_Accumbens->Habenula.
+- Conflict: GPi->Thal_VL against the locked VA/VL split.
+- Batch 4 (36 connections) waits for the user's approval.
+
+## Correction to the Stage 1 conclusion (2026-12-22, from Stage 3; original text and results kept)
+
+The Stage 1 closing record above stands as written. Stage 3 found that in the Stage 1 wiring, the striatum's only
+neocortical input was M1->Caudate/Putamen (the hippocampal subiculum -> NAc edge was also present). Primate tracer studies show inputs from PFC, OFC, premotor cortex and SMA
+(level A: Selemon & Goldman-Rakic 1985; Haber et al. 1995; Takada et al. 1998), and none of these are in the atlas.
+So the finding that the striatum (and with it GPi, Thal_VA/VL and the dopamine system) did no measurable work may
+reflect **missing wiring**, not only a missing mechanism. The ROADMAP carries the same dated correction.
+
+Added to the Stage 4 plan (no runs yet): a control with the corrected wiring but no dopamine learning, compared with
+the same wiring with dopamine learning. This isolates the effect of the mechanism, given the corrected wiring. It does
+not isolate the effect of the wiring: that needs the original wiring without dopamine learning as well, and the Stage 1
+baseline can play that role only if the tasks and training recipe match. (Wording corrected after review, 2026-12-22.)
+
+## Stage 3: user decisions after batches 1-3 (2026-12-22)
+
+- Batch 4 is approved under the same rules and amendments. Its missing-pathway check covers at least MD<->PFC,
+  PFC->LC, and LC, raphe and nucleus basalis -> cortex and hippocampus.
+- **Cat data (interpretation logged after grading):** labelled "cat only", capped at C, and used only when no primate
+  data exist. Confirmed by the user on 2026-12-22, after batch 3 had been graded with this reading. It affects
+  M1->Inf_Olive.
+- After batch 4, one closure package goes to the user, checked by the reviewer first. It contains:
+  - separate tables for removals, additions, sign changes and new nodes, each with evidence level, strength,
+    recommendation and the effect on Stages 4-6;
+  - additions split into "needed for a planned stage" and "optional";
+  - a targeted transmitter search for every C or U sign;
+  - a full-text check, where open access, for level-A edges that rest on one abstract.
+  No atlas changes.
+
+Answers to the user's questions:
+1. **Per-batch counts:** the totals were right but the per-batch split in the report was my arithmetic error, not a
+   misplaced edge. The correct split is:
+   - basal ganglia (24): A 17, B 4, U 3;
+   - cerebellum (21): A 8, B 5, C 2, U 6;
+   - dopamine (9): A 4, B 3, C 1, not tested 1.
+2. **Striatum->SNr:** Putamen->SNr is the only striatal edge to SNr in the atlas (B; nothing to SNr from Caudate or
+   NAc). Caudate->SNr is below A for two reasons. Haber 2000 is a collation (B), and it says "central striatum",
+   which overlaps with caudate but is not the same, and it does not name pars reticulata. Levesque 2005 reconstructs
+   striatal axons that reach SNr but does not separate caudate from putamen in the abstract. A targeted primate
+   search ("caudate AND (substantia nigra OR pars reticulata OR striatonigral) AND monkey AND anterograde") found
+   nothing better. The Levesque full text might settle it; it is not in the Europe PMC open-access set.
+   **Correction after review (2026-12-22):** that search was too narrow. A wider one found Hedreen & DeLong 1991
+   (macaque, HRP and tritiated amino acids in the neostriatum): "Injections in caudate nucleus and in putamen both gave
+   rise to substantial projections to pallidum and to substantia nigra", with dense terminal fields "occupying portions
+   of pars compacta as well as pars reticularis". Parent et al. 1984 (squirrel monkey, retrograde) adds that
+   striatonigral neurons "occur mostly in the caudate nucleus". So Caudate->SNr and Caudate->SNc are **A** (missing
+   pathways, needed for Stage 4), and Putamen->SNr and Putamen->SNc rise from B to A. The Levesque 2005 full text
+   could not be read (the PMC page served a bot check; PNAS refused the request).
+3. **GPi->Thal_VL:** not a naming issue. Sakai 2002 and Sakai 1996 (Macaca fuscata, double anterograde) use
+   Olszewski names. They put pallidal terminals in VApc and VLo (Thal_VA) and also in VLc (Thal_VL), with density
+   falling from front to back, plus "occasional patches" in VPLo and X. The cerebellar territory likewise reaches
+   forward into VLo and VApc. The two territories are graded, not cleanly split: each Olszewski nucleus gets both
+   inputs in different proportions. The locked split still follows the dominant input; the overlap is minor.
+   Implications for closure:
+   - GPi->Thal_VL is a weak real input.
+   - Dentate->Thal_VA would be a weak real input too, and is added to the missing list. (Updated after the batch 4
+     review, 2026-12-22: listed as Interposed_Fastigial/Dentate->Thal_VA at B, because Sakai's injections did not
+     separate the cerebellar nuclei.)
+   - The definitional tags stay. A note says the split follows the dominant input, not an exclusive one.
+
+## Stage 3: subcortical batch 4 (thalamic relays, MD, Papez, LC, basalis, raphe, PAG), graded (2026-12-22)
+
+Records are in `brain/provenance.py`. The evidence is PubMed abstracts, plus the Schwarz 2015 full text (open access).
+Strength is "none (no quantitative measure)" for every record. Cat data are labelled "cat only", capped at C, and used
+only when no primate data were found (user decision of 2026-12-22, logged after batch 3 had been graded).
+
+**Review 1: revise.** Fixes applied:
+- row caps applied (Hippocampus->Septal_Nuclei B; PFC->Nuc_Basalis B; OFC/Amygdala->Nuc_Basalis listings B);
+- PFC->Nuc_Basalis rests on Ghashghaei & Barbas 2001, a direct primate tracer study (lateral PFC 'do not issue feedback projections to the basal forebrain'), plus Mesulam 1984; `level_counts()` now counts contradicted edges apart;
+- PFC->Amygdala lowered to C, with the same negative-statement treatment;
+- Amygdala->LC: sign -1 at B under the batch 1 rule. Amygdala->PAG: mixed by source nucleus (sign None, B). Sign values are now numeric;
+- thalamocortical signs are all C (no read source classifies nuclei as core);
+- LC->Aud and Basalis->Aud lowered to C (origin inferred, background level);
+- hippocampus checks via Amaral & Cowan 1980: LC, raphe, VTA, anterior thalamus, amygdala, RF/PAG -> hippocampus listed; Septal->Hippocampus now rests on it;
+- Interposed_Fastigial/Dentate->Thal_VA relabelled B (nucleus not separated);
+- Raphe->RF: rodent-only C (Vertes 1994). The Nuc_Basalis->RF rodent search found nothing, so it stays U;
+- Caudate->SNr/SNc now A, and Putamen->SNr/SNc up to A (Hedreen & DeLong 1991). Answer 2 is corrected above;
+- wording fixes to the Stage 1 correction ('neocortical') and the Stage 4 control; Erickson 2004 added to `_S`.
+
+| connection | outcome | existence | sign level | flags |
+|---|---|---|---|---|
+| Amygdala->Locus_Coeruleus | supported | A | B | single primate source (existence); mouse rabies supports; re-sign proposal (+1 -> -1); LC input (ROADMAP) |
+| Amygdala->PAG | supported | A | B | mixed by source nucleus; re-sign or split proposal |
+| Habenula->Raphe | supported | C | B | rodent only; single source; re-sign or Dale-exception proposal (as Habenula->VTA) |
+| Hippocampus->Mammillary_Bodies | supported | A | C | single source |
+| Hippocampus->Septal_Nuclei | supported | B | C | single source |
+| LGB->V1 | supported | A | C | single source (existence) |
+| Locus_Coeruleus->Aud_Cortex | supported | C | B | origin inferred (DBH fibres, LC not traced) |
+| Locus_Coeruleus->PFC | supported | A | B | single source |
+| Locus_Coeruleus->RF | supported | A | B | single source (existence) |
+| M1->TRN | supported | C | C | cat only; single source |
+| MGB->Aud_Cortex | supported | B | C | single source (existence) |
+| Mammillary_Bodies->Thal_Ant | supported | A | U | single source |
+| Nuc_Basalis->Aud_Cortex | supported | C | A | origin inferred for this area |
+| Nuc_Basalis->PFC | supported | B | A |  |
+| Nuc_Basalis->RF | U (no source) | U | U | doubtful; remove proposal (no source, not a contradiction) |
+| OFC->Amygdala | supported | A | C |  |
+| PAG->RF | supported | A | U |  |
+| PFC->Amygdala | supported | C | C | doubtful; lateral part negative (Ghashghaei 2002); mapping judgement; remove or doubtful candidate |
+| PFC->Nuc_Basalis | contradicted | B | C | remove proposal (contradicted) |
+| PFC->PAG | supported | A | C | single source |
+| PFC->Raphe | supported | B | C |  |
+| PFC->Thal_MD | supported | A | C | single source |
+| RF->Thal_MD | supported | C | U | single source; mapping judgement (ventrolateral pontine vocalization area = RF) |
+| Raphe->PFC | supported | A | B | single source; mixed (raphe has non-5-HT neurons) |
+| Raphe->RF | supported | C | U | rodent only; single source |
+| S1->TRN | supported | A | B | single source |
+| S1->VPL | supported | A | C | single source |
+| Septal_Nuclei->Hippocampus | supported | B | U |  |
+| TRN->LGB | supported | A | B | single source (existence) |
+| TRN->VPL | supported | C | B | cat only |
+| Thal_Ant->Cingulate | supported | B | C | single source (existence) |
+| Thal_MD->OFC | supported | A | C | single source (existence) |
+| Thal_MD->PFC | supported | A | C | single source (existence) |
+| V1->LGB | supported | A | C |  |
+| V1->TRN | supported | A | C | single source |
+| VPL->S1 | supported | A | C |  |
+
+Batch 4 counts: {'A': 20, 'B': 6, 'C': 8, 'U': 1, 'not tested': 0, 'contradicted': 1}. All 90 subcortical connections: {'A': 51, 'B': 16, 'C': 11, 'U': 10, 'not tested': 1, 'contradicted': 1}.
+Missing pathways: MISSING_PATHWAYS["batch4"].
+
+Effect on earlier batches: Putamen->SNr (batch 2) and Putamen->SNc (batch 1) rose from B to A. Basal ganglia is now
+A 18, B 3, U 3; dopamine is now A 5, B 2, C 1, not tested 1. The "doubtful (target compartment)" flag on Putamen->SNc
+became "limited compartment". Earlier counts in this file are
+kept as written.
+
+## Stage 3: PFC->Nuc_Basalis regraded at the user's request (2026-12-22)
+
+The user asked whether our PFC row contains only lateral areas. The locked row is 9, 9/46d, 9/46v, 46d, 46v and 10
+(A), plus area 8 (C). Areas 9 and 10 extend onto the medial wall, which Ghashghaei & Barbas 2001 count as medial PFC,
+and the abstract does not say what rostral medial 9/10 send to the basal forebrain. So "contradicted" was too strong.
+The edge is now **U (no supporting source; lateral part contradicted at B)** and is still a remove proposal.
+
+- New counts over all 90: A 51, B 16, C 11, U 11, not tested 1, contradicted 0. Batch 4: A 20, B 6, C 8, U 2. The
+  earlier count lines above are kept as written.
+- At closure, the transmitter search raised six sign levels to B (M1->STN, M1->Thal_VL, both Purkinje edges,
+  Amygdala->NAc, Amygdala->VTA) and three from U to C (Dentate->RN, Interposed->RN, Septal->Hippocampus, cholinergic
+  part). Sign levels are now A 7, B 34, C 31, U 18. Queries: `brain_sim/stage3_search_queries/`.
+- The closure package is `brain_sim/STAGE3_CLOSURE_PACKAGE.md`.
+
+## Stage 3 — closure: atlas version 1 (2026-12-22, user decisions; applied overnight without the user)
+
+**Version.** `brain/version.py`: `ATLAS_VERSION = 1`. Fingerprints, by the pre-registered rule:
+
+| | v0 (Stages 0-2) | v1 |
+|---|---|---|
+| full atlas edges | 521, `641740a0…dbca1a` | 533, `63c451a14af31c76d9d31654ef56e4625a37337e9c8364dd6275afa8046629b2` |
+| core edges | 225, `2e61cd5c…98b9` | 237, `7c08395aa532c31c2387109789669683298284b7e65022e70ae957d49d9ee2f7` |
+| nodes | 271, `7303a74e…e591` | unchanged |
+
+**Every checkpoint and result from Stages 0, 1 and 2 belongs to atlas version 0.** From now on, checkpoints carry
+an `atlas` block (version, full, core and node fingerprints, and the fingerprint of the wiring actually used), and Stage 1
+style runs carry it in their metadata. The committed `cns_complete_atlas.html` has a first-line stamp with the version and
+fingerprints, and edge tooltips now show the Stage 3 evidence level.
+
+**All changes are in one method, `CnsGraphBuilder.build_atlas_v1_corrections()`, run last in the build order.**
+
+Added (16 connections, 32 directed edges; sources in `brain/provenance.py`):
+- D1: PFC->Caudate, PFC->Putamen, OFC->Caudate, OFC->Nuc_Accumbens, Premotor_Ctx->Putamen, SMA->Putamen (+1, glutamate).
+- D2: Caudate->SNr (-1), STN->GPe (+1), GPe->GPi (-1), SMA->STN (+1), Nuc_Accumbens->SNr (-1), Nuc_Accumbens->GPe (-1),
+  and SNr->Thal_MD (-1). The check asked for first: no other basal ganglia–thalamus–PFC route exists (GPi and SNr reach
+  only Thal_VA, which projects to M1 and SMA). So SNr->Thal_MD was added.
+- D6 pairs: Inf_Olive->Vermis (+1), Vermis->Interposed_Fastigial (-1), OFC->Nuc_Basalis (+1).
+
+Removed, recorded as **no source found, not disproved** (10 connections, 20 directed edges):
+- Cerebellar_Ctx_Motor->Vermis, Cerebellar_Ctx_Sensory->Vermis, Vermis->Cerebellar_Ctx_Motor, Vermis->Cerebellar_Ctx_Sensory;
+- Thal_VA->Thal_VL, Thal_VL->Thal_VA;
+- Dentate->TRN, TRN->Dentate;
+- Nuc_Basalis->RF;
+- PFC->Nuc_Basalis.
+
+**Skipped, with reasons:**
+- **GPi->Habenula was not added, and Nuc_Accumbens->Habenula (the 11th removal) was kept.** Conservative overnight
+  call under the user's rule for an unclear sign. Corrected after review: the evidence is stronger than first stated.
+  - Primate physiology: GPb/GPi stimulation excites LHb at short latency (Hong & Hikosaka 2013, macaque). By our scale
+    that is sign level B, net excitatory. Caveat: electrical stimulation may also recruit passing fibres.
+  - The transmitter has not been shown in primates. Hong & Hikosaka 2008 show the projection and its signals, not the
+    transmitter.
+  - In rodents, entopeduncular->LHb terminals co-release glutamate and GABA (Shabel et al. 2014, background).
+  - Open for the user: is level-B physiology enough to add GPi->Habenula as +1 and remove NAc->Habenula, as D4
+    planned? For comparison, tonight's SNr->Thal_MD has sign level C and Inf_Olive->Vermis U.
+- D4: Habenula->VTA and Habenula->Raphe keep -1, recorded as **net-effect exceptions** (type 2: no RMTg population).
+- D5: Amygdala->VTA and Amygdala->LC keep +1, recorded as **"sign disputed"**. Revisit before the Stage 4 pre-registration.
+- D3: NAc->SNc and Caudate->SNc were not added (deferred to the Stage 4 pre-registration; the user leans towards an
+  external reward signal, labelled as engineering).
+
+**Checks:**
+- **No core region lost all inputs or all outputs.** Only MGB_L/R have no input, as in v0 (input relays). Core
+  membership is unchanged (92 regions). Vermis now has a biological input (Inf_Olive) and output (Interposed_Fastigial);
+  Nuc_Basalis's input is OFC.
+- **SNr->Thal_MD wording (exact claim):** there was no basal ganglia–thalamus–PFC route. A dopamine route
+  NAc->Habenula->VTA->PFC exists, but it is not thalamic.
+- **The 12 promoted edges are all gone.** v0's 12 sign-0 glutamate edges were the 8 vermis joins and the 4 Thal_VA<->VL
+  edges, all removed. `_simulation_sign` now matches nothing; the rule stays in the code.
+- **The builder's per-system audit** (`python -m brain`) now reports Thal_VL, TRN and Nuc_Basalis as orphans within their
+  display groups. Those groups had been joined by the removed "bridge" edges, which were engineering fixes. The regions
+  stay connected across groups. Symmetry, forbidden-edge and ghost-sink checks pass.
+- **Path-matched shuffles regenerated for seeds 0-6:** 201 interior edges, 2010 swaps each.
+  - All seven succeed.
+  - Interior edges kept: 25, 19, 29, 26, 23, 31, 27.
+  - Path metrics within the rule.
+  - Saved to `brain_sim/_runs/stage3/pathmatched_v1_seeds0-6.json` (gitignored).
+- **Finding for Stage 4:** with fixation input alone, at initialisation, the auditory change does not reach M1 in the
+  seed 0, 4 and 5 shuffles.
+  - Seed 0's shortest route runs Aud_Cortex -> TRN -(inhibitory)-> Thal_VL, and Thal_VL is silent at initialisation.
+  - With a visual stimulus on, as in every task, the change reaches M1 in all seven seeds, at step 14-18. The atlas
+    reaches it at 14.
+  - The Stage 4 pre-registration must address it: a wiring difference on reaction-time tasks could partly be a
+    latency effect.
+- **Atlas v0 stays buildable** (fix after review round 1): `build_full_atlas(version=0)` and
+  `build_sim_graph(version=0)` skip the v1 method. The graph carries `atlas_version`. `load_checkpoint` honours the
+  checkpoint's version; checkpoints without an `atlas` block are v0. Tests check that v0 gives:
+  - its stored fingerprints;
+  - 521/225 edges and 12 promoted edges;
+  - the 1890-swap / 25-kept shuffle.
+  They also check that Stage 1 checkpoints still load.
+- **Tests:** 165 pass (160 before review round 1). Three tests changed, each with the reason in the test:
+  - the shuffle reproduction test now pins v1 (2010 swaps, 25 kept);
+  - the promoted-edge test pins 12 (v0) and 0 (v1);
+  - the readout latency test checks the atlas exactly, and the shuffle with a visual stimulus (pinned at the measured 18).
+  - The new `brain_sim/tests/test_atlas_version.py` covers: version and fingerprints, every core connection has a
+    record, removed edges absent, no region without input or output, and the HTML stamp.
+- **Provenance:**
+  - 16 records added for the new connections.
+  - Removed records are kept, flagged.
+  - The 24 cortico-cortical connections are recorded in `CORTICAL_PROVENANCE`, from the reviewed Markov scoring.
+  - `DEFERRED` lists every deferred item with its target stage.
+
+**Deferred, with target stage** (also in `brain/provenance.py` `DEFERRED`):
+- **Stage 4 pre-registration:** D3; GPi->Habenula and the NAc->Habenula removal; the CM/PF node; and RMTg, only if D4
+  moves to option (c).
+- **Before the Stage 4 pre-registration:** D5.
+- **Stage 5:** cerebellar additions; the CL and NRTP nodes.
+- **Stage 6:** hippocampal additions.
+- **Before Stage 7:**
+  - the 34 cortical candidates;
+  - SC and ZI;
+  - the amygdala split;
+  - diffuse modulatory projections, unless an earlier stage uses neuromodulation.
+
+**New open decisions (ROADMAP):**
+- a sequential-learning forgetting baseline, before Stage 6;
+- when region-size proportions enter, before Stage 7.
+
+**Stage 4 plan (user decision):**
+- Four arms: original wiring (v0), corrected wiring (v1), v1 + dopamine learning, and path-matched shuffle of v1 +
+  dopamine learning.
+- 7 seeds.
+- Pre-registered order: v1 with vs without dopamine first. If dopamine misses its bar, stop before the other two arms.
+

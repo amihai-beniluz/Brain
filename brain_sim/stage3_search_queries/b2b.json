@@ -1,0 +1,8 @@
+{"striatopallidal long": ["1450912"],
+ "STN->pallidum segments": ["Shink E[au] AND Smith Y[au] AND subthalamic[ti] AND 1996[dp]", "Sato F[au] AND Parent A[au] AND subthalamic[ti] AND 2000[dp]"],
+ "GPe->STN/SNr": ["Smith Y[au] AND Bolam JP[au] AND globus pallidus[ti] AND (subthalamic[ti] OR nigra[ti])", "Sato F[au] AND Lavallee P[au] AND external pallidum[ti]"],
+ "ventral striatal efferents primate": ["Haber SN[au] AND ventral striatal efferent[ti]"],
+ "Amygdala->NAc": ["Fudge JL[au] AND amygdaloid projections[ti] AND striatal[ti]"],
+ "Hippocampus->NAc": ["Friedman DP[au] AND Aggleton JP[au] AND nucleus accumbens[ti]"],
+ "OFC/PFC->striatum": ["Haber SN[au] AND orbital and medial prefrontal circuit[ti]", "Selemon LD[au] AND Goldman-Rakic PS[au] AND corticostriatal[ti]"],
+ "SNr->VA/MD": ["Ilinsky IA[au] AND nigrothalamocortical[ti]"]}

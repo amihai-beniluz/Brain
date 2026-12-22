@@ -1,0 +1,9 @@
+{"Porrino1982": ["Porrino LJ[au] AND Goldman-Rakic PS[au] AND 1982[dp]"],
+ "Kievit Kuypers": ["Kievit J[au] AND Kuypers HG[au]"],
+ "Amaral Kurz septal": ["Amaral DG[au] AND Kurz J[au]"],
+ "LC->auditory/temporal primate": ["(locus coeruleus[tiab]) AND (auditory cortex[tiab] OR temporal cortex[tiab] OR superior temporal[tiab]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab]) AND (retrograde[tiab] OR horseradish[tiab] OR dopamine-beta-hydroxylase[tiab])"],
+ "basalis->auditory primate": ["(nucleus basalis[tiab] OR basal forebrain[tiab] OR Ch4[tiab]) AND (auditory cortex[tiab] OR temporal[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (retrograde[tiab] OR cholinergic[tiab]) AND (projection*[ti] OR innervation[ti] OR connections[ti])"],
+ "hippocampus->septum primate": ["(hippocamp*[tiab] OR subicul*[tiab]) AND (lateral septum[tiab] OR septal nuclei[tiab] OR septum[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (anterograde[tiab] OR autoradiograph*[tiab]) AND (projection*[tiab])"],
+ "Amygdala->PAG/LC primate": ["Price JL[au] AND Amaral DG[au] AND 1981[dp]", "(amygdala[tiab]) AND (periaqueductal[tiab] OR locus coeruleus[tiab] OR brainstem[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (central nucleus[tiab]) AND (projection*[ti])"],
+ "PFC->PAG primate": ["An X[au] AND Bandler R[au] AND Ongur D[au] AND Price JL[au]"],
+ "PFC/OFC->amygdala primate": ["Ghashghaei HT[au] AND Barbas H[au] AND 2002[dp]", "Carmichael ST[au] AND Price JL[au] AND 1995[dp] AND limbic[ti]"]}

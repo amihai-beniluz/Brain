@@ -1,0 +1,8 @@
+{"LGN->V1": ["(lateral geniculate[tiab]) AND (striate cortex[tiab] OR area 17[tiab] OR V1[tiab]) AND (monkey[ti] OR macaque[ti]) AND (autoradiograph*[tiab] OR horseradish[tiab] OR anterograde[tiab] OR retrograde[tiab]) AND (projection*[ti] OR terminat*[ti])"],
+ "V1->LGN": ["(corticogeniculate[ti] OR (striate cortex[ti] AND lateral geniculate[ti])) AND (monkey[tiab] OR macaque[tiab]) AND (projection*[tiab])"],
+ "MGB->Aud": ["(medial geniculate[tiab]) AND (auditory cortex[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (thalamocortical[tiab] OR retrograde[tiab] OR tracer*[tiab])"],
+ "VPL<->S1": ["(ventroposterior[tiab] OR ventral posterior lateral[tiab] OR VPL[tiab]) AND (somatosensory cortex[tiab] OR area 3b[tiab]) AND (monkey[tiab] OR macaque[tiab]) AND (thalamocortical[ti] OR corticothalamic[ti] OR connections[ti])"],
+ "cortex->TRN primate": ["(thalamic reticular nucleus[tiab] OR reticular nucleus[ti]) AND (corticothalamic[tiab] OR cortical[ti]) AND (monkey[tiab] OR macaque[tiab] OR primate[tiab] OR galago[tiab])"],
+ "TRN->LGN/VPL primate": ["(thalamic reticular nucleus[tiab] OR perigeniculate[tiab]) AND (lateral geniculate[tiab] OR ventroposterior[tiab] OR VPL[tiab]) AND (monkey[tiab] OR macaque[tiab] OR galago[tiab] OR primate[tiab]) AND (projection*[tiab])"],
+ "MD<->PFC": ["Giguere M[au] AND Goldman-Rakic PS[au] AND mediodorsal[ti]", "(mediodorsal[ti]) AND (prefrontal[ti]) AND (monkey[tiab] OR macaque[tiab] OR rhesus[tiab])"],
+ "RF->MD": ["15541889"]}
