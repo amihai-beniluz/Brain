@@ -1795,6 +1795,33 @@ class CnsGraphBuilder(HtmlExportMixin):
         self._bi("OFC", "Nuc_Basalis", "Orbitofrontal Input to Basal Forebrain (Ghashghaei & Barbas 2001)",
                  sign=+1, nt="Glutamate")
 
+    def build_atlas_v2_corrections(self):
+        """
+        Atlas version 2 (Stage 4 branch, user decision of 2026-12-22, item 7).
+
+        GPi -> Habenula is added as +1 (sign level B) and Nuc_Accumbens -> Habenula
+        (level U, no source found) is removed. Biological basis, type 1:
+        - existence: habenula HRP injections label rostral GPi in squirrel monkey
+          (Parent et al. 1981); antidromically identified LHb-projecting
+          "GPb" neurons in macaque (Hong & Hikosaka 2008);
+        - sign: GPb/GPi stimulation excites LHb at short latency in macaque
+          (Hong & Hikosaka 2013), level B; stimulation may also recruit passing
+          fibres, and the transmitter is not shown in primates. Rodent
+          entopeduncular -> LHb terminals co-release glutamate and GABA (Shabel et
+          al. 2014, background). Transmitter is recorded as Glutamate (the net
+          effect), labelled as such.
+        Must run after build_atlas_v1_corrections.
+        """
+        for side in ("_L", "_R"):
+            src, dst = "Nuc_Accumbens" + side, "Habenula" + side
+            if not self.G.has_edge(src, dst):
+                raise RuntimeError(f"atlas v2: edge to remove is missing: {src} -> {dst}")
+            self.G.remove_edge(src, dst)
+        self._bi("GPi", "Habenula",
+                 "Pallidohabenular — GPi (GPb) to LHb, net excitatory (Hong & Hikosaka 2008, 2013); "
+                 "transmitter not shown in primates",
+                 sign=+1, nt="Glutamate")
+
     def build_cranial_motor_system(self):
         """
         Cranial nerve motor pathways: corticobulbar control of facial, tongue,

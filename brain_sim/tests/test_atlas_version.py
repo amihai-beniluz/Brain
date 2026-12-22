@@ -29,10 +29,19 @@ def test_version_and_fingerprints_match(sim, full):
     assert ident["atlas_version"] == ATLAS_VERSION and ident["wiring"] == ident["core"]
 
 
-def test_v1_counts(sim, full):
-    assert ATLAS_VERSION == 1
+def test_current_counts(sim, full):
+    assert ATLAS_VERSION == 2
     assert (full.number_of_nodes(), full.number_of_edges()) == (271, 533)
     assert (sim.n_regions, sim.n_edges) == (92, 237)
+
+
+def test_v1_still_reproduces_its_fingerprints():
+    full1 = build_full_atlas(1).G
+    sim1 = build_sim_graph(verbose=False, version=1)
+    fp = graph_fingerprints(full1)
+    fp["core"] = edge_fingerprint((e.src, e.dst, e.atlas_sign, e.neurotransmitter) for e in sim1.edges)
+    assert fp == FINGERPRINTS[1]
+    assert full1.has_edge("Nuc_Accumbens_L", "Habenula_L") and not full1.has_edge("GPi_L", "Habenula_L")
 
 
 def test_every_core_connection_has_a_record(sim):
@@ -40,6 +49,7 @@ def test_every_core_connection_has_a_record(sim):
     missing = sorted(k for k in keys if k not in PROVENANCE and k not in CORTICAL_PROVENANCE)
     assert not missing, missing
     assert not keys & set(REMOVED_V1), "a removed connection is still in the core"
+    assert "Nuc_Accumbens->Habenula|same" not in keys and "GPi->Habenula|same" in keys
 
 
 def test_removed_edges_are_gone_and_kept_edge_stays(full):
@@ -48,8 +58,10 @@ def test_removed_edges_are_gone_and_kept_edge_stays(full):
         dst, kind = rest.split("|")
         for s, d in full.edges():
             assert connection_key(s, d) != k, f"{s}->{d} should be removed"
-    assert full.has_edge("Nuc_Accumbens_L", "Habenula_L"), "kept open: GPi->Habenula sign unclear"
-    assert not full.has_edge("GPi_L", "Habenula_L")
+    # atlas v2 (user decision, Stage 4 item 7): GPi -> Habenula (+1) replaces NAc -> Habenula
+    for side in ("_L", "_R"):
+        assert not full.has_edge("Nuc_Accumbens" + side, "Habenula" + side)
+        assert full["GPi" + side]["Habenula" + side]["sign"] == 1
 
 
 def test_no_core_region_lost_all_inputs_or_outputs(sim):

@@ -133,7 +133,7 @@ def test_only_sign_zero_glutamate_is_reinterpreted(sim):
     # removed in atlas v1 (no source found), so the rule now matches nothing.
     from brain.version import ATLAS_VERSION
     promoted = sum(e.sign != e.atlas_sign for e in sim.edges)
-    assert promoted == {0: 12, 1: 0}[ATLAS_VERSION], f"{promoted} promoted edges"
+    assert promoted == {0: 12, 1: 0, 2: 0}[ATLAS_VERSION], f"{promoted} promoted edges"
 
 
 def test_signs_survive_a_gradient_step(sim):

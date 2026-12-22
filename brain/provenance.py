@@ -982,11 +982,24 @@ PROVENANCE["Nuc_Accumbens->Habenula|same"]["flags"] = PROVENANCE["Nuc_Accumbens-
     "kept in atlas v1 (open): its replacement GPi->Habenula was skipped overnight as a conservative call: "
     "net excitatory in primate physiology (Hong & Hikosaka 2013, sign level B; electrical stimulation may also recruit passing fibres); transmitter not shown (Hong & Hikosaka 2008); in rodents, entopeduncular->LHb terminals co-release glutamate and GABA (Shabel et al. 2014, background). User to decide whether level-B physiology is enough to add GPi->Habenula as +1"]
 
+# ── Atlas v2 (Stage 4 branch, user decision 2026-12-22, item 7) ──
+PROVENANCE["Nuc_Accumbens->Habenula|same"]["flags"] = PROVENANCE["Nuc_Accumbens->Habenula|same"]["flags"] + [
+    "removed in atlas v2: no source found (not disproved); replaced by GPi->Habenula (user decision)"]
+PROVENANCE["GPi->Habenula|same"] = dict(
+    outcome="supported", existence="A", sign_level="B", sign=+1, atlas_sign=+1,
+    strength="none (no quantitative measure)",
+    sources=_src("Parent1981", "Hong2008", "Hong2013", "Shabel2014"),
+    flags=["added in atlas v2 (user decision 2026-12-22)",
+           "transmitter not shown in primates; recorded as Glutamate (net effect)"],
+    note="Habenula HRP injections label rostral GPi in squirrel monkey (Parent 1981); antidromically identified "
+         "LHb-projecting GPb neurons in macaque (Hong & Hikosaka 2008). Sign: GPb/GPi stimulation excites LHb at short "
+         "latency (Hong & Hikosaka 2013, B; stimulation may recruit passing fibres). Rodent EP->LHb terminals co-release "
+         "glutamate and GABA (Shabel 2014, background).")
+
 # Deferred items and the stage by which each must be decided (user decision 2026-12-22)
 DEFERRED = {
     "D3: reward error external (i) vs in-circuit (ii); NAc->SNc and Caudate->SNc": "Stage 4 pre-registration",
     "D5: Amygdala->VTA and Amygdala->LC sign": "before the Stage 4 pre-registration",
-    "GPi->Habenula (+1 at sign level B from physiology, transmitter unknown) and NAc->Habenula removal": "Stage 4 pre-registration",
     "34 cortico-cortical add candidates": "before Stage 7",
     "Stage 5 cerebellar additions (Interposed->Inf_Olive, Interposed->Thal_VL, SMA/Interposed->Pontine, ...)": "Stage 5",
     "Stage 6 hippocampal additions (Hippocampus<->Thal_Ant; LC, raphe, VTA, basalis, amygdala -> hippocampus)": "Stage 6",

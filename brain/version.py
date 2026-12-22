@@ -5,13 +5,15 @@ The fingerprint of an edge set is the sha256 of the compact JSON of the sorted
 list of [src, dst, atlas sign, neurotransmitter]; the node fingerprint is the
 sha256 of the sorted list of [node, region, group]. Version 0 is the atlas every
 Stage 0-2 checkpoint was trained on (recorded in HANDOFF before Stage 3 work);
-version 1 applies the Stage 3 closure decisions (builder.build_atlas_v1_corrections).
+version 1 applies the Stage 3 closure decisions (builder.build_atlas_v1_corrections);
+version 2 adds GPi -> Habenula and removes NAc -> Habenula (Stage 4 branch,
+builder.build_atlas_v2_corrections).
 """
 import hashlib
 import json
 from typing import Dict, Iterable
 
-ATLAS_VERSION = 1
+ATLAS_VERSION = 2
 
 # Expected fingerprints per version: full atlas edges, simulation-core edges, atlas nodes.
 FINGERPRINTS: Dict[int, Dict[str, str]] = {
@@ -20,6 +22,9 @@ FINGERPRINTS: Dict[int, Dict[str, str]] = {
         "nodes": "7303a74e0c720d9ccb04518ea0ebf65fab68e233f30448c707ce6d1bd3e8c591"},
     1: {"full": "63c451a14af31c76d9d31654ef56e4625a37337e9c8364dd6275afa8046629b2",
         "core": "7c08395aa532c31c2387109789669683298284b7e65022e70ae957d49d9ee2f7",
+        "nodes": "7303a74e0c720d9ccb04518ea0ebf65fab68e233f30448c707ce6d1bd3e8c591"},
+    2: {"full": "7ac67cc2c84e0df6a2e53b7d25874ce919e7f08be51d187105443e9a1f1c81ae",
+        "core": "49dbe6888e71191fecb10db106ebde658d4cb4656a3a34fbe591b5e80ee30696",
         "nodes": "7303a74e0c720d9ccb04518ea0ebf65fab68e233f30448c707ce6d1bd3e8c591"},
 }
 

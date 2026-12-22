@@ -286,9 +286,10 @@ def test_pathmatched_meets_the_rule_and_rewires(sim, pm):
     assert kept <= 0.25 * len(inner(sim)), "at least 75 % of interior edges rewired"
     # Atlas v0: 189 interior edges -> 1890 swaps, 25 kept (the Stage 1 feasibility table).
     # Atlas v1: 201 interior edges -> 2010 swaps; 25 kept (regenerated at Stage 3 closure).
+    # Atlas v2: 201 interior edges -> 2010 swaps; 34 kept (regenerated on the Stage 4 branch).
     assert pm.graph.graph["swaps"] == 10 * len(inner(sim))
     from brain.version import ATLAS_VERSION
-    assert (ATLAS_VERSION, kept, pm.graph.graph["swaps"]) == (1, 25, 2010), "reproduces the v1 shuffle"
+    assert (ATLAS_VERSION, kept, pm.graph.graph["swaps"]) == (2, 34, 2010), "reproduces the v2 shuffle"
 
 
 def test_pathmatched_keeps_degrees_signs_and_terminals(sim, pm):
@@ -398,7 +399,7 @@ def test_readout_latency_is_four_steps(sim, pm):
     assert first_change(sim, visual_on=True) == 10 + LATENCY
     t = first_change(pm, visual_on=True)
     assert t is not None and t >= 10 + LATENCY
-    assert t == 18, "measured at Stage 3 closure (atlas v1, seed-0 shuffle); a change means drift"
+    assert t == 15, "measured on the Stage 4 branch (atlas v2, seed-0 shuffle; v1 gave 18); a change means drift"
 
 
 @pytest.mark.parametrize("task", ALL_TASKS)

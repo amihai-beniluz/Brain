@@ -30,6 +30,7 @@ def main():
     b.build_connectivity_patches()
     b.build_functional_system_patches()
     b.build_atlas_v1_corrections()
+    b.build_atlas_v2_corrections()
 
     # 2. אימות תקינות הגרף
     b.verify_connectedness()

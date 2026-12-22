@@ -50,7 +50,10 @@ BUILD_METHODS: Tuple[str, ...] = (
     "build_connectivity_patches",
     "build_functional_system_patches",
     "build_atlas_v1_corrections",
+    "build_atlas_v2_corrections",
 )
+# Version corrections, in order: version v applies the first v of these.
+VERSION_METHODS = ("build_atlas_v1_corrections", "build_atlas_v2_corrections")
 
 # ── Stage-1 pruning rules ─────────────────────────────────────────────────────
 # Regions dropped wholesale. "Peripheral" is where the atlas parks every muscle,
@@ -148,16 +151,17 @@ class SimGraph:
 def build_full_atlas(version: int = None) -> CnsGraphBuilder:
     """Run the ``brain`` build pipeline in memory. No file is written.
 
-    ``version`` selects the atlas version (default: the current one). Version 0
-    is the pre-Stage-3 atlas: the same pipeline without the v1 corrections. It is
-    kept buildable for the Stage 4 original-wiring arm and for v0 checkpoints.
+    ``version`` selects the atlas version (default: the current one). Version v
+    applies the first v correction methods in VERSION_METHODS: version 0 is the
+    pre-Stage-3 atlas (Stage 0-2 checkpoints and the Stage 4 original-wiring arm),
+    version 1 the Stage 3 closure, version 2 the Stage 4 GPi -> Habenula change.
     """
     from brain.version import ATLAS_VERSION
     version = ATLAS_VERSION if version is None else int(version)
-    if version not in (0, 1):
+    if not 0 <= version <= len(VERSION_METHODS):
         raise ValueError(f"unknown atlas version {version}")
-    methods = BUILD_METHODS if version == 1 else tuple(
-        m for m in BUILD_METHODS if m != "build_atlas_v1_corrections")
+    skip = set(VERSION_METHODS[version:])
+    methods = tuple(m for m in BUILD_METHODS if m not in skip)
     b = CnsGraphBuilder()
     for name in methods:
         getattr(b, name)()
