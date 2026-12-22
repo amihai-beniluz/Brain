@@ -3995,16 +3995,20 @@ Removed, recorded as **no source found, not disproved** (10 connections, 20 dire
 - Pre-registered order: v1 with vs without dopamine first. If dopamine misses its bar, stop before the other two arms.
 
 
-## Stage 4 — pre-registration (DRAFT, 2026-12-22; branch `stage-4-dopamine` from master 0b6f9c5; nothing trained)
+## Stage 4 — pre-registration (DRAFT, revision 1, 2026-12-22; branch `stage-4-dopamine` from master 0b6f9c5; nothing trained)
 
-Status: draft for the user's decisions. Items marked **[user]** need a decision before any training. Nothing here is
-fixed until the user approves it.
+**Status:**
+- Draft. The reviewer **escalated** it to the user. Its seed bar (5 of 7) relaxes ROADMAP's "every seed must pass".
+- Revision 1 applies the reviewer's other points.
+- Items marked **[user]** need a decision before any training. Nothing here is fixed until the user approves it.
 
 **Question.** Does a dopamine-gated three-factor rule in the basal ganglia do measurable work, on top of backprop,
-on the corrected wiring (atlas v1)? Measurable work means two things. True reversal improves when the rule is on. A
-basal ganglia lesion hurts choice, not memory. (ROADMAP Stage 4.)
+on the corrected wiring (atlas v1)? ROADMAP Stage 4 defines success by two conditions; both must hold:
+- dopamine improves uncued reversal;
+- a basal ganglia lesion hurts choice, not memory.
 
-**Arms** (user decision D7), 7 seeds each (0-6), fixed now. Every seed is reported.
+**Arms** (user decision D7). 7 seeds each (0-6), fixed now; every seed is reported. Seed 7 is reserved for the
+pilot and is never scored.
 
 | arm | wiring | learning |
 |---|---|---|
@@ -4013,81 +4017,178 @@ basal ganglia lesion hurts choice, not memory. (ROADMAP Stage 4.)
 | A3 | corrected (atlas v1) | backprop + dopamine rule |
 | A4 | path-matched shuffle of v1, seeds 0-6 (`brain_sim/_runs/stage3/pathmatched_v1_seeds0-6.json`) | backprop + dopamine rule |
 
-- A2 against A3 isolates the mechanism; it is the without-feature control.
-- A1 against A2 isolates the wiring.
-- A3 against A4 asks whether the brain's wiring helps the mechanism; it is the shuffled-wiring control.
+What each comparison isolates:
+- A2 vs A3: the mechanism (the without-feature control).
+- A1 vs A2: the wiring.
+- A3 vs A4: whether the brain's wiring helps the mechanism (the shuffled-wiring control).
 
-**Order and stop rule (pre-registered, user decision).**
-1. A2 and A3 run first, 7 seeds each.
-2. If A3 misses the dopamine bar (below), stop. A1 and A4 are not run, and the result is recorded as "dopamine did no
-   measurable work on this design".
-3. Only if A3 passes do A1 and A4 run.
+**Order and stop rule** (pre-registered, user decision):
+1. A2 and A3 run first.
+2. If A3 misses the dopamine bar, stop. A1 and A4 are not run.
+3. If the dopamine bar passes but the lesion bar fails, Stage 4 **fails** (ROADMAP needs both). A1 and A4 still run,
+   to report the wiring effects, and the result is recorded as "dopamine helps reversal; the basal ganglia are not
+   shown to be the choice system".
+
+**Inputs, the same for every arm (revision 1).**
+- After each choice, every arm receives the trial's outcome (reward or no reward) as an input channel, for one step at
+  feedback time.
+- A2 is trained on the same multi-trial sessions, so it can learn to reverse from its own activity.
+  - Recurrent networks trained this way can do so: "meta-reinforcement learning" (Wang et al. 2018, Nat Neurosci
+    21:860; to verify before approval).
+  - So A2 is a real competitor, not a network that cannot see the outcome.
+- Neuroscience handles the same issue by giving animals feedback after every choice: juice, or its absence.
 
 **The dopamine rule (proposal) [user].**
-- **Where:** plasticity on the glutamatergic inputs to Caudate, Putamen and Nuc_Accumbens. That is 13 core
-  connections per side, 26 blocks of 32×32 weights: from PFC, OFC, Premotor, SMA, M1, Amygdala and Hippocampus.
-- **Rule:** each synapse keeps an eligibility trace, `e ← λe + post·preᵀ`. A scalar reward-prediction error δ then
-  changes the weight by `ΔW = η·δ·e`. Sign is preserved, as for every block: excitatory weights stay ≥ 0.
-- **When it runs:** during training, backprop trains all weights and the rule adds its updates to the striatal-input
-  blocks. In the reversal test, backprop is **off** and only the rule is on. So within-session reversal in A3/A4 can use
-  synaptic change, while A2 can only use its recurrent dynamics (learned during training). This is what makes
-  "dopamine does work" measurable.
+- **Where:** plasticity on the glutamatergic inputs to Caudate, Putamen and Nuc_Accumbens. In v1 that is 20 blocks of
+  32×32 weights (10 per side), from PFC, OFC, Premotor, SMA, M1 and Hippocampus. Amygdala->NAc is not glutamate-typed
+  in the atlas.
+- **Rule:** each trial keeps its own trace and its own plastic weights. Per trial, `e ← λe + post·preᵀ` with
+  λ = exp(−1/33), a trace of about 1 s at 30 ms/step. Then `ΔW = η·δ·e`, applied at feedback time.
+  - Reward arrives within 33 steps of the choice in every task.
+- **Training:** backprop does **not** pass through the plastic updates (they are treated as constants). This keeps
+  memory bounded. Within a session, the plastic weights start each session at the backprop-learned weights.
+- **Sign clamp:** excitatory weights stay ≥ 0 after the update. Type 1: a synapse does not change its transmitter
+  (Dale's principle); same rule as every block.
 - **Biological basis (type 1):**
   - Corticostriatal LTP needs dopamine (Reynolds, Hyland & Wickens 2001, Nature 413:67).
-  - Dopamine is effective only in a window of about 0.3-2 s after pre/post pairing, i.e. an eligibility trace
-    (Yagishita et al. 2014, Science 345:1616).
+  - Dopamine is effective only within about 0.3-2 s after pre/post pairing, an eligibility trace (Yagishita et al.
+    2014, Science 345:1616). Caveat: that was measured as spine enlargement in D1 neurons, not as LTP in general.
   - D1 and D2 neurons change in opposite directions (Shen et al. 2008, Science 321:848).
   - Dopamine neurons signal reward-prediction error (Schultz, Dayan & Montague 1997, Science 275:1593).
-- **Simplification (type 2, method artifact):** one sign for all striatal output. The model has no D1/D2 split, so
-  go/no-go pathways exist only as GPi (direct) against GPe/STN (indirect) wiring.
-- **D3, the source of δ [user].** The user leans to (i): δ = r − V, where V is a learned value readout from striatal
-  activity. It is delivered as an external scalar, labelled **engineering (type 3)**: the VTA/SNc node activity is not
-  used. (ii), δ computed in the circuit, is a later step; it would need NAc->SNc, Caudate->SNc and the GPi->Habenula
-  decision.
-- **Fixed in advance [user]:** λ, η and the trace length. Proposal: λ such that the trace lasts about 1 s (≈ 33 steps of
-  30 ms, Stage 2), and η from a short pilot on seed 0 only. The pilot is excluded from scoring and needs the user's
-  approval.
+- **Simplification (type 2, method artifact):** one sign for all striatal output. There is no D1/D2 split; go/no-go
+  exists only as GPi (direct) against GPe/STN (indirect) wiring.
+- **D3, the source of δ [user].** The user leans to (i).
+  - δ = r − V. V is a value readout from striatal activity, trained by backprop during training.
+  - At test, V keeps learning online by its own delta rule, `ΔV_w = η_V·δ·striatal rates`. A frozen V would go stale
+    after a reversal.
+  - δ is delivered as an external scalar: **engineering (type 3)**. VTA/SNc node activity is not used.
+  - (ii), δ computed in the circuit, is a later step. It would need NAc->SNc, Caudate->SNc and the GPi->Habenula
+    decision.
+- **Pilot:** η and η_V come from a short pilot on **seed 7 only** (excluded from scoring; needs user approval).
+  - A2 has no rule parameter to tune. Its only test-phase parameter, the online-gradient learning rate in the
+    reference arm below, gets the same pilot budget on seed 7.
 
-**Tasks (proposal) [user].**
-1. **The Stage 1 battery, unchanged.** It shows that memory is kept, so lesion effects can be separated into choice
-   against memory.
-2. **True reversal** (two-choice). Two stimuli; one is rewarded with p = 0.8. The contingency reverses without a cue,
-   after a block of 40 trials. Scoring: accuracy over trials 11-40 after each reversal, in the test phase with backprop
-   off.
-   - Neuroscience: probabilistic reversal in monkeys and marmosets has no cue at reversal; animals learn from outcomes.
-     Dopamine depletion in the caudate impairs it (Clarke et al. 2011, J Neurosci 31:4290).
-   - Multi-trial sessions are new to this model: the network state carries over between trials within a block, as it
-     does for animals within a session.
-3. **Action choice** (two-armed bandit with drifting reward probabilities). Scoring: the fraction of choices of the
-   better arm.
-   - Neuroscience: striatal neurons encode action values in a free-choice bandit (Samejima et al. 2005, Science
-     310:1337).
+**The test phase.**
+- Backprop is off. Only the rule (A3/A4) and V's delta rule run.
+- Type 3, engineering: this is the measurement design that separates learning by synaptic change from learning in
+  activity. Neuroscience has the same separation: within-session reversal versus training over many sessions.
+
+The same A3 checkpoint is tested three ways (no extra training):
+- **(a) rule on;**
+- **(b) rule off** (δ = 0);
+- **(c) δ shuffled across trials:** the same amount of weight change, not tied to reward.
+
+**Reference for "the gap to backprop alone" (ROADMAP).** A2 with online gradient steps at test, on the same 20
+striatal-input blocks, with one update per trial. Reported descriptively, with no bar.
+
+**Tasks.**
+1. **The Stage 1 battery, unchanged.** It shows that memory is kept, so lesion effects can be read as choice against
+   memory.
+2. **Uncued probabilistic reversal**, named `prob_reversal` (the battery's cued task stays `reversal`).
+   - Two stimuli; the better one is rewarded with p = 0.8, the other with p = 0.2.
+   - The contingency reverses without a cue after 40 trials. A session has 4 blocks (3 reversals).
+   - The state carries over between trials within a session; the network is reset between sessions.
+   - Scoring: choice accuracy over trials 11-40 after each reversal.
+   - Test size: 64 sessions per seed (192 reversals, 5,760 scored trials). Binomial SE per seed is about 0.6 points.
+   - Neuroscience: probabilistic reversal with no cue at reversal is standard in monkeys (Costa et al. 2016, Neuron;
+     to verify). Animals learn from outcomes within a session, without a reset between trials.
+   - Correction: Clarke et al. 2011 (J Neurosci 31:4290) showed that caudate dopamine depletion impairs **deterministic**
+     serial reversal in marmosets. It is cited for the dopamine-caudate link only.
+3. **Action choice: restless two-armed bandit.** Reward probabilities drift as bounded random walks.
+   - Scoring: the fraction of choices of the currently better arm, relative to chance (0.5) and to an ideal observer.
+   - Neuroscience:
+     - the restless-bandit design is Daw et al. 2006, Nature 441:876 (to verify);
+     - striatal action values were shown in a fixed-probability block bandit (Samejima et al. 2005, Science 310:1337).
+
+**Baselines, computed before training (no network; allowed as a diagnostic).** On the exact `prob_reversal` and
+bandit tasks:
+- a Q-learner with its learning rate and temperature fitted for the best score;
+- an ideal observer;
+- chance.
+
+The bars below are stated relative to these baselines.
 
 **Bars (proposal, fixed before training) [user].**
-- **Dopamine bar (decides the stop rule):** on matched seeds, A3's reversal accuracy is ≥ 10 points above A2's in
-  ≥ 5 of 7 seeds, and A3's mean is ≥ 75 %.
-- **Lesion bar (A3):** silencing Caudate+Putamen+NAc in the test phase cuts reversal or bandit accuracy by ≥ 15
-  points, while Stage 1 battery memory (match accuracy, delays 4-30) drops by ≤ 5 points, in ≥ 5 of 7 seeds. A dopamine
-  lesion (δ = 0, rule off) is reported alongside.
-- **Wiring comparisons (A1 vs A2, A3 vs A4):** the effect is reported with seed-level spread; there is no pass/fail
-  bar. Stage 0 showed that wiring effects are small, so this is descriptive unless the user fixes a bar.
-- **The gap to backprop alone** is reported as A3 − A2 on every task (ROADMAP).
+- **Seed rule [user, escalated].** ROADMAP: "every seed must pass". The first draft proposed 5 of 7. Options:
+  - (1) every seed, as ROADMAP says;
+  - (2) 5 of 7, recorded as a user waiver of the rule.
+  - The bars below are written for option (1). Under (2), each "all 7" becomes "≥ 5 of 7".
+- **Dopamine bar (decides the stop rule).** All of the following, in all 7 seeds:
+  - A3 rule-on beats A3 rule-off **and** A3 δ-shuffled by ≥ 5 points on `prob_reversal`;
+  - A3 rule-on beats A2 (matched seed) by ≥ 5 points;
+  - A3 rule-on reaches ≥ 50 % of the way from chance to the Q-learner's score.
+  - The 5 points are about 8 SE per seed, well above noise.
+- **Lesion bar (A3).** Silencing Caudate+Putamen+NAc in the test phase:
+  - cuts **both** `prob_reversal` and bandit accuracy by ≥ 15 points;
+  - while Stage 1 battery memory (match accuracy, delays 4-30) drops by ≤ 5 points;
+  - in all 7 seeds.
+  - The same lesion on A2 is reported. If A2 shows the same choice deficit, the effect is credited to the wiring and
+    not to dopamine, and the result says so.
+  - A dopamine lesion (δ = 0) is part (b) above.
+- **Bandit:** no bar of its own beyond the lesion bar. It is reported relative to chance, the Q-learner and the ideal
+  observer.
+- **Learning speed (ROADMAP rule):** for every arm and task, report the steps until the network leaves the plateau
+  and the steps to criterion (85 %, as in Stage 1).
+- **Wiring comparisons** (A1 vs A2, A3 vs A4): effect and seed-level spread. Descriptive unless the user fixes a bar.
 
-**Training recipe [user].** The Stage 1 reserve recipe (24,000 steps, shaping over 8,000), with the two new tasks
-mixed in. The number of approved attempts is to be fixed in advance (ROADMAP open question); proposal: 1 attempt plus
-1 reserve.
+**Training recipe [user].**
+- The Stage 1 battery at the reserve recipe: 24,000 steps, shaping over 8,000.
+- Multi-trial sessions are a new regime:
+  - sessions are mixed into a fraction of the batches;
+  - backprop through time is cut off at trial boundaries (truncated BPTT; type 2, method artifact). The recurrent state
+    still carries over.
+  - The timing check (below) shows that a full 800-step session without truncation costs 26 s and 4.8 GB per pass.
+    Seven such runs would not fit in 16 GB, so truncation is needed.
+- The session fraction and the number of attempts are to be fixed in advance. Proposal: 25 % session batches; 1
+  attempt plus 1 reserve.
 
 **Open items to settle in this pre-registration:**
-- **D5:** Amygdala->LC and Amygdala->VTA sign, kept +1 and marked disputed. Proposal: keep +1 for Stage 4. LC is not
-  measured here, and with D3 (i) VTA activity does not carry δ. Revisit if D3 moves to (ii).
-- **GPi->Habenula:** add as +1 (sign level B from physiology) and remove NAc->Habenula? This changes atlas v1 into v2,
-  with new fingerprints and shuffles. Proposal: decide together with D3. It only matters for (ii).
-- **CM/PF node** (thalamostriatal input): not added. Proposal: leave it for a later version, recorded as a known gap.
-- **Latency finding (Stage 3 closure).** At initialisation, with a visual stimulus on, the auditory change reaches M1
-  at step 14 in the atlas and at steps 14-18 in the seven shuffles.
-  - The bars above score accuracy, not reaction time, so this does not bias them directly.
-  - Response windows are long (> 4 steps) in every task.
-  - A3 vs A4 differences will also be checked on the subset of trials with long response windows.
+- **D5** (Amygdala->LC and Amygdala->VTA sign: kept +1, marked disputed). Proposal: keep +1 for Stage 4. LC is not
+  measured, and under D3 (i) VTA activity does not carry δ. **This reasoning holds only if D3 stays at (i).**
+- **GPi->Habenula:** add as +1 (sign level B from physiology) and remove NAc->Habenula? That would make atlas v2, with
+  new fingerprints and shuffles. It matters only under D3 (ii).
+- **CM/PF node:** not added; recorded as a known gap.
+- **Latency finding (Stage 3 closure).**
+  - At initialisation, with a visual stimulus on, an auditory change at absolute trial step 10 first reaches M1 at
+    absolute step 14 in the atlas and at steps 14-18 in the seven shuffles. That is a delay of 4 and 4-8 steps.
+  - Battery response windows are 7 unscored plus 7 scored steps, so a delay of up to 8 steps can eat into the scored
+    window. Reversal rounds score only 2 steps.
+  - So before A3 vs A4 is read, the same latency measurement will be run on the trained A3 and A4 checkpoints (no
+    training). If a seed's latency exceeds the unscored window, that is reported next to its score.
+- **Precedents for the new design elements** (CLAUDE.md):
+  - multi-trial sessions without a reset: within-session reversal in monkeys, as above;
+  - the drifting bandit: Daw et al. 2006;
+  - the test phase without backprop: the within-session versus across-session learning separation, as above.
 
-**Timing check** (allowed by the user; no training). One timed training step per arm, run after this draft's review;
-results below.
+## Stage 4 — timing check (2026-12-22, no training)
+
+**What was run.**
+- Forward + backward passes at batch 64. Gradients were discarded: no optimizer step, nothing saved.
+- Per arm: 1 warm-up and 3 timed passes, so slightly more than "one step per arm".
+- Plus one synthetic multi-trial session pass, and 7 concurrent processes to measure contention.
+- The script is in the session scratchpad: `stage4_timing.py`.
+- Machine: 16 cores (8 performance), 16 GB. Nothing else heavy was running (PyCharm idle).
+
+| arm | core edges | s/step, 1 process, 2 threads | trace bookkeeping per 64-step batch (estimate) |
+|---|---|---|---|
+| A1 original v0 | 225 | 1.07 | (no rule) |
+| A2 corrected v1 | 237 | 1.11 | (no rule) |
+| A3 v1 + rule | 237 | 1.11 + rule | 0.05 s (about 4 %) |
+| A4 shuffled v1 + rule | 237 | 1.08 + rule | 0.05 s |
+
+- **Under contention:** 7 concurrent v1 processes at 2 threads each ran at **5.3 s/step each** (all seven: 5.28-5.33).
+  That is 4.8× slower than a single process; the machine gives about 1.3 steps/s in total.
+- **Mixed and all-max-delay batches** time the same, because the battery pads every batch to T = 64.
+- **Multi-trial session**, one process: T = 400 took 10.5 s and T = 800 took 26.2 s per forward+backward pass, with
+  4.8 GB peak memory. Untruncated sessions are not feasible for 7 parallel runs.
+
+**Extrapolation** (a **lower bound**: battery batches only):
+- 24,000 steps × 5.3 s ≈ 35 h for 7 seeds of one arm run in parallel.
+- Add a few percent for clipping, Adam and evaluations (48 evaluations of 256 trials × 23 tasks).
+- **A2 + A3 ≈ 3 days; all four arms ≈ 6 days.**
+- Not included:
+  - the session batches. With truncated BPTT, their cost per step should be close to a battery step per trial
+    segment, but it is unmeasured;
+  - the batched plastic product inside the forward pass (the per-trial weights);
+  - the pilot on seed 7.
+- A realistic total is probably 1.3-2× the lower bound. The design has to be fixed before this can be measured.
