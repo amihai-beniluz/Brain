@@ -2868,6 +2868,16 @@ Reproduction check against the lesion map (`atlas_s0_lesion_<seed>.json`), large
 
 **Next step:** Stage 2 stays closed until the roadmap is revised (user decision). Nothing is running. Branch `sim-stage-1-battery`; master unchanged.
 
+**Correction (2026-12-22, from a Stage 4 no-training check):** VTA was silent in the trained Stage 1 network
+(`brain_sim/_runs/stage4/silent_regions.txt`):
+- VTA: mean rate 0.0000 in both the atlas and the path-matched reserve networks;
+- SNc: ≤ 9 % of units active;
+- also silent: GPe, GPi_R and Thal_VA_L (atlas); GPe, STN_L and Thal_VA_L (path-matched).
+
+So the dopamine projections, gain terms of the form `1 + tanh(W·r_VTA)`, did nothing. Stage 1's finding that VTA and
+the basal ganglia made no contribution was **not a test of dopamine or of basal ganglia function**. The original
+conclusion and results stay as written.
+
 ## Note (2026-12-21): ROADMAP stage numbers changed
 
 ROADMAP.md was reordered on 2026-12-21 ("mechanisms before comparisons"). Stage numbers in this file before this note use the **old** order; the Stage 1 closing record is left as written. Mapping, old → new:
@@ -4565,3 +4575,91 @@ cues whose sides vary at random. Reward is an input channel; there is no copy of
 | all four arms | about 9.4 days | about 10.3 days |
 
 Pilot plus A2 + A3 comes to about 5.3 days with the trunk.
+
+## Stage 4 — user decisions on revision 4 (2026-12-22) and the silent-region check
+
+**Decisions:**
+1. Tonic drive into VTA/SNc, in every arm and in the shared trunk.
+2. Lesion margin over A2: 5 points.
+3. Session share after the branch: 30 %.
+4. Shared trunk: adopted.
+5. Pre-registration additions (a)-(f), below.
+6. The pilot was approved conditionally: on a reviewer accept with no open problem, **and** only if no region needed
+   for Stage 4 is silent.
+
+**The tonic drive** (`BrainRNN(tonic=...)`, a fixed buffer, never learned, not stored in the state dict; old
+checkpoints load unchanged).
+- Biological basis, type 1: dopamine neurons fire tonically and pause on reward omission (Schultz 1997).
+- **Level, set before training** (`brain_sim/_runs/stage4/tonic_check.py`, `tonic_check.txt`):
+  - The rule, written first: pick the smallest level in {0, 0.25, 0.5, 1, 2} at which the mean VTA, SNc_L and SNc_R
+    rates are all ≥ 0.2 on battery trials. Untrained v2, seeds 0-2, with the training noise on.
+  - Without noise, VTA reads 0.18 at level 0. The noise silences it, so noise-on is the relevant case.
+  - Rates by level: 0 → 0.00 / 0.00; 0.25 → 0.03 / 0.03; 0.5 → 0.18 / 0.10; **1.0 → 0.45 / 0.28** (VTA / SNc).
+    **Chosen: 1.0.**
+- **Both error signs move the rate.** δ = +0.5 and −0.5 were injected for one step (g = 1). The mean rate change over
+  the next 5 steps:
+
+  | seed | VTA, δ = +0.5 | VTA, δ = −0.5 | SNc, δ = +0.5 | SNc, δ = −0.5 |
+  |---|---|---|---|---|
+  | 0 | +0.030 | −0.031 | +0.015 to +0.027 | −0.013 to −0.027 |
+  | 1 | +0.027 | −0.030 | +0.015 to +0.032 | −0.013 to −0.028 |
+  | 2 | +0.034 | −0.035 | +0.015 to +0.032 | −0.013 to −0.028 |
+
+  Seeds 1-2 fall in the same SNc ranges. The effect is symmetric in every seed.
+
+**Silent-region check** (`brain_sim/_runs/stage4/silent_regions.txt`; near-silent means mean rate < 0.01 or < 10 % of
+units active, on battery trials with noise on):
+
+| network | near-silent regions |
+|---|---|
+| v2 untrained | Dentate, GPe, GPi, SNr, Interposed_Fastigial, Thal_VL, VPL (both sides), Raphe, **VTA, SNc** (18 of 92) |
+| Stage 1 trained, atlas (v0) | Dentate, GPe, GPi_R, Interposed_Fastigial, VPL, Thal_VA_L, S1_L, Raphe, **VTA, SNc** (15) |
+| Stage 1 trained, path-matched (v0) | Dentate, GPe, GPi_L (9 % active), Interposed_Fastigial_R, Raphe, STN_L, Thal_VA, VPL_R, **VTA** (12) |
+| v2 + tonic 1.0, seeds 0-2 | Dentate, **GPe, GPi, SNr**, Interposed_Fastigial, VPL, Thal_VL, Raphe in some seeds (13-15) |
+
+**→ STOP before the pilot (user rule).** With the tonic drive, VTA and SNc are active. But **all three basal ganglia
+output nuclei, GPe, GPi and SNr, are silent on both sides in every seed checked.** They are needed for Stage 4:
+- the go/no-go pathways;
+- the GPi->Habenula->VTA route;
+- the basal ganglia output to Thal_VA/MD;
+- choice through the basal ganglia, which is what the lesion bar tests.
+
+The striatum (Caudate, Putamen, NAc) is active. The cause is likely the same as for VTA: these nuclei receive mostly
+inhibition (striatum, GPe), and their excitatory input (STN) is weak at initialisation.
+
+In the brain, GPe, GPi and SNr fire tonically at high rates even at rest, and striatal input pauses them (DeLong 1971,
+J Neurophysiol 34:414; to verify before citing). A tonic drive to GPe/GPi/SNr would be type 1. The user approved a tonic
+drive only for VTA/SNc, so this needs a user decision. No pilot was started.
+
+**Pre-registration additions (a)-(f)** (added; bars unchanged):
+- **(a) Test sessions.**
+  - At least 2,048 per condition, the same sessions (same seed) for every arm.
+  - About two thirds have ≥ 1 reversal, so about 1,365 are scored. The SE of a seed's post-reversal score is about
+    0.24/√1365 ≈ 0.65 points.
+  - A paired arm difference on the same sessions has SE ≤ 0.9 points, so the 5-point margin is ≥ 5.4 SE.
+  - Bandit: SE about 0.5 points.
+- **(b) Readout: deterministic.** The choice is the argmax of the M1 readout over the two target classes at the choice
+  step (step 25). It is not sampled, so no efference copy is needed. Choice variability comes only from network noise
+  (0.05).
+- **(c) Restless bandit** (`bandit_base.py`, `bandit_baselines.txt`).
+  - Arm probabilities start uniform in [0.2, 0.8] and drift each trial by N(0, 0.05), reflected into [0.1, 0.9].
+    Sessions are 30 trials; the score is better-arm choices over trials 6-30.
+  - Baselines: chance 0.50, Q-learner 0.71 (α = 0.2, β = 16, fitted on separate sessions), ideal observer 0.71.
+  - **The dopamine bar applies to reversal only.** The bandit enters the lesion bar (≥ 50 % of distance above chance)
+    and is otherwise descriptive.
+- **(d) Rule-driven weight changes.**
+  - Each session in a batch has its own plastic weight change.
+  - It starts at zero at the start of every session (training and test), persists across trials within the session,
+    and is discarded at session end.
+  - At test the backprop-trained weights are frozen: no optimizer, no gradients. Only the rule and V's online update
+    change anything, and only within the session.
+- **(e) Known limitation.** One rule for all striatal inputs; no D1/D2 split. **The same striatal units drive both the
+  direct pathway** (Caudate, Putamen, NAc → GPi and SNr) **and the indirect pathway** (→ GPe): one population per region.
+  A D1/D2 split is a candidate for attempt 2, not now.
+- **(f) "38,000 sessions are enough".** Numeric, fixed before the pilot. In the pilot's A2 branch, on 2,048 validation
+  sessions:
+  - post-reversal accuracy at the end of phase 2 ≥ 0.63;
+  - **and** a gain of < 2 points between the checkpoints at 80 % and 100 % of phase 2. That is about 2 SE on the same
+    sessions.
+  - If either fails, stop and report, with no extension.
+

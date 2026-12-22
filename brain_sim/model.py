@@ -71,6 +71,7 @@ class BrainRNN(nn.Module):
         adapt_beta: float = 0.1,
         n_visual: int = N_VISUAL,
         n_auditory: int = N_AUDITORY,
+        tonic: Optional[Dict[str, float]] = None,
     ):
         super().__init__()
         self.sim = sim
@@ -116,6 +117,20 @@ class BrainRNN(nn.Module):
         self.W_tract = nn.Parameter(randn(self.n_edges, units, units).abs() / scale)
 
         self.bias = nn.Parameter(torch.zeros(self.n_regions, units))
+
+        # Fixed tonic drive (Stage 4, user decision 2026-12-22): a constant input
+        # current to named regions, never learned. Type 1: dopamine neurons fire
+        # tonically and pause on reward omission (Schultz 1997, Science 275:1593),
+        # so a reward error can move their rate both ways. Not persistent in the
+        # state dict, so older checkpoints load unchanged; recorded in metadata.
+        self.tonic_levels = dict(tonic or {})
+        t = torch.zeros(self.n_regions, units)
+        for r, level in self.tonic_levels.items():
+            t[sim.idx(r)] = float(level)
+        self.register_buffer("tonic", t, persistent=False)
+        # Per-step extra input current (B, N, U) or None; used to deliver the
+        # reward error to VTA/SNc. Set by the caller, cleared after use.
+        self.step_input: Optional[torch.Tensor] = None
 
         # Activity-dependent adaptation: a slow trace of each unit's own recent
         # output is subtracted from its drive, so a unit that has been firing
@@ -243,7 +258,9 @@ class BrainRNN(nn.Module):
             ext.index_add_(1, self.auditory_idx,
                            torch.einsum("bc,icu->biu", auditory_t, self.W_auditory))
 
-        total = gain * (rec + tract_in + ext) + self.bias
+        total = gain * (rec + tract_in + ext) + self.bias + self.tonic
+        if self.step_input is not None:
+            total = total + self.step_input
         if self.adaptation:
             if a is None:
                 a = torch.zeros_like(x)
