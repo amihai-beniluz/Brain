@@ -5036,6 +5036,7 @@ section was written and committed **before any branch result existed**.
    and for the chosen A3. Check a (the chain) is reported.
    - Note: the running pilot's driver (fdf946c) stops on any of a, b or c at the post-trunk check, which is stricter.
 4. A3 beats A2 on reversal, on the same 512 validation sessions. This is a futility check, not evidence.
+   - Superseded by the user's amendment of 2026-12-22 (see "pilot result" below): A3 must beat A2 by >= 2 points.
 5. The estimated time for A2 + A3 is ≤ 5 days.
    - The estimate comes from a benchmark of the real workload under main-run contention: 7 processes at 1 thread each,
      covering a battery step, session batches with the rule on and off, and per-session evaluation cost.
@@ -5087,7 +5088,7 @@ the benchmark's memory needs it).
      the stand-in ended.
    - **If the pilot is ever stopped and resumed, restart the watcher too**, or the amendment loses its snapshots.
 5. **Futility check.** A3 and A2 are both scored by the same `valid` call, on the same 512 sessions, at the same
-   thread count. The strict ">" stays.
+   thread count. The strict ">" stays. (Superseded: margin >= 0.02, user amendment, see "pilot result" below.)
 6. **Scrambled feedback.** The within-session order is a permutation with no fixed points, so no trial gets its own
    outcome.
    - Sources: Hammond 1980 (J Exp Anal Behav 34:297) showed, in rats, that a zero contingency at an unchanged reward
@@ -5103,7 +5104,7 @@ the benchmark's memory needs it).
   "both pass" outcome;
 - the learning-speed reporting (steps to leave the plateau, steps to criterion), to be rebuilt from the training logs.
 
-## Stage 4 — pilot result: preregistered stop at the post-trunk check (2026-12-22 17:43; seed 0; fdf946c)
+## Stage 4 — pilot result: preregistered stop at the post-trunk check (2026-12-22 17:43; seed 7; fdf946c)
 
 The trunk finished its 16,000 battery steps (battery mean 0.951). The post-trunk check
 failed a, b and c, so the pilot driver stopped as preregistered. No branch, eta
@@ -5112,18 +5113,21 @@ pilot summary and did not launch the main run (gate.json: "the pilot did not rea
 summary"). It then crashed on logging that early-stop case (KeyError 'launch'), after
 writing gate.json; fixed below.
 
-Before training (drive_levels_v2_final, seed 0) -> after the trunk (check_trunk.json):
+Before training (drive_levels_v2_final, seed 7 = the pilot seed; corrected after review,
+the first draft wrongly used seed 0) -> after the trunk (check_trunk.json):
 
-| quantity | before | after |
+| quantity | before (seed 7) | after |
 |---|---|---|
-| Thal_VA L / R rate (fraction active) | 0.145 (1.00) / 0.402 (0.94) | 0.000 (0.00) / 0.004 (0.03) |
-| Thal_MD L / R | 0.223 (0.53) / 0.312 (0.75) | 0.001 (0.03) / 0.107 (0.09) |
-| GPi L / R rate | 0.363 / 0.289 | 0.618 / 0.481 |
-| SNr L / R rate | 0.319 / 0.144 | 0.820 / 0.607 |
-| striatum rest / response to +0.5 | 0.676 / 0.046 | 0.807 / 0.012 |
-| chain: GPi_L change for striatum +0.5 | -0.059 | -0.003 |
-| chain: Thal_VA_L change for striatum +0.5 | +0.086 | 0.000 |
-| VTA / SNc_L / SNc_R change for +0.5 drive | 0.062 / 0.066 / 0.081 | 0.006 / 0.035 / 0.047 |
+| Thal_VA L / R rate (fraction active) | 0.256 (0.97) / 0.235 (1.00) | 0.000 (0.00) / 0.004 (0.03) |
+| Thal_MD L / R | 0.157 (0.50) / 0.182 (0.41) | 0.001 (0.03) / 0.107 (0.09) |
+| GPi L / R rate (fraction active) | 0.280 (1.00) / 0.228 (1.00) | 0.618 (0.34) / 0.481 (0.38) |
+| SNr L / R rate | 0.317 / 0.348 | 0.820 / 0.607 |
+| GPe L / R rate | 0.503 / 0.443 | 0.325 / 0.145 |
+| STN_R rate | 0.393 | 0.617 |
+| striatum rest / response to +0.5 | 0.676 / 0.046 (4-seed mean) | 0.807 / 0.012 |
+| chain: GPi_L change for striatum +0.5 | -0.041 | -0.003 |
+| chain: Thal_VA_L change for striatum +0.5 | +0.073 | 0.000 |
+| VTA / SNc_L / SNc_R change for +0.5 drive | 0.059 / 0.061 / 0.065 | 0.006 / 0.035 / 0.047 |
 
 - b fails: Thal_VA (both sides) and Thal_MD (both) silent. S1_L is newly silent too
   (VPL was silent before training).
@@ -5132,8 +5136,19 @@ Before training (drive_levels_v2_final, seed 0) -> after the trunk (check_trunk.
 - a fails: GPi/SNr move 0.002-0.005 and the thalamic targets do not move.
 - Descriptive reading, not tested: the output nuclei (GPi, SNr) roughly doubled their
   rate during battery training and the thalamic relays they inhibit went silent; the
-  battery does not need the basal-ganglia loop, so nothing in the loss keeps it working.
-  One seed only.
+  battery does not need the basal-ganglia loop, so nothing in the loss keeps it working
+  (passive drift); active suppression by the gradient is the other reading. One seed only.
+- Further descriptive facts (reviewer): about two-thirds of GPi units are at zero and
+  the rest fire hard, so failure a follows partly from b and the GPi split (a and b are
+  not independent). GPe fell and STN_R rose, consistent with indirect-pathway
+  disinhibition of GPi/SNr. Thal_VL (which has cerebellar input) survived at 0.22/0.35;
+  VA and MD did not. Raphe left the silent list; S1_L joined it.
+- Reviewer verdict on this result: escalate (a preregistered stop; the next step is the
+  user's: a fix, whether this uses attempt 1 of 2, and the choice of attempt 2).
+  No-training diagnostics the reviewer would approve: rebuild untrained seed 7 and match
+  the drive-level entry; per-tract weight change; Thal_VA/MD input split by source
+  before/after; battery lesions of the loop on trunk.final.pt; striatal input-output
+  curve. There are no intermediate trunk checkpoints.
 
 ### User amendment to the gate (2026-12-22), committed after the stop above
 
