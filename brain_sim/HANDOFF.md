@@ -5163,3 +5163,165 @@ evaluations at differences 0.019 (stop), 0.020, 0.0201, 0.03 (launch) and -0.01 
 The same commit fixes the watcher's logging crash on the early-stop path (launch now
 False there; tested: exit 3 with the reason logged). The pilot and the watcher were not
 touched (both had already exited).
+
+## Stage 4 — user decisions after pilot stop 1 (2026-12-23)
+
+1. The stop above is **"pilot stop 1"**, not attempt 1: no arm ran. One more pilot is
+   allowed. If it also stops before the arms are compared, Stage 4 closes and is
+   documented.
+2. Run the five checks, plus (f) causal restoration of the GPi/SNr parameter groups and
+   (g) timing from checkpoints. State whether the evidence fits drift or active
+   suppression.
+3. Preferred fix: slow homeostatic regulation of each region's activity. The same rule
+   applies to every core region and every arm. No loss penalty and no freezing. Fixed
+   before running: the target range, from the pre-training rates and not tuned; a time
+   constant much slower than a session; and what is adjusted.
+4. Overnight, pre-approved: one exploratory seed-7 trunk with this rule, one setting,
+   if the checks don't contradict it and the reviewer approves the design. Log region
+   rates and checks a-c every 1,000 steps. Success: a-c pass at the end, and the
+   battery is within 2 points of 95.1 %.
+5. No pilot and no main run, whatever the result.
+6. Per-region striatal bias: low priority, report only.
+7. Address in writing the risk that the trunk has no task that needs the loop.
+
+## Stage 4 — pilot stop 1: no-training diagnostics (2026-12-23; seed 7 trunk; `scripts/stage4_diag_stop1.py`)
+
+Output: `_runs/stage4/diag_stop1/diag.json`. Everything was read from saved or rebuilt
+states. Nothing was trained.
+
+- **i. Rebuild.** Untrained seed 7, rebuilt now, matches the drive-level entry: largest
+  rate difference 0.005, which is rounding; a, b and c pass.
+- **ii. Weights.** The median tract changed ×1.15 in mean |W|.
+  - GPi→Thal_VA ×1.02/1.05 and SNr→Thal_VA ×1.02/1.04: below the median.
+  - SNr→Thal_MD ×1.69/1.61, PFC→Thal_MD ×2.32/1.54, RF→Thal_MD ×2.12/1.76: above it.
+  - Striatum→GPi ×1.11-1.27; striatum→SNr ×0.93-1.08.
+  - Biases stayed near 0, except Thal_VA, whose bias went **up** (+0.13/+0.12), and
+    Thal_MD_R (+0.09).
+  - Adaptation gains hardly changed.
+- **iii. Input split** (mean drive onto the target, before → after training):
+  - Thal_VA_L: inhibition from GPi+SNr −1.58 → −3.80. Tonic +1.0, bias 0 → +0.13.
+    Recurrence 0.21 → 0. The weights barely changed, so the extra inhibition comes from
+    higher GPi/SNr **rates** (0.28 → 0.62, 0.32 → 0.82).
+  - Thal_MD_L: SNr inhibition −0.76 → −3.91 (rate and weight both up).
+  - Excitatory inputs (PFC, RF) are centred per target by feed-forward inhibition, so
+    they add no mean drive.
+  - GPi_L: striatal inhibition grew (−3.76 → −6.36), yet the GPi rate rose, and two
+    thirds of its units fell to zero. With divisive normalisation, activity packed into
+    a few units raises the region's mean output. So the rise is partly a reshaping
+    (concentration), not more total drive.
+- **iv. Battery lesions** on the trained trunk (intact 0.951):
+
+  | lesioned | battery |
+  |---|---|
+  | VA+MD | 0.947 |
+  | whole loop (striatum, GPe, GPi, SNr, STN, VA, MD) | 0.947 |
+  | GPi+SNr only | **0.596** |
+
+  The battery does not need the loop. But releasing the thalamus (removing GPi/SNr
+  while VA/MD stay) costs 35 points: the trained network depends on VA/MD being silent.
+- **v. Striatal input-output curve.** Linear around rest both before and after, so the
+  striatum is not saturated at 0.81. Its gain fell about 4× (0.089 → 0.024 per unit of
+  input). The thalamic response is exactly 0 at every input level after training.
+- **f. Causal restoration** on the trained net, one group at a time (Thal_VA L/R,
+  Thal_MD L/R rates):
+
+  | restored to initial values | Thal_VA L / R | Thal_MD L / R | GPi |
+  |---|---|---|---|
+  | GPi/SNr biases (barely changed) | 0 / 0.004 | 0.001 / 0.107 | unchanged |
+  | GPi/SNr input weights | 0 / 0.008 | 0.009 / 0.132 | 0.43 / 0.39, all units active again |
+  | GPi/SNr output weights | 0 / 0.010 | **0.461 / 0.332** | unchanged |
+  | (extra) GPi/SNr recurrence + adaptation | 0 / 0.004 | 0.004 / 0.110 | |
+
+  No single group revives Thal_VA. The output weights revive Thal_MD, which fits the
+  1.6-1.7× growth of SNr→MD. The input weights undo GPi's split but not VA's silence.
+- **g. Timing.** No intermediate trunk checkpoints exist (only trunk.final/state at
+  16,000), and trunk.jsonl holds only losses. When the silencing happened cannot be
+  recovered without training.
+- **h. (Extra) Bias gradient** of the battery loss.
+  - At init it is small and of mixed sign for VA/MD (VA_L +0.0017, VA_R −0.0010,
+    MD +0.0004). After training it is about 0, because silent units pass no gradient.
+
+**Drift or active suppression? Mixed.**
+- Against local suppression: VA's own excitability (bias) was pushed up; its input
+  weights from GPi/SNr changed less than the median; the init gradients are mixed in
+  sign.
+- For suppression at the network level: the GPi/SNr output rates more than doubled;
+  SNr→MD weights grew faster than the median; and the trained net needs the thalamus
+  silent (−35 points when it is released).
+- The best single reading: the network found a solution with VA/MD silenced by higher
+  basal-ganglia output, and then adapted downstream to that silence. It is not a slow
+  passive drift of the thalamus itself.
+- One seed. The two readings cannot be fully separated without checkpoints.
+
+**Does it contradict the homeostatic fix? No.**
+- The failure is a shift in unit rates: GPi/SNr up and split, VA/MD down.
+- A per-unit excitability rule that holds each unit near its own pre-training rate acts
+  directly on that: it holds GPi/SNr units and VA/MD units near their set points.
+- Risk: if backprop "wants" the thalamus silent, it could instead shrink the
+  Thal→cortex weights, leaving VA active but disconnected. Checks a-c would not catch
+  that. So the Thal_VA/MD→cortex and GPi/SNr→thalamus weights are logged at every
+  check.
+
+## Stage 4 — exploratory homeostatic rule: design (2026-12-23, fixed before running)
+
+**Rule.** Each unit u has a non-learned excitability offset h_u, added to its input
+current like the tonic drive. After every optimizer step:
+h_u ← h_u + (r0_u − r̄_u) / τ
+- r̄_u is the unit's mean rate over that step's batch (all trials, all time steps;
+  detached).
+- r0_u is its set point.
+- h is fixed within a forward pass, frozen during evaluation and checks, and has no
+  gradient.
+
+**What is adjusted: intrinsic excitability, not synaptic scaling.**
+- Biological basis, category 1:
+  - Neurons regulate intrinsic excitability to stabilise firing: cultured cortical
+    pyramidal cells (Desai, Rutherford & Turrigiano 1999, Nat Neurosci 2:515);
+    stomatogastric neurons (Turrigiano, Abbott & Marder 1994, Science 264:974).
+  - Outside cortex, striatal medium spiny neurons raise intrinsic excitability after
+    dopamine depletion (Azdad et al. 2009, PLoS One 4:e6908).
+  - Synaptic scaling (Turrigiano et al. 1998, Nature 391:892, checked: all of a
+    neuron's excitatory inputs scale over about 48 h in cortical culture) also exists
+    outside cortex: spinal neurons in culture, with a slow time course (O'Brien et al.
+    1998, Neuron 21:1067).
+  - A thalamic self-regulation exists (Kasten & Anderson 2015, J Neurophysiol 114:323),
+    but it acts within about a minute. That is adaptation, not slow homeostasis, so it
+    is not used here.
+- Why not synaptic scaling here: feed-forward inhibition centres every excitatory tract
+  per target (a known artifact, category 2). Multiplying a unit's excitatory weights
+  therefore cannot change its mean drive. The offset is the form that can act in this
+  model.
+- The additive form, its gain and the per-step update are engineering choices
+  (category 3).
+
+**Set point (target range).**
+- Each unit's own mean rate in the untrained network of the same seed and wiring.
+  Measured once before training, on 4 full-difficulty battery batches of 128 (generator
+  seed 5), with the same measure the update uses.
+- A point set point, not a band: firing returns to "a precise, cell-autonomous set
+  point" in vivo (Hengen et al. 2016, Cell 165:180, checked). The tolerance comes from τ.
+- Units below 0.01 at init have no set point (h stays 0).
+- Nothing is tuned. The shuffled wiring gets its own set points the same way.
+
+**Time constant.** τ = 1,000 optimizer steps.
+- In the branch a session is one optimizer step, so the rule is 1,000× slower than a
+  session.
+- Biology: scaling takes 24-48 h (Turrigiano 1998), against task sessions of minutes
+  to hours.
+- Over a 16,000-step trunk this is 16 time constants, enough to settle. Fixed now, one
+  setting.
+
+**Scope.** All 92 regions, the trunk and every arm, identical (decision 3). Off (τ
+unset) means bit-identical to the old code. Tested: a dry trunk with periodic checks
+gives the same weights as the pinned d546508 code. The checks restore the RNG, so they
+do not change training.
+
+**Overnight diagnostic (exploratory, decision 4).**
+- Seed 7, atlas v2, version A drive levels, the same trunk recipe as pilot stop 1.
+- `--homeo-tau 1000 --check-every 1000 --battery-every 4000`.
+- Logged at every check: a-c, all region rates and fractions active, the striatal rest
+  and response, the chain, the dopamine responses, mean h per region, and the
+  thalamic/GPi/SNr tract weights.
+- Success (fixed): a, b and c pass at step 16,000, and the battery is ≥ 0.931 (within
+  2 points of 0.951). Reported whatever the outcome. No pilot or main run follows.
+- It runs from a separate pinned checkout, so later edits cannot reach it.

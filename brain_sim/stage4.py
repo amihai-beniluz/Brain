@@ -600,11 +600,78 @@ def save_state(path, step, model, vhead, opt, sched, gens, extra):
     os.replace(path + ".tmp", path)
 
 
+# ── slow homeostatic excitability (user decision 2026-12-23; exploratory) ─────
+HOMEO_MIN_RATE = 0.01       # units below this at init have no set point (silent at baseline)
+HOMEO_SETPOINT_BATCHES = 4  # full-difficulty battery batches (generator seed 5) for the set point
+
+
+@torch.no_grad()
+def homeo_setpoint(model) -> torch.Tensor:
+    """Each unit's own mean rate in the untrained network: over all steps and trials of
+    HOMEO_SETPOINT_BATCHES battery batches of 128 at full difficulty (the same measure the
+    update uses during training). Restores the global RNG, so training noise is unchanged."""
+    from .scripts import stage4_tonic_levels as L
+    rng = torch.get_rng_state()
+    try:
+        g = torch.Generator().manual_seed(5)
+        bat = Battery(BatteryTiming())
+        acc = torch.zeros(model.n_regions, model.units)
+        for _ in range(HOMEO_SETPOINT_BATCHES):
+            acc += L.run(model, pad_battery(bat.sample(128, generator=g))).mean((0, 1))
+        return acc / HOMEO_SETPOINT_BATCHES
+    finally:
+        torch.set_rng_state(rng)
+
+
+@torch.no_grad()
+def homeostasis_update(model, r0: torch.Tensor, tau: float) -> Dict[str, float]:
+    """h_u += (r0_u - rbar_u) / tau for every unit with a set point; rbar_u is the unit's
+    detached mean rate over the optimizer step just taken (all steps, all trials)."""
+    acc, n = model.rate_track
+    rbar = acc / max(n, 1)
+    mask = (r0 >= HOMEO_MIN_RATE).float()
+    model.homeo.add_(mask * (r0 - rbar) / tau)
+    model.rate_track = None
+    err = (mask * (rbar - r0)).abs().sum() / mask.sum()
+    return {"homeo_mean_abs_err": float(err), "homeo_mean_abs_h": float(model.homeo.abs().mean())}
+
+
+@torch.no_grad()
+def periodic_check(model, step: int, with_battery: bool) -> Dict:
+    """Checks a-c and all region rates, RNG-neutral (training noise unchanged)."""
+    from .scripts import stage4_tonic_levels as L
+    rng = torch.get_rng_state()
+    was = model.training
+    try:
+        model.eval()
+        c = network_checks(model)
+        b = pad_battery(Battery(BatteryTiming()).sample(128, generator=torch.Generator().manual_seed(5)))
+        st = L.region_stats(model.sim, L.run(model, b))
+        row = {"step": step, "kind": "check", "a": c["a"], "b": c["b"], "c": c["c"], "silent": c["silent"],
+               "silent_needed": c["silent_needed"], "striatum_rest": c["striatum_rest"],
+               "striatum_response_plus05": c["striatum_response_plus05"], "chain": c["chain"],
+               "dopamine": c["dopamine"],
+               "region_rates": {r: [round(mu, 4), round(act, 3)] for r, (mu, act) in st.items()},
+               "homeo_by_region": {r: round(float(model.homeo[model.sim.idx(r)].mean()), 4)
+                                   for r in model.sim.regions}}
+        W = model.effective_tract_weights().abs().mean((1, 2))
+        watch = ("GPi", "SNr", "Thal_VA", "Thal_MD")
+        row["tract_mean_abs_w"] = {f"{e.src}->{e.dst}": round(float(W[k]), 5) for k, e in
+                                   enumerate(model.sim.edges) if base_of(e.src) in watch}
+        if with_battery:
+            row["battery_mean"] = battery_mean(model)
+        return row
+    finally:
+        torch.set_rng_state(rng)
+        model.train(was)
+
+
 def train(seed: int, out_dir: str, *, wiring: str = "v2", levels: Optional[Dict[str, float]] = None,
           arm: str = "trunk", eta: float = 0.0, start_from: Optional[str] = None,
           stop_at: Optional[int] = None, state_every: int = 500, eval_at: Sequence[int] = (),
           stop_file: Optional[str] = None, log_every: int = 50, n_valid: int = 512,
-          lr: float = RECIPE["lr"]) -> Optional[str]:
+          lr: float = RECIPE["lr"], homeo_tau: Optional[float] = None, check_every: int = 0,
+          battery_every: int = 0) -> Optional[str]:
     """
     ``arm`` "trunk" runs global steps 1..TRUNK_STEPS (battery only). Any other arm
     ("A2", "A3", ...) loads ``start_from`` (the trunk state) and runs to
@@ -628,6 +695,9 @@ def train(seed: int, out_dir: str, *, wiring: str = "v2", levels: Optional[Dict[
     end = TRUNK_STEPS if arm == "trunk" else (stop_at or TOTAL_STEPS)
     src = state_path if os.path.exists(state_path) else start_from
     step0 = 0
+    r0 = None
+    if homeo_tau and not src:
+        r0 = homeo_setpoint(model)
     if src:
         st = torch.load(src, map_location="cpu", weights_only=False)
         model.load_state_dict(st["model"])
@@ -639,13 +709,17 @@ def train(seed: int, out_dir: str, *, wiring: str = "v2", levels: Optional[Dict[
         torch.set_rng_state(st["torch_rng"])
         step0 = st["step"]
         assert st["tonic"] == model.tonic_levels, "tonic levels differ from the saved state"
+        if "homeo" in st:
+            model.homeo.copy_(st["homeo"])
+        assert bool(homeo_tau) == ("homeo_r0" in st), "homeostasis setting differs from the saved state"
+        r0 = st.get("homeo_r0")
         print(f"[state] {tag}: from {src} at step {step0}", flush=True)
     rule = RuleConfig(on=eta > 0, eta=eta)
     plastic = plastic_edges(sim)
     meta = {"stage": 4, "seed": seed, "wiring": wiring, "arm": arm, "eta": eta, "levels": levels,
             "atlas": atlas_identity(sim), "plastic_tracts": len(plastic), "dt_ms": DT_MS, "lr": lr,
             "trunk_steps": TRUNK_STEPS, "total_steps": TOTAL_STEPS, "session_share": SESSION_SHARE,
-            "dry": DRY}
+            "dry": DRY, "homeo_tau": homeo_tau}
     print(f"[train] {json.dumps(meta)}", flush=True)
     bat = Battery(BatteryTiming())
     t0 = time.time()
@@ -654,6 +728,8 @@ def train(seed: int, out_dir: str, *, wiring: str = "v2", levels: Optional[Dict[
         bat.shaping = min(1.0, (step - 1) / SHAPING_STEPS)
         model.train()
         opt.zero_grad(set_to_none=True)
+        if r0 is not None:
+            model.rate_track = [torch.zeros(model.n_regions, model.units), 0]
         if is_session_step(step):
             sess_seed = int(torch.randint(2 ** 31 - 1, (1,), generator=gens["sessions"]))
             S = make_sessions(SESSIONS_PER_BATCH, sess_seed)
@@ -668,6 +744,14 @@ def train(seed: int, out_dir: str, *, wiring: str = "v2", levels: Optional[Dict[
         torch.nn.utils.clip_grad_norm_(params, 1.0)
         opt.step()
         sched.step()
+        if r0 is not None:
+            row.update(homeostasis_update(model, r0, homeo_tau))
+        if check_every and (step % check_every == 0 or step == end):
+            chk = periodic_check(model, step, bool(battery_every) and (step % battery_every == 0 or step == end))
+            with open(log_path, "a") as fh:
+                fh.write(json.dumps(chk, default=float) + "\n")
+            print(f"[check] {tag} step {step}: a={chk['a']} b={chk['b']} c={chk['c']} "
+                  f"silent_needed={chk['silent_needed']} battery={chk.get('battery_mean')}", flush=True)
         if step % log_every == 0 or row["kind"] == "session" and step % 10 == 0:
             row["sec"] = round(time.time() - t0, 1)
             row["lr"] = sched.get_last_lr()[0]
@@ -683,14 +767,18 @@ def train(seed: int, out_dir: str, *, wiring: str = "v2", levels: Optional[Dict[
             print(f"[valid] {tag} step {step}: {ev}", flush=True)
         stop = stop_file and os.path.exists(stop_file)
         if step % state_every == 0 or stop or step == end:
-            save_state(state_path, step, model, vhead, opt, sched, gens, {"meta": meta})
+            save_state(state_path, step, model, vhead, opt, sched, gens, {"meta": meta, **homeo_extra(model, r0)})
         if stop and step < end:
             print(f"[state] {tag}: clean stop at step {step}", flush=True)
             return None
     final = os.path.join(out_dir, f"{tag}.final.pt")
-    save_state(final, end, model, vhead, opt, sched, gens, {"meta": meta})
+    save_state(final, end, model, vhead, opt, sched, gens, {"meta": meta, **homeo_extra(model, r0)})
     print(f"[train] {tag}: saved {final} ({time.time() - t0:.0f}s)", flush=True)
     return final
+
+
+def homeo_extra(model, r0) -> Dict:
+    return {} if r0 is None else {"homeo": model.homeo.clone(), "homeo_r0": r0}
 
 
 def load(path: str):
@@ -698,6 +786,8 @@ def load(path: str):
     meta = st["meta"]
     sim, model, vhead = build(meta["seed"], meta["wiring"], meta["levels"])
     model.load_state_dict(st["model"])
+    if "homeo" in st:
+        model.homeo.copy_(st["homeo"])
     vhead.load_state_dict(st["vhead"])
     return model, vhead, meta, st
 
@@ -917,6 +1007,9 @@ def main(argv=None):
     t.add_argument("--eval-at", type=int, nargs="*", default=[])
     t.add_argument("--n-valid", type=int, default=512)
     t.add_argument("--state-every", type=int, default=500)
+    t.add_argument("--homeo-tau", type=float, default=None, help="exploratory homeostatic rule (steps)")
+    t.add_argument("--check-every", type=int, default=0)
+    t.add_argument("--battery-every", type=int, default=0)
     c = sub.add_parser("check")
     c.add_argument("--state", required=True)
     c.add_argument("--out", required=True)
@@ -962,7 +1055,8 @@ def main(argv=None):
         return
     if a.cmd == "train":
         r = train(a.seed, a.out, arm=a.arm, eta=a.eta, start_from=a.start_from, stop_at=a.stop_at,
-                  stop_file=a.stop_file, eval_at=a.eval_at, n_valid=a.n_valid, state_every=a.state_every)
+                  stop_file=a.stop_file, eval_at=a.eval_at, n_valid=a.n_valid, state_every=a.state_every,
+                  homeo_tau=a.homeo_tau, check_every=a.check_every, battery_every=a.battery_every)
         raise SystemExit(0 if r else 75)
     model, vhead, meta, st = load(a.state)
     if a.cmd == "check":

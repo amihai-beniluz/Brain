@@ -132,6 +132,14 @@ class BrainRNN(nn.Module):
         # Per-step extra input current (B, N, U) or None; used to deliver the
         # reward error to VTA/SNc. Set by the caller, cleared after use.
         self.step_input: Optional[torch.Tensor] = None
+        # Slow homeostatic excitability offset per unit (Stage 4, user decision
+        # 2026-12-23; exploratory). A fixed buffer during each forward pass, never
+        # differentiated; updated between optimizer steps by ``homeostasis_update``.
+        # Zero = off (identical to the model without it). Not persistent in the
+        # state dict, so older checkpoints load unchanged; stage4 saves it.
+        self.register_buffer("homeo", torch.zeros(self.n_regions, units), persistent=False)
+        # When not None, a [sum (N, U), count] accumulator of detached rates.
+        self.rate_track: Optional[list] = None
         # Per-session plastic weight change on selected tracts (Stage 4 rule):
         # ``plastic_edges`` (K,) edge indices and ``plastic_dW`` (B, K, U, U),
         # added to those tracts' effective weights. None = off. Set by the caller;
@@ -269,7 +277,7 @@ class BrainRNN(nn.Module):
             ext.index_add_(1, self.auditory_idx,
                            torch.einsum("bc,icu->biu", auditory_t, self.W_auditory))
 
-        total = gain * (rec + tract_in + ext) + self.bias + self.tonic
+        total = gain * (rec + tract_in + ext) + self.bias + self.tonic + self.homeo
         if self.step_input is not None:
             total = total + self.step_input
         if self.adaptation:
@@ -279,6 +287,9 @@ class BrainRNN(nn.Module):
         x_next = (1.0 - self.alpha) * x + self.alpha * total
         if self.noise:
             x_next = x_next + self.noise * torch.randn_like(x_next)
+        if self.rate_track is not None:
+            self.rate_track[0] += self.rate(x_next).detach().mean(0)
+            self.rate_track[1] += 1
 
         if record is not None:
             # Signed flow is measured *before* feed-forward inhibition: FFI
