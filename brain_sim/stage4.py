@@ -59,8 +59,8 @@ IMPLEMENTATION_NOTES = """
    better arm), excluding the first trial after each reversal, plus (r - V)^2 on
    every trial, each averaged over the batch. Battery batches use the Stage 1 loss.
 6. Gradient windows: backward and state detach just before the reward step (45)
-   of trials 4, 8, ..., 28, so windows are non-overlapping and 4 trials long
-   (the first and last are partial). One optimizer step per session batch.
+   of trials 4, 8, ..., 28, so windows are non-overlapping and hold 4 rewards
+   (the first holds 5 choices and 4 rewards, 325 steps; the last 2 rewards and 1 choice). One optimizer step per session batch.
 7. The rule (A3/A4): plastic tracts = edges whose target is Caudate, Putamen or
    Nuc_Accumbens and whose transmitter is glutamate. Eligibility at the reward
    step t: e = sum over d = 10..67 of post(t-d) outer pre(t-d), with post the
@@ -404,11 +404,10 @@ def run_sessions(model: BrainRNN, vhead: ValueHead, sessions: Sequence[Session],
                 if s == S_REWARD and use_rule:
                     d_gate = deltas[:, trial]
                     if rule.delta_mode == "shuffle":
-                        allp = torch.stack(hist_delta, 1)                    # (B, trials so far)
-                        pick = torch.randint(allp.shape[1], (B,), generator=noise_gen)
-                        d_gate = allp[torch.arange(B), pick]
-                        if trial == 0:
-                            d_gate = d_gate * torch.where(torch.rand(B, generator=noise_gen) < 0.5, -1.0, 1.0)
+                        # delta of another session at the same trial (a cyclic shift by a random
+                        # nonzero offset, so never the session's own delta)
+                        off = 1 + int(torch.randint(max(B - 1, 1), (1,), generator=noise_gen))
+                        d_gate = d_gate.roll(off % B if B > 1 else 0)
                     e = eligibility(buf_pre, buf_post)
                     if e is not None:
                         dW = model.plastic_dW + rule.eta * d_gate.view(B, 1, 1, 1) * e
@@ -456,6 +455,9 @@ def evaluate_sessions(model, vhead, n: int, seed: int, rule: RuleConfig, batch: 
     tasks = [task] if task else ["prob_reversal", "bandit"]
     saved_tonic = model.tonic.clone()
     rng = torch.get_rng_state()
+    if any(base_of(r) in ("VTA", "SNc") for r in lesion):
+        # dopamine lesion: the rule reads delta directly, so remove delta from it too
+        rule = RuleConfig(on=rule.on, eta=rule.eta, delta_mode="none", scramble=rule.scramble)
     if lesion:
         model.lesion(*lesion)
         for r in lesion:            # a silenced region also loses its tonic drive
@@ -487,6 +489,7 @@ def measure_eta0(model, vhead, seed: int = 99) -> Dict:
     src = torch.tensor([sim.idx(sim.edges[k].src) for k in K_idx])
     dst = torch.tensor([sim.idx(sim.edges[k].dst) for k in K_idx])
     S = make_sessions(16, seed, task="prob_reversal")
+    torch.manual_seed(seed)
     noise_gen = torch.Generator().manual_seed(seed)
     x = torch.zeros(16, model.n_regions, model.units)
     a = torch.zeros_like(x)
@@ -724,6 +727,7 @@ def pilot_summary(d: str, eta0: float) -> Dict:
                             "battery_change": c["battery_mean"] - tb, "checks_pass": c["pass"],
                             "silent_needed": c["silent_needed"],
                             "striatum": [c["striatum_rest"], c["striatum_response_plus05"]]}
+        out["arms"][tag]["battery_minus_A2"] = c["battery_mean"] - a2c["battery_mean"]   # descriptive
         if abs(c["battery_mean"] - tb) <= 0.02:
             cands.append((eta, v["reversal"]))
     chosen = None

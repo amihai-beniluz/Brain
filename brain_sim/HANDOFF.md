@@ -4964,3 +4964,31 @@ region whose mean drive is inhibitory sits below the rectifier floor unless it h
     30-35 s ≈ 23-26 h.
   - Validation and checks: about 1 h.
   - **Total about 1.2 days.**
+
+**Pre-launch review (2026-12-22): proceed, nothing invalidates the pilot.** Fixes applied before launch:
+- **δ-shuffle (main-run condition c).** It now takes another session's δ at the same trial, so a session never gets
+  its own δ. Before, it could draw the true δ.
+- **Dopamine lesion.** It now also removes δ from the rule automatically. Before, it removed only the tonic drive.
+- Smaller fixes:
+  - η₀ measurement now seeds the network noise;
+  - `run` mode clears any leftover `STAGE4_DRY`;
+  - the window wording in note 6 is corrected;
+  - A3 − A2 battery is reported, as a description only.
+- The dry pipeline and the stop/resume comparison were re-run at the launch commit and saved
+  (`_runs/stage4/pilot_dry/`, `resume_check.txt`).
+
+**Open, for the user before the main run:**
+- **(1) Scrambled feedback (condition d).** As coded, it keeps the link between choice and reward: the outcome comes
+  from a permuted trial but uses the chosen option's probability. So a working network may not fall to ≤ 55 %, and a
+  seed would fail that bar for the wrong reason.
+  - Proposed: reward delivered independently of the choice, at a matched rate. This follows contingency-degradation
+    designs.
+  - The definition sets a bar's control, so it needs the user's approval.
+- **(2) Both pilot criteria straddle the final learning-rate drop (steps 23,000-24,000).**
+  - The battery is compared with the trunk, which is before the drop. In the Stage 1 reserve, the same schedule gave
+    +1 point from 16,000 to 24,000.
+  - The enough-sessions window (80 % → 100 %) contains the whole drop, so a gain of ≥ 2 points there may come from the
+    drop rather than from unfinished learning.
+  - The rules are applied as preregistered.
+- **(3) The sign test is stronger than the real signal.** It uses a 5-step pulse, but training injects δ for 1 step
+  at g = 1. The rule reads δ directly, so the pilot is unaffected. Recorded.

@@ -20,7 +20,7 @@ MODE=${1:?usage: stage4_pilot.sh dry|run|resume}
 STOPF=brain_sim/_runs/STOP
 SEED=7
 if [[ $MODE == dry ]]; then export STAGE4_DRY=1; OUT=brain_sim/_runs/stage4/pilot_dry; rm -rf "$OUT"
-else OUT=brain_sim/_runs/stage4/pilot; fi
+else unset STAGE4_DRY; OUT=brain_sim/_runs/stage4/pilot; fi
 [[ $MODE == resume ]] && rm -f $STOPF
 mkdir -p "$OUT"
 LOG=$OUT/pilot.log
