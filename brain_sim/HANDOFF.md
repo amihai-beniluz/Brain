@@ -4842,7 +4842,9 @@ region whose mean drive is inhibitory sits below the rectifier floor unless it h
    first candidate for attempt 2.
 
 **Sources (PubMed abstracts read):**
-- **Thalamic drive.** Type 1 in part, and type 2 in part.
+- **Thalamic drive.** Its existence is type 1 (Steriade 1993, below). Its size, and the fact that it replaces input
+  from nuclei that are in our graph, are type 2 (the centring artifact and the missing cortex→VA tract) and type 3
+  (the level chosen to reach 0.2, with no biological basis).
   - Steriade, McCormick & Sejnowski 1993, Science 262:679. On waking, the activation of several neuromodulatory
     transmitter systems blocks the slow oscillations of thalamocortical networks and restores full responsiveness.
   - McCormick 1992, Prog Neurobiol 39:337, is a review of neurotransmitter actions on thalamic neurons. Its abstract is
@@ -4864,7 +4866,7 @@ region whose mean drive is inhibitory sits below the rectifier floor unless it h
     Thal_MD 0** (Thal_MD was already above 0.2).
   - **Checks a, b and c pass in all four seeds.**
     - Thal_VL is now 0.21-0.30 with 88-97 % of units active (it was at the silence boundary).
-    - Thal_VA is 0.13-0.26.
+    - Thal_VA is 0.11-0.40 by region (mean 0.22).
   - Silent: Raphe and VPL only.
   - Striatum: rest 0.68, 94 % of units active; response to +0.5 is 0.046.
 - **Version B (striatal bias), on the ×2 grid {−0.25 … −8}:**
@@ -4878,7 +4880,7 @@ region whose mean drive is inhibitory sits below the rectifier floor unless it h
   | −1.75 (fine search) | 0.148 | 0.28 | **0.06** | 0.131 |
 
   - At −2, checks a-c pass and the response is 2.7× that of A. But the bias also lowers GP/SNr: the levels re-set to
-    GPe 0, GPi 0.5, SNr 0.5, SNc 0.
+    GPe 0, GPi 0.5, SNr 0.5, STN 0.25, SNc 0.
   - **No bias meets both conditions per region:** rest ≤ 0.2 *and* every striatal region in every seed with ≥ 10 % of
     units active.
   - At −2 the 10 % condition holds only on the mean across regions (0.20). Putamen would then be **silent by our own
@@ -4901,3 +4903,64 @@ region whose mean drive is inhibitory sits below the rectifier floor unless it h
   - check (a) for the chain;
   - plus the **striatal resting rate and its response to a +0.5 input**, reported alongside.
 - Stage 4 regions: Caudate, Putamen, Nuc_Accumbens, GPe, GPi, SNr, STN, VTA, SNc, Thal_VA, Thal_VL, Thal_MD, PFC, M1.
+
+**Reviewer round (2026-12-22): proceed, no open objection to the thalamic drive or to version A.** Fixes applied:
+- **Main reason for A.** At bias −2, Putamen is silent (< 10 % of units active) in all four seeds, and Caudate in two.
+  That breaks user decision 6 (no Stage 4 region silent) and would trip the post-trunk stop.
+  - The script as first written coded the 10 % condition as a mean across regions, and its output says `CHOSEN B`.
+    That output is **superseded** by this reason; see the note in `_runs/stage4/drive_levels_v2.NOTE.txt`.
+- **The script now applies the same rule to every wiring.**
+  - It always uses version A. Version B runs only behind `--striatal-search`.
+  - It accepts an atlas version (`0` for A1) or `pm<seed>` (for A4), and records the atlas identity in the JSON.
+- **Check (b)** now covers all 14 Stage 4 regions. **Check (a)** now requires each change to exceed 0.01, as (c) does.
+  - The post-trunk and end-of-training checks use these criteria.
+  - v2 was re-run with them: `drive_levels_v2_final.txt`.
+- **Corrected:** the Thal_VA range, the missing STN level in version B, and the scoping of the thalamic drive.
+- **For the pre-launch code review:**
+  - the dopamine-lesion test must also remove the tonic drive from VTA/SNc;
+  - the levels are saved in every checkpoint.
+
+
+## Stage 4 — training code and pilot driver (2026-12-22; before any training; for pre-launch review)
+
+- **Code:**
+  - `brain_sim/stage4.py`: session tasks, choice, V/δ, the rule, the trunk/branch training, evaluation, network checks,
+    η₀, and the pilot summary.
+  - `brain_sim/scripts/stage4_pilot.sh`: the pilot driver, with `dry`, `run` and `resume` modes, the STOP file, and a
+    refusal to start with uncommitted code.
+  - `brain_sim/model.py` gains a plastic-weight hook (`plastic_edges`, `plastic_dW`; None = off; no effect on older
+    runs).
+  - Tests: `brain_sim/tests/test_stage4.py` (8 tests, all passing; 175 in the full suite):
+    - the eligibility window is exactly 10-67 steps;
+    - session design and bandit bounds;
+    - 2,400 session batches;
+    - scoring from the 4th trial after a reversal;
+    - 20 plastic glutamate tracts;
+    - Dale's law (weights stay ≥ 0) under a huge η;
+    - η = 0 gives the same result as rule-off;
+    - lesions remove the tonic drive and restore it afterwards.
+- **Implementation choices** where the preregistration left a detail open: `stage4.IMPLEMENTATION_NOTES`, items 1-11.
+  The main ones:
+  - Option identity is coded on 4 visual (side × option) channels. The targets are at ring directions 4 (left) and 0
+    (right). Go is at step 15 and the choice at step 24.
+  - Extra auditory channels: rule cues and reward.
+  - V's online update is normalised LMS with a_V = 0.3, preset (type 3). g = 1.
+  - η₀ = the median over the plastic tracts of 0.01·mean|W|/mean|e|, for a reward of 1 with V = 0, measured on the
+    trunk.
+  - The session loss is cross-entropy at the choice step plus (r − V)², both averaged over the batch.
+  - Battery and session draws use separate generators, so all arms see the same trials. Evaluation seeds the network
+    noise, so all arms see the same noise.
+  - The rule's δ-shuffle and scrambled-feedback conditions are implemented for the main-run tests. The pilot does not
+    use them.
+- **Dry run:**
+  - A stopped-and-resumed branch is **bit-identical** to an uninterrupted one.
+  - The whole pipeline runs: trunk, checks, η₀, 4 branches, end checks, summary.
+  - In the dry run (4 trunk steps at large learning rates), check (a) failed on a 0.008 Thal_MD_R change, against the
+    0.01 minimum. The driver stops on this in `run` mode, so it is a live gate.
+- **Measured cost:** one training session batch (16 sessions, rule on) takes 28.5 s with 2 threads.
+- **Pilot time:**
+  - Trunk: about 16,000 × 1.0-1.1 s ≈ 4.5-5 h.
+  - Branches, four in parallel at 2 threads each: about 5,600 battery steps × 1.5 s plus 2,400 session batches × about
+    30-35 s ≈ 23-26 h.
+  - Validation and checks: about 1 h.
+  - **Total about 1.2 days.**

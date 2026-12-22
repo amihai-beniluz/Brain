@@ -132,6 +132,12 @@ class BrainRNN(nn.Module):
         # Per-step extra input current (B, N, U) or None; used to deliver the
         # reward error to VTA/SNc. Set by the caller, cleared after use.
         self.step_input: Optional[torch.Tensor] = None
+        # Per-session plastic weight change on selected tracts (Stage 4 rule):
+        # ``plastic_edges`` (K,) edge indices and ``plastic_dW`` (B, K, U, U),
+        # added to those tracts' effective weights. None = off. Set by the caller;
+        # treated as a constant (never differentiated).
+        self.plastic_edges: Optional[torch.Tensor] = None
+        self.plastic_dW: Optional[torch.Tensor] = None
 
         # Activity-dependent adaptation: a slow trace of each unit's own recent
         # output is subtracted from its drive, so a unit that has been firing
@@ -234,6 +240,10 @@ class BrainRNN(nn.Module):
         src_r = r.transpose(0, 1).index_select(0, self.edge_src)
         W = self.effective_tract_weights()
         raw_in = torch.bmm(src_r, W.transpose(1, 2))          # (E, B, U)
+        if self.plastic_dW is not None:
+            k = self.plastic_edges
+            extra = torch.einsum("kbj,bkij->kbi", src_r.index_select(0, k), self.plastic_dW)
+            raw_in = raw_in.index_add(0, k, extra)
 
         # ── feed-forward inhibition on excitatory tracts only ────────────────
         # Inhibitory tracts already carry a negative sign in W; modulatory ones
