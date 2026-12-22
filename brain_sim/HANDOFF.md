@@ -4695,3 +4695,97 @@ No pilot was started.
     sessions.
   - If either fails, stop and report, with no extension.
 
+
+## Stage 4 — tonic-drive rule for autonomous nuclei, and checks a-e (2026-12-22, no training)
+
+**User decisions:**
+1. One tonic-drive rule for all nuclei known to fire autonomously:
+   - the smallest level with mean rate ≥ 0.2, and no drive if a nucleus is already above it;
+   - levels set jointly;
+   - fixed, not learned, and identical across arms that share a wiring;
+   - centring unchanged, and recorded as a known method artifact.
+2. The dopamine lesion silences VTA/SNc **and** removes δ from the rule. Stage 4 tests the dopamine learning rule, not
+   VTA/SNc as regions, because the rule reads δ directly.
+3. The post-trunk check is approved, and is repeated at the end of training. Stop if a Stage 4 region is silent or the
+   sign test fails.
+4. Bars unchanged. **The detectable effect size is about 7 points.** Because every seed must pass, a true 5-point
+   effect passes each seed only about half the time.
+
+**Known method artifact (recorded, not changed):** feed-forward centring makes every excitatory tract zero-mean. Any
+region whose mean drive is inhibitory sits below the rectifier floor unless it has a tonic drive.
+
+**List of autonomously firing nuclei.** Sources verified on PubMed, at abstract level:
+
+| nucleus | source |
+|---|---|
+| GPe | Chan et al. 2004, J Neurosci 24:9921: rodent GP neurons are autonomous pacemakers. Nambu & Llinás 1994, J Neurophysiol 72:1127: 37 % of guinea-pig GP neurons fire spontaneously, a mixed picture. |
+| GPi | Nakanishi, Kita & Kitai 1990, Brain Res 527:81: many rat entopeduncular neurons fire spontaneously in vitro. Bergman et al. 1994, J Neurophysiol 72:507: primate GPi about 53 spikes/s. |
+| SNr | Atherton & Bevan 2005, J Neurosci 25:8272: autonomous with synaptic transmission blocked. |
+| STN | Bevan & Wilson 1999, J Neurosci 19:7617: spontaneous rhythmic firing in vitro. Bergman et al. 1994: primate STN 19 spikes/s. |
+| SNc | Guzman et al. 2009, J Neurosci 29:11011: autonomous pacemakers. |
+| VTA | Grace & Onn 1989, J Neurosci 9:3463: pacemaker firing of identified dopamine neurons, VTA included. |
+| Dentate, Interposed_Fastigial | Raman, Gustafson & Padgett 2000, J Neurosci 20:9004: cerebellar nuclear neurons fire with synaptic transmission blocked, and in vivo despite Purkinje inhibition. |
+| Locus_Coeruleus (proposed) | Williams et al. 1984, Neuroscience 13:137: spontaneous 1-5 Hz from membrane properties, not synaptic input. |
+| Raphe (proposed) | Vandermaelen & Aghajanian 1983, Brain Res 289:109: slow steady discharge in slices. |
+| Cerebellar_Ctx_Motor, Cerebellar_Ctx_Sensory, Vermis (proposed; Purkinje cells) | Raman & Bean 1999, J Neurosci 19:1663: isolated Purkinje cells fire spontaneously at about 50 Hz. |
+
+- Not included: Inf_Olive (subthreshold oscillation, not autonomous firing) and the DeLong 1971 abstract, which was not
+  available for verification.
+- The proposed entries fall under the user's rule ("all nuclei known to fire autonomously"). LC and the three
+  cerebellar cortex regions are already above 0.2, so they get no drive.
+
+**Levels (v2)**, set by the fixed rule (`brain_sim/scripts/stage4_tonic_levels.py`; output in
+`brain_sim/_runs/stage4/tonic_levels_v2.txt`):
+- The rule: grid {0, 0.25, 0.5, 1, 2, 4, 8}; mean over seeds 0, 1, 2, 7 and both sides; noise on. A simultaneous up
+  pass, then a down pass.
+- Result: **GPe 4, GPi 4, SNr 4, STN 0.5, VTA 2, SNc 2, Dentate 1, Interposed_Fastigial 2, Raphe 1; LC, cerebellar
+  cortex and Vermis 0.**
+- Mean rates: GPe 0.45, GPi 0.27, SNr 0.31, STN 0.22, VTA 0.60, SNc 0.56, Dentate 0.27, Interposed 0.38, Raphe 0.25.
+- Note: the GP/SNr drive lowered STN to 0.02 (GPe inhibits STN) and VTA to 0.16 (through GPi→Habenula). The joint up
+  pass then raised STN and VTA.
+
+**Checks, seeds 0, 1, 2 and 7:**
+- **(a) Functional chain: partly fails.**
+  - Striatal current +0.5 raises striatal rates by about 0.04, lowers GPi and SNr by 0.03-0.06, and raises Thal_MD by
+    0.02-0.03. −0.5 does the opposite.
+  - **Thal_VA does not change, because it is silent.**
+- **(b) Fails.** **Thal_VA is silenced** by the newly active GPi/SNr: rate 0.000 in all four seeds (it was 0.34 without
+  the tonic drive).
+  - Thal_MD (0.15-0.31) and PFC (0.67-0.72) are active.
+  - Thal_VL stays low (0.01-0.07 mean, 12-38 % of units active) but above the silent criterion, as before.
+- **(c) Passes.** VTA/SNc respond to both error signs (δ ±0.5 for 5 steps): VTA +0.05 to +0.07 and −0.07 to −0.09;
+  SNc +0.07 to +0.09 and −0.09 to −0.11.
+- **(d) The striatum is not quiet at rest.** Caudate, Putamen and NAc rest at **0.66-0.71** in every seed. Real
+  striatal projection neurons are almost silent at rest. Reported, not fixed (user instruction).
+- **(e) Still silent:** Thal_VA (both sides, all seeds), VPL (both sides), and Thal_VL_R in seed 1. Thal_VA matters
+  for Stage 4: it is the basal ganglia output to M1/SMA. VPL (somatosensory relay) does not.
+
+**Cause of the Thal_VA failure** (`brain_sim/_runs/stage4/thal_va_cause.py` and `.txt`):
+- In the core, Thal_VA's **only** inputs are GPi and SNr, both inhibitory.
+- Its one excitatory input in v0, Thal_VL→Thal_VA, was removed in atlas v1 (no source found).
+- With GPi/SNr active, its drive is −0.74 − 0.57 and x ≈ −1.1. Nothing excitatory can counter that, and under
+  centring even an added cortical input would be zero-mean.
+
+**→ STOP before the pilot (user rule: a or b failed).**
+
+**One proposed fix:** extend the same level rule to Thal_VA, labelled **type 2**.
+- Thalamic relay neurons are not autonomous pacemakers. In the brain, VA receives strong corticothalamic excitation
+  (for example M1→VA in rhesus, Kultas-Ilinsky et al. 2003, already in our source list), and its net mean is what the
+  centring artifact removes. The drive stands in for that mean.
+- **Diagnostic, no training** (`tonic_levels_v2_plus_thalVA.txt`): with Thal_VA in the rule it gets level 1.0, and all
+  other levels are unchanged.
+  - Thal_VA rests at 0.12-0.43 (94-100 % of units active).
+  - (a) passes: striatal +0.5 raises Thal_VA by 0.05-0.09 and −0.5 lowers it by 0.07-0.11.
+  - (b) passes; (c) is unchanged.
+  - Only VPL stays silent.
+- **Related atlas gap, for the deferred cortical decision:** Thal_VA has no excitatory input. Candidates: M1, PFC and
+  premotor → VA.
+
+**Stage 1 note** (added at the user's request; also in ROADMAP): "a region works only with its own mechanism" is a
+**hypothesis, not a Stage 1 finding**, for every region that was silent or cut off in Stage 1
+(`silent_regions.txt`, the trained reserve networks):
+- **Silent:** VTA; SNc; GPe; GPi (one side in each network); Thal_VA (one or both sides); STN_L (path-matched);
+  Dentate; Interposed_Fastigial; Raphe; VPL; S1_L (atlas, mean < 0.01).
+- **Cut off:** Caudate, Putamen and Nuc_Accumbens. They were active, but every target they project to (GPe, GPi, SNr)
+  was silent, so they could not act on anything.
+- **Thal_VL:** silent untrained in v2; not flagged in the trained Stage 1 networks.
