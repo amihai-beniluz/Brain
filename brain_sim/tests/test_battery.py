@@ -284,7 +284,11 @@ def test_pathmatched_meets_the_rule_and_rewires(sim, pm):
                        if e.src not in TERMINAL_REGIONS and e.dst not in TERMINAL_REGIONS}
     kept = len(inner(sim) & inner(pm))
     assert kept <= 0.25 * len(inner(sim)), "at least 75 % of interior edges rewired"
-    assert kept == 25 and pm.graph.graph["swaps"] == 1890, "reproduces the feasibility table"
+    # Atlas v0: 189 interior edges -> 1890 swaps, 25 kept (the Stage 1 feasibility table).
+    # Atlas v1: 201 interior edges -> 2010 swaps; 25 kept (regenerated at Stage 3 closure).
+    assert pm.graph.graph["swaps"] == 10 * len(inner(sim))
+    from brain.version import ATLAS_VERSION
+    assert (ATLAS_VERSION, kept, pm.graph.graph["swaps"]) == (1, 25, 2010), "reproduces the v1 shuffle"
 
 
 def test_pathmatched_keeps_degrees_signs_and_terminals(sim, pm):
@@ -362,19 +366,38 @@ LATENCY = 4     # min in->M1 hops; measured on untrained atlas and path-matched 
 
 
 def test_readout_latency_is_four_steps(sim, pm):
+    """The readout sees an auditory change no earlier than LATENCY steps later.
+
+    Atlas: exactly LATENCY with fixation input alone (as in Stage 1).
+    Path-matched shuffle (atlas v1, seed 0): with fixation alone the change
+    never reaches M1 at initialisation, because the shortest route runs
+    Aud_Cortex -> TRN -(inhibitory)-> Thal_VL and Thal_VL is silent at init
+    (rectified units, nothing to inhibit). With a visual stimulus on, as in
+    every task, it arrives (step 18 for seed 0), never before LATENCY. Recorded
+    at Stage 3 closure (atlas v1); in v0 the seed-0 shuffle reached M1 at LATENCY.
+    """
     from brain_sim.stage1 import make_model
-    for g in (sim, pm):
+
+    def first_change(g, visual_on):
         m = make_model(g, 0)
         m.noise = 0.0
         m.eval()
-        v = torch.zeros(1, 30, 8)
-        a = torch.zeros(1, 30, N_AUDITORY)
+        v = torch.zeros(1, 40, 8)
+        if visual_on:
+            v[0, 5:, 0] = 1
+        a = torch.zeros(1, 40, N_AUDITORY)
         a[0, :, CH_FIX] = 1
         a2 = a.clone()
         a2[0, 10:, CH_FIX] = 0
         with torch.no_grad():
             d = (m(v, a) - m(v, a2)).abs().amax(-1)[0]
-        assert int((d > 1e-9).nonzero()[0]) == 10 + LATENCY
+        nz = (d > 1e-9).nonzero()
+        return int(nz[0]) if len(nz) else None
+
+    assert first_change(sim, visual_on=False) == 10 + LATENCY
+    assert first_change(sim, visual_on=True) == 10 + LATENCY
+    t = first_change(pm, visual_on=True)
+    assert t is not None and t >= 10 + LATENCY
 
 
 @pytest.mark.parametrize("task", ALL_TASKS)

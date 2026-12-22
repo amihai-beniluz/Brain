@@ -49,6 +49,7 @@ BUILD_METHODS: Tuple[str, ...] = (
     "build_trigeminal_pathway",
     "build_connectivity_patches",
     "build_functional_system_patches",
+    "build_atlas_v1_corrections",
 )
 
 # ── Stage-1 pruning rules ─────────────────────────────────────────────────────
@@ -235,6 +236,23 @@ def build_sim_graph(verbose: bool = True) -> SimGraph:
               f"({promoted} sign-0 Glutamate tracts promoted to +1)")
 
     return sim
+
+
+def atlas_identity(sim: "SimGraph" = None) -> Dict:
+    """Atlas version and fingerprints, for checkpoints and run metadata.
+
+    ``sim`` is the simulation core actually used (atlas or shuffled); its edge
+    fingerprint is stored as ``wiring``. ``core`` is the unshuffled atlas core.
+    """
+    from brain.version import ATLAS_VERSION, edge_fingerprint, graph_fingerprints
+    atlas_sim = build_sim_graph(verbose=False)
+    full = graph_fingerprints(build_full_atlas().G)
+    fp = lambda g: edge_fingerprint((e.src, e.dst, e.atlas_sign, e.neurotransmitter) for e in g.edges)
+    out = {"atlas_version": ATLAS_VERSION, "full": full["full"], "nodes": full["nodes"],
+           "core": fp(atlas_sim)}
+    if sim is not None:
+        out["wiring"] = fp(sim)
+    return out
 
 
 # ── shuffled-wiring control (stage 0) ─────────────────────────────────────────

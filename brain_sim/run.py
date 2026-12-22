@@ -90,8 +90,21 @@ def save_checkpoint(path: str, model: BrainRNN, seed: int, meta: Dict) -> None:
         "io": {"n_visual": model.n_visual, "n_auditory": model.n_auditory},
         "regions": list(model.sim.regions),
         "wiring": _wiring_of(model.sim),
+        # Atlas version and fingerprints (Stage 3); reuse the run's own record if present.
+        "atlas": meta.get("atlas") or _atlas_identity(model.sim),
         "meta": meta,
     }, path)
+
+
+_ATLAS_ID_CACHE: Dict = {}
+
+
+def _atlas_identity(sim: SimGraph) -> Dict:
+    key = id(sim)
+    if key not in _ATLAS_ID_CACHE:
+        from .core import atlas_identity
+        _ATLAS_ID_CACHE[key] = atlas_identity(sim)
+    return _ATLAS_ID_CACHE[key]
 
 
 def _wiring_of(sim: SimGraph) -> Dict:

@@ -1,6 +1,6 @@
 # Handoff — stage 1b (branch `sim-stage-1b`)
 
-**Stage 3 (atlas validation) is open: pre-registration written and revised after review; no work started.** Branch `atlas-stage-3-validation` from master 64a7715. See "Stage 3 — pre-registration" at the end.
+**Stage 3 (atlas validation) is closed (user decisions, 2026-12-22): atlas version 1.** 16 connections added, 10 removed (no source found), NAc->Habenula kept open. Core: 92 regions, 237 edges. **Stage 0-2 results belong to atlas version 0.** See "Stage 3 — closure: atlas version 1" at the end. Stage 4 (dopamine) is next, on its own branch; no training without approval.
 
 **Stage 2 is closed (user decision, 2026-12-21): one model step = 30 ms** (biological convention: unit τ = 100 ms, synaptic/NMDA). Definition only; nothing trained. See "Stage 2 — closed" near the end. Merged into master (64a7715, tag stage-2-closed).
 
@@ -3883,4 +3883,99 @@ The edge is now **U (no supporting source; lateral part contradicted at B)** and
   Amygdala->NAc, Amygdala->VTA) and three from U to C (Dentate->RN, Interposed->RN, Septal->Hippocampus, cholinergic
   part). Sign levels are now A 7, B 34, C 31, U 18. Queries: `brain_sim/stage3_search_queries/`.
 - The closure package is `brain_sim/STAGE3_CLOSURE_PACKAGE.md`.
+
+## Stage 3 — closure: atlas version 1 (2026-12-22, user decisions; applied overnight without the user)
+
+**Version.** `brain/version.py`: `ATLAS_VERSION = 1`. Fingerprints, by the pre-registered rule:
+
+| | v0 (Stages 0-2) | v1 |
+|---|---|---|
+| full atlas edges | 521, `641740a0…dbca1a` | 533, `63c451a14af31c76d9d31654ef56e4625a37337e9c8364dd6275afa8046629b2` |
+| core edges | 225, `2e61cd5c…98b9` | 237, `7c08395aa532c31c2387109789669683298284b7e65022e70ae957d49d9ee2f7` |
+| nodes | 271, `7303a74e…e591` | unchanged |
+
+**Every checkpoint and result from Stages 0, 1 and 2 belongs to atlas version 0.** From now on, checkpoints carry
+an `atlas` block (version, full, core and node fingerprints, and the fingerprint of the wiring actually used), and Stage 1
+style runs carry it in their metadata. The committed `cns_complete_atlas.html` has a first-line stamp with the version and
+fingerprints, and edge tooltips now show the Stage 3 evidence level.
+
+**All changes are in one method, `CnsGraphBuilder.build_atlas_v1_corrections()`, run last in the build order.**
+
+Added (16 connections, 32 directed edges; sources in `brain/provenance.py`):
+- D1: PFC->Caudate, PFC->Putamen, OFC->Caudate, OFC->Nuc_Accumbens, Premotor_Ctx->Putamen, SMA->Putamen (+1, glutamate).
+- D2: Caudate->SNr (-1), STN->GPe (+1), GPe->GPi (-1), SMA->STN (+1), Nuc_Accumbens->SNr (-1), Nuc_Accumbens->GPe (-1),
+  and SNr->Thal_MD (-1). The check asked for first: no other basal ganglia route back to PFC exists (GPi and SNr reach
+  only Thal_VA, which projects to M1 and SMA). So SNr->Thal_MD was added.
+- D6 pairs: Inf_Olive->Vermis (+1), Vermis->Interposed_Fastigial (-1), OFC->Nuc_Basalis (+1).
+
+Removed, recorded as **no source found, not disproved** (10 connections, 20 directed edges):
+- Cerebellar_Ctx_Motor->Vermis, Cerebellar_Ctx_Sensory->Vermis, Vermis->Cerebellar_Ctx_Motor, Vermis->Cerebellar_Ctx_Sensory;
+- Thal_VA->Thal_VL, Thal_VL->Thal_VA;
+- Dentate->TRN, TRN->Dentate;
+- Nuc_Basalis->RF;
+- PFC->Nuc_Basalis.
+
+**Skipped, with reasons:**
+- **GPi->Habenula was not added, and Nuc_Accumbens->Habenula (the 11th removal) was kept** (user rule for an unclear
+  sign). Hong & Hikosaka 2008 show the primate GPi->LHb projection and its reward signals, but not its transmitter. In
+  rodents, entopeduncular->LHb terminals co-release glutamate and GABA (White 2026 preprint, background). The sign in
+  primates is therefore unclear. Open item for the Stage 4 pre-registration.
+- D4: Habenula->VTA and Habenula->Raphe keep -1, recorded as **net-effect exceptions** (type 2: no RMTg population).
+- D5: Amygdala->VTA and Amygdala->LC keep +1, recorded as **"sign disputed"**. Revisit before the Stage 4 pre-registration.
+- D3: NAc->SNc and Caudate->SNc were not added (deferred to the Stage 4 pre-registration; the user leans towards an
+  external reward signal, labelled as engineering).
+
+**Checks:**
+- **No core region lost all inputs or all outputs.** Only MGB_L/R have no input, as in v0 (input relays). Core
+  membership is unchanged (92 regions). Vermis now has a biological input (Inf_Olive) and output (Interposed_Fastigial);
+  Nuc_Basalis's input is OFC.
+- **The 12 promoted edges are all gone.** v0's 12 sign-0 glutamate edges were the 8 vermis joins and the 4 Thal_VA<->VL
+  edges, all removed. `_simulation_sign` now matches nothing; the rule stays in the code.
+- **The builder's per-system audit** (`python -m brain`) now reports Thal_VL, TRN and Nuc_Basalis as orphans within their
+  display groups. Those groups had been joined by the removed "bridge" edges, which were engineering fixes. The regions
+  stay connected across groups. Symmetry, forbidden-edge and ghost-sink checks pass.
+- **Path-matched shuffles regenerated for seeds 0-6:** 201 interior edges, 2010 swaps each.
+  - All seven succeed.
+  - Interior edges kept: 25, 19, 29, 26, 23, 31, 27.
+  - Path metrics within the rule.
+  - Saved to `brain_sim/_runs/stage3/pathmatched_v1_seeds0-6.json` (gitignored).
+- **Finding for Stage 4:** with fixation input alone, at initialisation, the auditory change does not reach M1 in the
+  seed 0, 4 and 5 shuffles.
+  - Seed 0's shortest route runs Aud_Cortex -> TRN -(inhibitory)-> Thal_VL, and Thal_VL is silent at initialisation.
+  - With a visual stimulus on, as in every task, the change reaches M1 in all seven seeds, at step 14-18. The atlas
+    reaches it at 14.
+  - To be considered in the Stage 4 pre-registration.
+- **Tests:** 160 pass. Three tests changed, each with the reason in the test:
+  - the shuffle reproduction test now pins v1 (2010 swaps, 25 kept);
+  - the promoted-edge test pins 12 (v0) and 0 (v1);
+  - the readout latency test checks the atlas exactly and the shuffle with a visual stimulus.
+  - The new `brain_sim/tests/test_atlas_version.py` covers: version and fingerprints, every core connection has a
+    record, removed edges absent, no region without input or output, and the HTML stamp.
+- **Provenance:**
+  - 16 records added for the new connections.
+  - Removed records are kept, flagged.
+  - The 24 cortico-cortical connections are recorded in `CORTICAL_PROVENANCE`, from the reviewed Markov scoring.
+  - `DEFERRED` lists every deferred item with its target stage.
+
+**Deferred, with target stage** (also in `brain/provenance.py` `DEFERRED`):
+- **Stage 4 pre-registration:** D3; GPi->Habenula and the NAc->Habenula removal; the CM/PF node; and RMTg, only if D4
+  moves to option (c).
+- **Before the Stage 4 pre-registration:** D5.
+- **Stage 5:** cerebellar additions; the CL and NRTP nodes.
+- **Stage 6:** hippocampal additions.
+- **Before Stage 7:**
+  - the 34 cortical candidates;
+  - SC and ZI;
+  - the amygdala split;
+  - diffuse modulatory projections, unless an earlier stage uses neuromodulation.
+
+**New open decisions (ROADMAP):**
+- a sequential-learning forgetting baseline, before Stage 6;
+- when region-size proportions enter, before Stage 7.
+
+**Stage 4 plan (user decision):**
+- Four arms: original wiring (v0), corrected wiring (v1), v1 + dopamine learning, and path-matched shuffle of v1 +
+  dopamine learning.
+- 7 seeds.
+- Pre-registered order: v1 with vs without dopamine first. If dopamine misses its bar, stop before the other two arms.
 

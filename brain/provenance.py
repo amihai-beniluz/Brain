@@ -856,6 +856,147 @@ PROVENANCE.update({
         note='Ventroposterior hand representation (VPL) -> area 3b (Chand 2015); TC neurons in VPLc labelled from 3b/1 (Darian-Smith 1999). Sign: thalamocortical glutamate (VGLUT2 as a core terminal marker, Bhagwandin 2024; no read source classifies this nucleus as core, so extrapolated, C, as for the motor thalamus).'),
 })
 
+# ── Cortico-cortical core connections (Markov et al. 2014 FLNe; scored by
+#    brain_sim/scripts/stage3_markov_score.py, reviewed 2026-12-22). Sign: cortical
+#    glutamate, extrapolated (C). Kept apart from PROVENANCE so the subcortical counts
+#    stay as reported. ──
+CORTICAL_PROVENANCE = {
+    "Aud_Cortex->Temporal_Assoc|same": dict(outcome='supported', existence="B", sign_level="C", strength='strongest FLNe 0.0728 (LB->STPi), 15 testable pairs', flags=["cortico-cortical"], note='level B from TE pairs (all <= 3.9e-5); strength from STS areas (C); weak-only without the STS areas'),
+    "Aud_Cortex->Wernicke|same": dict(outcome="not tested (Markov: no injected target area in the target's mapping)", existence="not tested", sign_level="C", strength="none (untestable)", flags=["cortico-cortical"], note=""),
+    "Broca->M1|same": dict(outcome='supported', existence="B", sign_level="C", strength='strongest FLNe 0.000405 (44->F1), 3 testable pairs', flags=["cortico-cortical"], note='human-specific region: capped at B'),
+    "Cingulate->Hippocampus|same": dict(outcome="not tested (Markov: no injected target area in the target's mapping)", existence="not tested", sign_level="C", strength="none (untestable)", flags=["cortico-cortical"], note=""),
+    "Cingulate->PFC|same": dict(outcome='supported', existence="B", sign_level="C", strength='strongest FLNe 0.0937 (24c->8B), 63 testable pairs', flags=["cortico-cortical"], note=''),
+    "Entorhinal_Ctx->Hippocampus|same": dict(outcome="not tested (Markov: no injected target area in the target's mapping)", existence="not tested", sign_level="C", strength="none (untestable)", flags=["cortico-cortical"], note=""),
+    "Hippocampus->Entorhinal_Ctx|same": dict(outcome="not tested (Markov: no injected target area in the target's mapping)", existence="not tested", sign_level="C", strength="none (untestable)", flags=["cortico-cortical"], note=""),
+    "PFC->M1|same": dict(outcome='supported', existence="A", sign_level="C", strength='strongest FLNe 0.00036 (8B->F1), 10 testable pairs', flags=["cortico-cortical"], note='A, weak: the only A-area pair 9->F1 is 4.5e-5; strength from 8B->F1 (C area); weak-only without area 8'),
+    "PFC->OFC|same": dict(outcome="not tested (Markov: no injected target area in the target's mapping)", existence="not tested", sign_level="C", strength="none (untestable)", flags=["cortico-cortical"], note=""),
+    "PFC->PFC|cross": dict(outcome="not tested (Markov: crossed (Markov injections are ipsilateral))", existence="not tested", sign_level="C", strength="none (untestable)", flags=["cortico-cortical"], note=""),
+    "PFC->Premotor_Ctx|same": dict(outcome='supported', existence="A", sign_level="C", strength='strongest FLNe 0.116 (9->F7), 40 testable pairs', flags=["cortico-cortical"], note=''),
+    "PFC->SMA|same": dict(outcome="not tested (Markov: no injected target area in the target's mapping)", existence="not tested", sign_level="C", strength="none (untestable)", flags=["cortico-cortical"], note=""),
+    "Parietal_Assoc->PFC|same": dict(outcome='supported', existence="B", sign_level="C", strength='strongest FLNe 0.0345 (7m->9/46d), 70 testable pairs', flags=["cortico-cortical"], note=''),
+    "Parietal_Assoc->Parietal_Assoc|cross": dict(outcome="not tested (Markov: crossed (Markov injections are ipsilateral))", existence="not tested", sign_level="C", strength="none (untestable)", flags=["cortico-cortical"], note=""),
+    "Premotor_Ctx->M1|same": dict(outcome='supported', existence="A", sign_level="C", strength='strongest FLNe 0.402 (F2->F1), 5 testable pairs', flags=["cortico-cortical"], note=''),
+    "S1->Temporal_Assoc|same": dict(outcome='supported', existence="B", sign_level="C", strength='strongest FLNe 0.000122 (3->TEO), 15 testable pairs', flags=["cortico-cortical"], note=''),
+    "SMA->M1|same": dict(outcome='supported', existence="A", sign_level="C", strength='strongest FLNe 0.23 (F3->F1), 2 testable pairs', flags=["cortico-cortical"], note=''),
+    "SMA->SMA|cross": dict(outcome="not tested (Markov: crossed (Markov injections are ipsilateral))", existence="not tested", sign_level="C", strength="none (untestable)", flags=["cortico-cortical"], note=""),
+    "Temporal_Assoc->Entorhinal_Ctx|same": dict(outcome="not tested (Markov: no injected target area in the target's mapping)", existence="not tested", sign_level="C", strength="none (untestable)", flags=["cortico-cortical"], note=""),
+    "Temporal_Assoc->PFC|same": dict(outcome='supported', existence="B", sign_level="C", strength='strongest FLNe 0.0348 (STPr->10), 98 testable pairs', flags=["cortico-cortical"], note=''),
+    "Temporal_Assoc->Temporal_Assoc|cross": dict(outcome="not tested (Markov: crossed (Markov injections are ipsilateral))", existence="not tested", sign_level="C", strength="none (untestable)", flags=["cortico-cortical"], note=""),
+    "V1->Parietal_Assoc|same": dict(outcome='supported', existence="B", sign_level="C", strength='strongest FLNe 2.68e-05 (V1->7m), 4 testable pairs', flags=["cortico-cortical", "weak-only"], note='weak-only (strongest < 1e-4); indirect via V2, V4, MT'),
+    "V1->Temporal_Assoc|same": dict(outcome='indirect via X', existence="C", sign_level="C", strength='strongest FLNe 0 (V1->TEO), 5 testable pairs', flags=["cortico-cortical"], note='indirect via V2/V4/MT (direct: 5 pairs all zero); kept, labelled indirect (user decision)'),
+    "Wernicke->Broca|same": dict(outcome="not tested (Markov: no injected target area in the target's mapping)", existence="not tested", sign_level="C", strength="none (untestable)", flags=["cortico-cortical"], note=""),
+}
+
+
+# ── Atlas v1 additions (user decisions 2026-12-22): 16 connections ──
+PROVENANCE.update({
+    "PFC->Caudate|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Selemon1985"), flags=['added in atlas v1 (user decision 2026-12-22)', '1 abstract'],
+        note='Dorsolateral frontal cortex projects in a longitudinal strip to the central caudate (anterograde, rhesus). Sign: cortical glutamate, extrapolated across neuron classes (C).'),
+    "PFC->Putamen|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Selemon1985"), flags=['added in atlas v1 (user decision 2026-12-22)', '1 abstract'],
+        note='The same strip continues through the internal capsule into the putamen. Sign: cortical glutamate, extrapolated across neuron classes (C).'),
+    "OFC->Caudate|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Haber1995", "Selemon1985"), flags=['added in atlas v1 (user decision 2026-12-22)'],
+        note='OFC -> medial edge of the caudate (anterograde). Sign: cortical glutamate, extrapolated across neuron classes (C).'),
+    "OFC->Nuc_Accumbens|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Haber1995"), flags=['added in atlas v1 (user decision 2026-12-22)', '1 abstract'],
+        note='OFC -> core of the nucleus accumbens (anterograde). Sign: cortical glutamate, extrapolated across neuron classes (C).'),
+    "Premotor_Ctx->Putamen|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Takada1998"), flags=['added in atlas v1 (user decision 2026-12-22)', '1 abstract'],
+        note='PMd/PMv forelimb -> dorsomedial putamen (anterograde after ICMS). Sign: cortical glutamate, extrapolated across neuron classes (C).'),
+    "SMA->Putamen|same": dict(
+        outcome="supported", existence="A", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Takada1998"), flags=['added in atlas v1 (user decision 2026-12-22)', '1 abstract'],
+        note='SMA -> medial putamen (anterograde after ICMS). Sign: cortical glutamate, extrapolated across neuron classes (C).'),
+    "Caudate->SNr|same": dict(
+        outcome="supported", existence="A", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("Hedreen1991", "Parent1984b", "Haber2000", "Kita2006"), flags=['added in atlas v1 (user decision 2026-12-22)'],
+        note='Caudate injections give substantial SN projections with terminal fields in pars reticularis (Hedreen & DeLong 1991); striatonigral neurons mostly in the caudate (Parent 1984). Sign as Putamen->SNr (B).'),
+    "STN->GPe|same": dict(
+        outcome="supported", existence="A", sign_level="A", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Sato2000STN", "Shink1996"), flags=['added in atlas v1 (user decision 2026-12-22)'],
+        note='All four STN pallidal neuron types reach GPe (single-axon, Sato 2000). Sign as STN->GPi (A).'),
+    "GPe->GPi|same": dict(
+        outcome="supported", existence="A", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("Hazrati1990", "Sato2000GPe", "Kita2006"), flags=['added in atlas v1 (user decision 2026-12-22)'],
+        note='GPe fibres with large varicosities around GPi somata (Hazrati 1990; Sato 2000). Sign as GPe->SNr (B).'),
+    "SMA->STN|same": dict(
+        outcome="supported", existence="A", sign_level="B", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Nambu1996", "Mathai2015"), flags=['added in atlas v1 (user decision 2026-12-22)', '1 abstract (existence)'],
+        note='SMA -> medial STN (anterograde after ICMS; hyperdirect). Sign: VGluT1 cortical terminals in STN (Mathai 2015, B).'),
+    "Nuc_Accumbens->SNr|same": dict(
+        outcome="supported", existence="A", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("LyndBalta1994a", "Kita2006"), flags=['added in atlas v1 (user decision 2026-12-22)', '1 abstract (existence)'],
+        note='Ventral striatum innervates medial pars reticulata (anterograde). Sign as Nuc_Accumbens->GPi (B).'),
+    "Nuc_Accumbens->GPe|same": dict(
+        outcome="supported", existence="A", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("Haber1990", "Kita2006"), flags=['added in atlas v1 (user decision 2026-12-22)', '1 abstract (existence)'],
+        note='Ventral striatum terminates in the rostral pole of GPe. Sign as Nuc_Accumbens->GPi (B).'),
+    "SNr->Thal_MD|same": dict(
+        outcome="supported", existence="B", sign_level="C", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("Ilinsky1985", "Pare1990"), flags=['added in atlas v1 (user decision 2026-12-22)', '1 abstract (existence)', 'closes the PFC loop'],
+        note='SN -> MDmc, MDmf, MDpc, MDdc (SN compartment not named, B). No other basal ganglia route back to PFC exists in the atlas. Sign as SNr->Thal_VA (C).'),
+    "Inf_Olive->Vermis|mid": dict(
+        outcome="supported", existence="B", sign_level="U", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Brodal1981"), flags=['added in atlas v1 (user decision 2026-12-22)', '1 abstract', 'side: n/a (midline)'],
+        note='Vermal lobules V, VII, VIII receive from caudal MAO (zone A); Vermis row B. Sign as the other climbing-fibre edges (U).'),
+    "Vermis->Interposed_Fastigial|mid": dict(
+        outcome="supported", existence="B", sign_level="B", sign=-1, atlas_sign=-1, strength="none (no quantitative measure)",
+        sources=_src("Haines1991", "Crook2007", "Uematsu2022"), flags=['added in atlas v1 (user decision 2026-12-22)', '1 abstract (existence)', 'side: n/a (midline)'],
+        note='A zone (vermis) -> medial (fastigial) nucleus; Vermis row B. Sign: Purkinje cells GABAergic (B, as Cerebellar_Ctx->deep nuclei).'),
+    "OFC->Nuc_Basalis|same": dict(
+        outcome="supported", existence="B", sign_level="C", sign=+1, atlas_sign=+1, strength="none (no quantitative measure)",
+        sources=_src("Ghashghaei2001", "Mesulam1984"), flags=['added in atlas v1 (user decision 2026-12-22)'],
+        note='Posterior orbitofrontal cortex -> diagonal band and anterior nucleus basalis; Nuc_Basalis row B. Replaces PFC->Nuc_Basalis. Sign: cortical glutamate, extrapolated across neuron classes (C).'),
+})
+
+# ── Atlas v1 removals: no source found (not disproved). Records kept for history. ──
+REMOVED_V1 = (
+    "Cerebellar_Ctx_Motor->Vermis|mid", "Cerebellar_Ctx_Sensory->Vermis|mid",
+    "Vermis->Cerebellar_Ctx_Motor|mid", "Vermis->Cerebellar_Ctx_Sensory|mid",
+    "Thal_VA->Thal_VL|same", "Thal_VL->Thal_VA|same",
+    "Dentate->TRN|same", "TRN->Dentate|same",
+    "Nuc_Basalis->RF|mid", "PFC->Nuc_Basalis|same",
+)
+for _k in REMOVED_V1:
+    PROVENANCE[_k]["flags"] = PROVENANCE[_k]["flags"] + ["removed in atlas v1: no source found (not disproved)"]
+
+# Decisions recorded at closure (2026-12-22)
+for _k in ("Habenula->VTA|mid", "Habenula->Raphe|mid"):
+    PROVENANCE[_k]["flags"] = PROVENANCE[_k]["flags"] + [
+        "net-effect exception (user decision D4b): atlas -1 kept for a glutamatergic source; stands for "
+        "LHb -> RMTg (GABA) -> target. Method artifact, type 2: the model has no RMTg population"]
+for _k in ("Amygdala->VTA|mid", "Amygdala->Locus_Coeruleus|same"):
+    PROVENANCE[_k]["flags"] = PROVENANCE[_k]["flags"] + [
+        "sign disputed (user decision D5, deferred): atlas +1 kept; revisit before the Stage 4 pre-registration "
+        "(Amygdala is LC's only input, so a flip could silence LC)"]
+PROVENANCE["Nuc_Accumbens->Habenula|same"]["flags"] = PROVENANCE["Nuc_Accumbens->Habenula|same"]["flags"] + [
+    "kept in atlas v1 (open): its replacement GPi->Habenula was skipped because the GPi->LHb sign in primates is "
+    "unclear (Hong & Hikosaka 2008 show the projection, not its transmitter; rodent EP->LHb co-releases "
+    "glutamate and GABA)"]
+
+# Deferred items and the stage by which each must be decided (user decision 2026-12-22)
+DEFERRED = {
+    "D3: reward error external (i) vs in-circuit (ii); NAc->SNc and Caudate->SNc": "Stage 4 pre-registration",
+    "D5: Amygdala->VTA and Amygdala->LC sign": "before the Stage 4 pre-registration",
+    "GPi->Habenula (sign unclear) and NAc->Habenula removal": "Stage 4 pre-registration",
+    "34 cortico-cortical add candidates": "before Stage 7",
+    "Stage 5 cerebellar additions (Interposed->Inf_Olive, Interposed->Thal_VL, SMA/Interposed->Pontine, ...)": "Stage 5",
+    "Stage 6 hippocampal additions (Hippocampus<->Thal_Ant; LC, raphe, VTA, basalis, amygdala -> hippocampus)": "Stage 6",
+    "new node RMTg": "Stage 4 pre-registration (only if D4 moves to option c)",
+    "new node CM/PF (thalamostriatal)": "Stage 4 pre-registration",
+    "new nodes CL, NRTP": "Stage 5",
+    "new nodes SC, ZI; amygdala split": "before Stage 7",
+    "diffuse modulatory projections (LC, raphe, basalis -> all cortex)": "the stage that uses neuromodulation; at latest before Stage 7",
+}
+
+
 # Major primate pathways absent from the atlas (proposals only; user decides at closure).
 # Listed under the user's amendment 1 (2026-12-22). Only level-A entries meet the pre-registered rule for
 # subcortical add candidates (clarification 2); B entries are listings, not add candidates.

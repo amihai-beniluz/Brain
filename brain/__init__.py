@@ -8,5 +8,6 @@ Public API::
 Run the full build+export pipeline with ``python -m brain``.
 """
 from .builder import CnsGraphBuilder
+from .version import ATLAS_VERSION, FINGERPRINTS
 
-__all__ = ["CnsGraphBuilder"]
+__all__ = ["CnsGraphBuilder", "ATLAS_VERSION", "FINGERPRINTS"]
