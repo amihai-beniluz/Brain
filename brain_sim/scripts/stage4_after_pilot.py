@@ -35,6 +35,8 @@ import sys
 import time
 
 PY = sys.executable
+PILOT_PATTERN = "stage4_pilot.sh (run|resume)"
+POLL = 60
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -46,7 +48,7 @@ def log(path, msg):
 
 
 def pilot_running() -> bool:
-    r = subprocess.run(["pgrep", "-f", "stage4_pilot.sh run"], capture_output=True, text=True)
+    r = subprocess.run(["pgrep", "-f", PILOT_PATTERN], capture_output=True, text=True)
     return bool(r.stdout.strip())
 
 
@@ -61,7 +63,7 @@ def amendment_steps():
     return start - start % se, start, end
 
 
-def watch(pilot: str, glog: str):
+def watch(pilot: str, glog: str, poll: float = None):
     import torch
     snap_lo, _, end = amendment_steps()
     steps = (snap_lo, end)
@@ -85,7 +87,7 @@ def watch(pilot: str, glog: str):
                         log(glog, f"snapshot A2 step {st['step']} -> {dst}")
             except Exception as e:             # a save in progress; try next time
                 log(glog, f"snapshot read skipped: {e!r}")
-        time.sleep(60)
+        time.sleep(poll or POLL)
     log(glog, "pilot driver has exited")
 
 
@@ -94,10 +96,10 @@ def run(cmd, threads, logf):
     return subprocess.run(cmd, env=env, stdout=open(logf, "a"), stderr=subprocess.STDOUT).returncode
 
 
-def valid_reversal(state, n, outf, logf, threads=6):
+def valid_reversal(state, n, outf, logf, threads=6, eta=0.0):
     if not os.path.exists(outf):
-        rc = run([PY, "-m", "brain_sim.stage4", "valid", "--state", state, "--out", outf, "--n", str(n)],
-                 threads, logf)
+        rc = run([PY, "-m", "brain_sim.stage4", "valid", "--state", state, "--out", outf, "--n", str(n),
+                  "--eta", repr(eta)], threads, logf)
         if rc:
             raise RuntimeError(f"valid failed rc={rc}")
     return json.load(open(outf))
@@ -167,12 +169,15 @@ def gate(pilot: str, glog: str, bench_procs: int = 7) -> dict:
     g["enough_sessions"] = es
     # 4. futility: same 512 validation sessions
     if eta is not None:
-        a2_512 = valid_reversal(os.path.join(pilot, "A2.final.pt"), 4 if S.DRY else 512, os.path.join(pilot, "valid512_A2.json"),
+        n512 = 4 if S.DRY else 512
+        a2_512 = valid_reversal(os.path.join(pilot, "A2.final.pt"), n512, os.path.join(pilot, "valid512_A2.json"),
                                 os.path.join(pilot, "gate_eval.log"))
-        a3 = summ["arms"][f"A3_eta{eta:.3g}"]["valid_100"]
-        g["futility"] = {"A3_reversal": a3["reversal"], "A2_reversal_same_512": a2_512["reversal"],
+        a3 = valid_reversal(os.path.join(pilot, f"A3_eta{eta:.3g}.final.pt"), n512,
+                            os.path.join(pilot, "valid512_A3.json"), os.path.join(pilot, "gate_eval.log"), eta=eta)
+        g["futility"] = {"A3_reversal_same_512": a3["reversal"], "A2_reversal_same_512": a2_512["reversal"],
+                         "A3_reversal_in_training_eval": summ["arms"][f"A3_eta{eta:.3g}"]["valid_100"]["reversal"],
                          "A2_reversal_2048": summ["arms"]["A2"]["valid_100"]["reversal"],
-                         "A3_bandit": a3["bandit"], "A2_bandit_same_512": a2_512["bandit"]}
+                         "A3_bandit_same_512": a3["bandit"], "A2_bandit_same_512": a2_512["bandit"]}
         g["conditions"]["A3_beats_A2_reversal"] = a3["reversal"] > a2_512["reversal"]
     else:
         g["conditions"]["A3_beats_A2_reversal"] = False
@@ -221,7 +226,10 @@ def main():
     p.add_argument("--main", required=True)
     p.add_argument("--stop-file", required=True)
     p.add_argument("--no-launch", action="store_true")
+    p.add_argument("--dry", action="store_true", help="pipeline test (requires STAGE4_DRY)")
     a = p.parse_args()
+    if bool(os.environ.get("STAGE4_DRY")) != a.dry:
+        p.error("STAGE4_DRY and --dry must go together (a leftover STAGE4_DRY would make a tiny run)")
     glog = os.path.join(a.pilot, "gate.log")
     log(glog, f"watcher start, code at {HERE} commit "
               f"{subprocess.run(['git', '-C', HERE, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()}")
@@ -229,7 +237,11 @@ def main():
     if os.path.exists(a.stop_file):
         log(glog, "STOP file present after the pilot: no gate, no launch")
         return 75
-    g = gate(a.pilot, glog)
+    try:
+        g = gate(a.pilot, glog)
+    except Exception as e:                      # fail safe, but leave a report
+        import traceback
+        g = {"launch": False, "stop": f"gate error: {e!r}", "traceback": traceback.format_exc(), "conditions": {}}
     json.dump(g, open(os.path.join(a.pilot, "gate.json"), "w"), indent=1, default=float)
     log(glog, f"gate: launch={g['launch']} conditions={g['conditions']} stop={g.get('stop')}")
     if not g["launch"] or a.no_launch:
@@ -237,7 +249,8 @@ def main():
     eta = g["pilot_summary"]["chosen_eta"]
     log(glog, f"launching the main run: eta={eta}, slots={g['slots']}")
     os.execvp("caffeinate", ["caffeinate", "-i", PY, "-m", "brain_sim.scripts.stage4_main", "--eta", repr(eta),
-                             "--out", a.main, "--stop-file", a.stop_file, "--slots", str(g["slots"])])
+                             "--out", a.main, "--stop-file", a.stop_file, "--slots", str(g["slots"])]
+              + (["--dry"] if a.dry else []))
 
 
 if __name__ == "__main__":

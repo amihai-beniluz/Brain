@@ -33,10 +33,13 @@ def main():
     p.add_argument("--slots", type=int, default=7)
     p.add_argument("--seeds", type=int, nargs="+", default=list(range(7)))
     p.add_argument("--map", action="store_true", help="also run the descriptive lesion map after the tests")
-    p.add_argument("--dry-ignore-checks", action="store_true", help="pipeline test only (needs STAGE4_DRY)")
+    p.add_argument("--dry", action="store_true", help="pipeline test (requires STAGE4_DRY)")
+    p.add_argument("--dry-ignore-checks", action="store_true", help="pipeline test only (needs --dry)")
     a = p.parse_args()
-    if a.dry_ignore_checks and not os.environ.get("STAGE4_DRY"):
-        p.error("--dry-ignore-checks is only for STAGE4_DRY pipeline tests")
+    if bool(os.environ.get("STAGE4_DRY")) != a.dry:
+        p.error("STAGE4_DRY and --dry must go together (a leftover STAGE4_DRY would make a tiny run)")
+    if a.dry_ignore_checks and not a.dry:
+        p.error("--dry-ignore-checks is only for --dry pipeline tests")
     os.makedirs(a.out, exist_ok=True)
     log_path = os.path.join(a.out, "main.log")
 
@@ -81,15 +84,36 @@ def main():
                                           "--map"],
                     os.path.join(d, f"test_{arm}.map.done"), [f"t{arm}{s}"] + [f"t{x}{y}" for x in ("A3", "A2")
                                                                                for y in a.seeds], kind="test")
-    # priority: trunks, then A3 before A2, then checks/tests as they become ready
-    order = list(jobs)
+    # priority: all trunks, all post-trunk checks, all A3 branches, all A2 branches, then the rest;
+    # at 7 slots each slot then runs trunk -> A3 -> A2 -> tests, so the gate's per-seed sum is exact
+    rank = lambda n: next(i for i, pre in enumerate(("trunk", "ctrunk", "A3", "A2", "cA3", "cA2", "tA3", "tA2", "m"))
+                          if n.startswith(pre))
+    order = sorted(jobs, key=rank)
     running = {}
     env = dict(os.environ, OMP_NUM_THREADS="1")
     log(f"start: eta={a.eta} seeds={a.seeds} slots={a.slots} jobs={len(jobs)} "
         f"commit={subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()}")
 
+    def check_ok(n):
+        try:
+            c = json.load(open(jobs[n]["out"]))
+        except (OSError, ValueError):
+            return None                     # missing or half-written: not done
+        return bool(c["b"] and c["c"]) or a.dry_ignore_checks
+
     def done(n):
+        if jobs[n]["check"]:
+            return check_ok(n) is True
         return os.path.exists(jobs[n]["out"])
+
+    # a restart must not walk past a check that failed before
+    for n in jobs:
+        if jobs[n]["check"] and os.path.exists(jobs[n]["out"]):
+            if check_ok(n) is None:
+                os.remove(jobs[n]["out"])   # half-written: redo
+            elif not check_ok(n):
+                log(f"refusing to continue: {n} failed earlier ({jobs[n]['out']})")
+                return 3
 
     def stop_all(reason):
         log(f"STOP: {reason}")

@@ -5071,3 +5071,34 @@ the benchmark's memory needs it).
   bias the striatum rests at 0.10, with a response of 0.122.
 - The bias is the first candidate for attempt 2. The pilot's post-trunk check reports the trained striatum's rest and
   response.
+
+**Reviewer check on the main-run code (2026-12-22): revise. Mechanical fixes applied:**
+1. **Leftover dry setting.** Both scripts refuse to run unless `STAGE4_DRY` and `--dry` go together. A leftover
+   setting can therefore no longer turn the main run into a tiny one.
+2. **Restart after a failed check.** A check counts as passed only if its JSON loads and b and c are true. On restart,
+   any check that failed earlier stops the run, and a half-written check file is redone. Check JSON is written
+   atomically. Tested: after a dry stop on a silent Thal_VA_R, a restart refuses to continue.
+3. **Queue order.** All trunks, then all post-trunk checks, then all A3 branches, then all A2 branches, then the rest.
+   At 7 slots each slot then runs trunk → A3 → A2 → tests, so the gate's per-seed time sum is exact rather than
+   optimistic.
+4. **Watcher.**
+   - It now matches a pilot started with either `run` or `resume`.
+   - It was tested against a stand-in "resumed" pilot: it took the snapshots at exactly the right steps and exited when
+     the stand-in ended.
+   - **If the pilot is ever stopped and resumed, restart the watcher too**, or the amendment loses its snapshots.
+5. **Futility check.** A3 and A2 are both scored by the same `valid` call, on the same 512 sessions, at the same
+   thread count. The strict ">" stays.
+6. **Scrambled feedback.** The within-session order is a permutation with no fixed points, so no trial gets its own
+   outcome.
+   - Sources: Hammond 1980 (J Exp Anal Behav 34:297) showed, in rats, that a zero contingency at an unchanged reward
+     probability lowers lever-pressing, and that this is not extinction. Balleine & Dickinson 1998 (Neuropharmacology
+     37:407) review contingency learning.
+   - Classic degradation adds free rewards on top of earned ones. Ours is closer to a yoked non-contingent control.
+   - A network that uses only feedback should therefore score about 0.50, so condition (d) mainly tests that the correct
+     option does not leak through another input.
+7. **Gate errors.** An error in the gate is now written to `gate.json` (no launch).
+
+**Not in the automatic run, to be done after it:**
+- the descriptive "A2 with online gradient steps, reward-only loss" reference. It is the item that would help read a
+  "both pass" outcome;
+- the learning-speed reporting (steps to leave the plateau, steps to criterion), to be rebuilt from the training logs.

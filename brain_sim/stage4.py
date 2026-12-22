@@ -267,6 +267,14 @@ class PaddedModel(nn.Module):
         return self.m(v, a, record=record)
 
 
+def derangement(n: int, gen) -> torch.Tensor:
+    """A random permutation with no fixed points (so a yoked outcome never comes from the same trial)."""
+    while True:
+        p = torch.randperm(n, generator=gen)
+        if not bool((p == torch.arange(n)).any()):
+            return p
+
+
 def eligibility(buf_pre: List[torch.Tensor], buf_post: List[torch.Tensor]) -> Optional[torch.Tensor]:
     """
     ``buf_*[-1]`` is the current step t (the reward step). Returns
@@ -298,7 +306,8 @@ def run_sessions(model: BrainRNN, vhead: ValueHead, sessions: Sequence[Session],
     the outcomes the same network received on the same sessions in the intact
     condition, in a random within-session order. So reward is independent of the
     current choice and of the hidden correct option, at an exactly matched rate
-    (a yoked-control / contingency-degradation design). With ``train`` the session loss is
+    (a yoked non-contingent control; contingency degradation: Hammond 1980, J Exp Anal
+    Behav 34:297; Balleine & Dickinson 1998, Neuropharmacology 37:407). With ``train`` the session loss is
     backpropagated in 4-trial windows (gradients accumulate; the caller steps the
     optimizer). Returns choices, rewards, deltas and the loss parts.
     """
@@ -331,8 +340,7 @@ def run_sessions(model: BrainRNN, vhead: ValueHead, sessions: Sequence[Session],
     deltas = torch.zeros(B, N_TRIALS)
     if rule.scramble and (yoke is None or tuple(yoke.shape) != (B, N_TRIALS)):
         raise ValueError("scrambled feedback needs yoke (B, N_TRIALS) from the intact condition")
-    scr_perm = torch.stack([torch.randperm(N_TRIALS, generator=noise_gen) for _ in range(B)]) \
-        if rule.scramble else None
+    scr_perm = torch.stack([derangement(N_TRIALS, noise_gen) for _ in range(B)]) if rule.scramble else None
     ce_sum = 0.0
     v_sum = 0.0
     window_loss = x.new_zeros(())
@@ -968,8 +976,9 @@ def main(argv=None):
         res = evaluate_sessions(model, vhead, a.n, VALID_SEED, RuleConfig(on=a.eta > 0, eta=a.eta))
         res.pop("_rewards")
         res.update({"step": st["step"], "eta": a.eta, "battery_mean": battery_mean(model)})
-    with open(a.out, "w") as fh:
+    with open(a.out + ".tmp", "w") as fh:
         json.dump(res, fh, indent=1, default=float)
+    os.replace(a.out + ".tmp", a.out)
     print(json.dumps({k: v for k, v in res.items() if k not in ("chain", "rates", "per_tract")}, default=float))
 
 
