@@ -65,3 +65,38 @@ def test_committed_html_carries_current_fingerprint(full):
         head = fh.readline()
     fp = graph_fingerprints(full)
     assert f"atlas_version={ATLAS_VERSION}" in head and fp["full"] in head
+
+
+# ── atlas version 0 stays buildable (Stage 4 original-wiring arm; v0 checkpoints) ──
+@pytest.fixture(scope="module")
+def sim_v0():
+    return build_sim_graph(verbose=False, version=0)
+
+
+def test_v0_reproduces_its_fingerprints(sim_v0):
+    full0 = build_full_atlas(0).G
+    fp = graph_fingerprints(full0)
+    fp["core"] = edge_fingerprint((e.src, e.dst, e.atlas_sign, e.neurotransmitter) for e in sim_v0.edges)
+    assert fp == FINGERPRINTS[0]
+    assert (full0.number_of_edges(), sim_v0.n_regions, sim_v0.n_edges) == (521, 92, 225)
+    assert sum(e.sign != e.atlas_sign for e in sim_v0.edges) == 12
+    assert atlas_identity(sim_v0)["atlas_version"] == 0
+
+
+def test_v0_pathmatched_shuffle_reproduces_the_feasibility_table(sim_v0):
+    from brain_sim.core import TERMINAL_REGIONS, shuffle_sim_graph
+    pm0 = shuffle_sim_graph(sim_v0, seed=0, match_paths=True)
+    inner = lambda g: {(e.src, e.dst) for e in g.edges
+                       if e.src not in TERMINAL_REGIONS and e.dst not in TERMINAL_REGIONS}
+    assert len(inner(sim_v0) & inner(pm0)) == 25 and pm0.graph.graph["swaps"] == 1890
+    assert pm0.graph.graph["atlas_version"] == 0
+
+
+@pytest.mark.parametrize("name", ["a6_s2.pt", "stage1/reserve/atlas_s0.pt", "stage1/reserve/pm_s0.pt"])
+def test_v0_checkpoints_still_load(name):
+    from brain_sim.run import load_checkpoint
+    path = os.path.join(ROOT, "brain_sim", "_runs", name)
+    if not os.path.exists(path):
+        pytest.skip(f"{name} not on this machine (runs are gitignored)")
+    model, ckpt = load_checkpoint(path)
+    assert model.sim.graph.graph["atlas_version"] == 0

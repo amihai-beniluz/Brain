@@ -3916,10 +3916,15 @@ Removed, recorded as **no source found, not disproved** (10 connections, 20 dire
 - PFC->Nuc_Basalis.
 
 **Skipped, with reasons:**
-- **GPi->Habenula was not added, and Nuc_Accumbens->Habenula (the 11th removal) was kept** (user rule for an unclear
-  sign). Hong & Hikosaka 2008 show the primate GPi->LHb projection and its reward signals, but not its transmitter. In
-  rodents, entopeduncular->LHb terminals co-release glutamate and GABA (White 2026 preprint, background). The sign in
-  primates is therefore unclear. Open item for the Stage 4 pre-registration.
+- **GPi->Habenula was not added, and Nuc_Accumbens->Habenula (the 11th removal) was kept.** Conservative overnight
+  call under the user's rule for an unclear sign. Corrected after review: the evidence is stronger than first stated.
+  - Primate physiology: GPb/GPi stimulation excites LHb at short latency (Hong & Hikosaka 2013, macaque). By our scale
+    that is sign level B, net excitatory. Caveat: electrical stimulation may also recruit passing fibres.
+  - The transmitter has not been shown in primates. Hong & Hikosaka 2008 show the projection and its signals, not the
+    transmitter.
+  - In rodents, entopeduncular->LHb terminals co-release glutamate and GABA (Shabel et al. 2014, background).
+  - Open for the user: is level-B physiology enough to add GPi->Habenula as +1 and remove NAc->Habenula, as D4
+    planned? For comparison, tonight's SNr->Thal_MD has sign level C and Inf_Olive->Vermis U.
 - D4: Habenula->VTA and Habenula->Raphe keep -1, recorded as **net-effect exceptions** (type 2: no RMTg population).
 - D5: Amygdala->VTA and Amygdala->LC keep +1, recorded as **"sign disputed"**. Revisit before the Stage 4 pre-registration.
 - D3: NAc->SNc and Caudate->SNc were not added (deferred to the Stage 4 pre-registration; the user leans towards an
@@ -3929,6 +3934,8 @@ Removed, recorded as **no source found, not disproved** (10 connections, 20 dire
 - **No core region lost all inputs or all outputs.** Only MGB_L/R have no input, as in v0 (input relays). Core
   membership is unchanged (92 regions). Vermis now has a biological input (Inf_Olive) and output (Interposed_Fastigial);
   Nuc_Basalis's input is OFC.
+- **SNr->Thal_MD wording (exact claim):** there was no basal ganglia–thalamus–PFC route. A dopamine route
+  NAc->Habenula->VTA->PFC exists, but it is not thalamic.
 - **The 12 promoted edges are all gone.** v0's 12 sign-0 glutamate edges were the 8 vermis joins and the 4 Thal_VA<->VL
   edges, all removed. `_simulation_sign` now matches nothing; the rule stays in the code.
 - **The builder's per-system audit** (`python -m brain`) now reports Thal_VL, TRN and Nuc_Basalis as orphans within their
@@ -3944,11 +3951,19 @@ Removed, recorded as **no source found, not disproved** (10 connections, 20 dire
   - Seed 0's shortest route runs Aud_Cortex -> TRN -(inhibitory)-> Thal_VL, and Thal_VL is silent at initialisation.
   - With a visual stimulus on, as in every task, the change reaches M1 in all seven seeds, at step 14-18. The atlas
     reaches it at 14.
-  - To be considered in the Stage 4 pre-registration.
-- **Tests:** 160 pass. Three tests changed, each with the reason in the test:
+  - The Stage 4 pre-registration must address it: a wiring difference on reaction-time tasks could partly be a
+    latency effect.
+- **Atlas v0 stays buildable** (fix after review round 1): `build_full_atlas(version=0)` and
+  `build_sim_graph(version=0)` skip the v1 method. The graph carries `atlas_version`. `load_checkpoint` honours the
+  checkpoint's version; checkpoints without an `atlas` block are v0. Tests check that v0 gives:
+  - its stored fingerprints;
+  - 521/225 edges and 12 promoted edges;
+  - the 1890-swap / 25-kept shuffle.
+  They also check that Stage 1 checkpoints still load.
+- **Tests:** 165 pass (160 before review round 1). Three tests changed, each with the reason in the test:
   - the shuffle reproduction test now pins v1 (2010 swaps, 25 kept);
   - the promoted-edge test pins 12 (v0) and 0 (v1);
-  - the readout latency test checks the atlas exactly and the shuffle with a visual stimulus.
+  - the readout latency test checks the atlas exactly, and the shuffle with a visual stimulus (pinned at the measured 18).
   - The new `brain_sim/tests/test_atlas_version.py` covers: version and fingerprints, every core connection has a
     record, removed edges absent, no region without input or output, and the HTML stamp.
 - **Provenance:**

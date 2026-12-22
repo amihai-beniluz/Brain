@@ -125,6 +125,8 @@ _S = {
     "Hong2013": ("24294200", "Hong & Hikosaka 2013, Front Hum Neurosci 7:778", "macaque", "electrical stimulation, recording",
                  "GPb/GPi stimulation excites LHb at short latency; ventral pallidum stimulation inhibits LHb; striatal "
                  "effects have longer latencies, possibly via GPb or VP"),
+    "Shabel2014": ("25237099", "Shabel, Proulx, Piriz & Malinow 2014, Science 345:1494", "rat", "slice electrophysiology",
+                   "entopeduncular -> LHb terminals co-release GABA and glutamate (background; rodent)"),
     "Parent1981": ("7470948", "Parent, Gravel & Boucher 1981, Brain Res Bull 6:23", "rat, cat, squirrel monkey", "HRP retrograde",
                    "habenula injections in monkey label mainly lateral hypothalamus, plus LPO, SI, diagonal band, septum, "
                    "and rostral GPi (striatum not named)"),
@@ -977,15 +979,14 @@ for _k in ("Amygdala->VTA|mid", "Amygdala->Locus_Coeruleus|same"):
         "sign disputed (user decision D5, deferred): atlas +1 kept; revisit before the Stage 4 pre-registration "
         "(Amygdala is LC's only input, so a flip could silence LC)"]
 PROVENANCE["Nuc_Accumbens->Habenula|same"]["flags"] = PROVENANCE["Nuc_Accumbens->Habenula|same"]["flags"] + [
-    "kept in atlas v1 (open): its replacement GPi->Habenula was skipped because the GPi->LHb sign in primates is "
-    "unclear (Hong & Hikosaka 2008 show the projection, not its transmitter; rodent EP->LHb co-releases "
-    "glutamate and GABA)"]
+    "kept in atlas v1 (open): its replacement GPi->Habenula was skipped overnight as a conservative call: "
+    "net excitatory in primate physiology (Hong & Hikosaka 2013, sign level B; electrical stimulation may also recruit passing fibres); transmitter not shown (Hong & Hikosaka 2008); in rodents, entopeduncular->LHb terminals co-release glutamate and GABA (Shabel et al. 2014, background). User to decide whether level-B physiology is enough to add GPi->Habenula as +1"]
 
 # Deferred items and the stage by which each must be decided (user decision 2026-12-22)
 DEFERRED = {
     "D3: reward error external (i) vs in-circuit (ii); NAc->SNc and Caudate->SNc": "Stage 4 pre-registration",
     "D5: Amygdala->VTA and Amygdala->LC sign": "before the Stage 4 pre-registration",
-    "GPi->Habenula (sign unclear) and NAc->Habenula removal": "Stage 4 pre-registration",
+    "GPi->Habenula (+1 at sign level B from physiology, transmitter unknown) and NAc->Habenula removal": "Stage 4 pre-registration",
     "34 cortico-cortical add candidates": "before Stage 7",
     "Stage 5 cerebellar additions (Interposed->Inf_Olive, Interposed->Thal_VL, SMA/Interposed->Pontine, ...)": "Stage 5",
     "Stage 6 hippocampal additions (Hippocampus<->Thal_Ant; LC, raphe, VTA, basalis, amygdala -> hippocampus)": "Stage 6",

@@ -145,11 +145,23 @@ class SimGraph:
                 f"{sum(e.sign == 0 for e in self.edges)} modulatory)")
 
 
-def build_full_atlas() -> CnsGraphBuilder:
-    """Run the ``brain`` build pipeline in memory. No file is written."""
+def build_full_atlas(version: int = None) -> CnsGraphBuilder:
+    """Run the ``brain`` build pipeline in memory. No file is written.
+
+    ``version`` selects the atlas version (default: the current one). Version 0
+    is the pre-Stage-3 atlas: the same pipeline without the v1 corrections. It is
+    kept buildable for the Stage 4 original-wiring arm and for v0 checkpoints.
+    """
+    from brain.version import ATLAS_VERSION
+    version = ATLAS_VERSION if version is None else int(version)
+    if version not in (0, 1):
+        raise ValueError(f"unknown atlas version {version}")
+    methods = BUILD_METHODS if version == 1 else tuple(
+        m for m in BUILD_METHODS if m != "build_atlas_v1_corrections")
     b = CnsGraphBuilder()
-    for name in BUILD_METHODS:
+    for name in methods:
         getattr(b, name)()
+    b.atlas_version = version
     # Same post-build steps main() performs before exporting; both are pure
     # graph operations (symmetry enforcement + coordinate assignment).
     b.enforce_symmetry()
@@ -172,9 +184,9 @@ def _simulation_sign(atlas_sign: int, neurotransmitter: str) -> int:
     return atlas_sign
 
 
-def build_sim_graph(verbose: bool = True) -> SimGraph:
-    """Build the atlas and reduce it to the stage-1 simulation sub-network."""
-    builder = build_full_atlas()
+def build_sim_graph(verbose: bool = True, version: int = None) -> SimGraph:
+    """Build the atlas (``version``, default current) and reduce it to the stage-1 simulation sub-network."""
+    builder = build_full_atlas(version)
     G: nx.DiGraph = builder.G.copy()
     n_full, e_full = G.number_of_nodes(), G.number_of_edges()
 
@@ -220,6 +232,7 @@ def build_sim_graph(verbose: bool = True) -> SimGraph:
             label=data.get("label", ""),
         ))
 
+    H.graph["atlas_version"] = builder.atlas_version
     sim = SimGraph(graph=H, regions=regions, edges=edges)
 
     if verbose:
@@ -245,10 +258,11 @@ def atlas_identity(sim: "SimGraph" = None) -> Dict:
     fingerprint is stored as ``wiring``. ``core`` is the unshuffled atlas core.
     """
     from brain.version import ATLAS_VERSION, edge_fingerprint, graph_fingerprints
-    atlas_sim = build_sim_graph(verbose=False)
-    full = graph_fingerprints(build_full_atlas().G)
+    version = ATLAS_VERSION if sim is None else sim.graph.graph.get("atlas_version", ATLAS_VERSION)
+    atlas_sim = build_sim_graph(verbose=False, version=version)
+    full = graph_fingerprints(build_full_atlas(version).G)
     fp = lambda g: edge_fingerprint((e.src, e.dst, e.atlas_sign, e.neurotransmitter) for e in g.edges)
-    out = {"atlas_version": ATLAS_VERSION, "full": full["full"], "nodes": full["nodes"],
+    out = {"atlas_version": version, "full": full["full"], "nodes": full["nodes"],
            "core": fp(atlas_sim)}
     if sim is not None:
         out["wiring"] = fp(sim)
@@ -340,6 +354,7 @@ def shuffle_sim_graph(sim: SimGraph, seed: int, swaps_per_edge: int = 10,
         if done < target or not on_input_to_m1_path(H):
             continue        # too few swaps, or the on-path rule broke: redraw
         H.graph.update({"wiring": "shuffled", "wiring_seed": seed,
+                        "atlas_version": sim.graph.graph.get("atlas_version"),
                         "frozen": sorted(frozen),
                         "restarts": k, "swaps": done})
         new_edges = [SimEdge(src=s_, dst=d_, sign=e.sign, atlas_sign=e.atlas_sign,
@@ -453,6 +468,7 @@ def _path_matched_shuffle(sim: SimGraph, seed: int, swaps_per_edge: int,
     atlas_pairs = {(e.src, e.dst) for e in sim.edges}
     kept = sum((edges[i][0], edges[i][1]) in atlas_pairs for i in movable)
     H.graph.update({"wiring": "shuffled", "wiring_seed": seed, "match_paths": True,
+                    "atlas_version": sim.graph.graph.get("atlas_version"),
                     "frozen": sorted(frozen), "restarts": 0, "swaps": accepted,
                     "proposals": proposals, "valid_proposals": valid,
                     "interior_kept": kept, "interior_edges": len(movable),

@@ -398,6 +398,7 @@ def test_readout_latency_is_four_steps(sim, pm):
     assert first_change(sim, visual_on=True) == 10 + LATENCY
     t = first_change(pm, visual_on=True)
     assert t is not None and t >= 10 + LATENCY
+    assert t == 18, "measured at Stage 3 closure (atlas v1, seed-0 shuffle); a change means drift"
 
 
 @pytest.mark.parametrize("task", ALL_TASKS)

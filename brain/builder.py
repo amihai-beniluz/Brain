@@ -1744,9 +1744,11 @@ class CnsGraphBuilder(HtmlExportMixin):
                 raise RuntimeError(f"atlas v1: edge to remove is missing: {src} -> {dst}")
             self.G.remove_edge(src, dst)
         # Nuc_Accumbens -> Habenula (U) is NOT removed: its replacement,
-        # GPi -> Habenula, was skipped because its sign in primates is unclear
-        # (Hong & Hikosaka 2008 show the projection but not its transmitter;
-        # rodent EP -> LHb terminals co-release glutamate and GABA). Open item.
+        # GPi -> Habenula, was skipped overnight as a conservative call. Its effect
+        # is net excitatory in primate physiology (Hong & Hikosaka 2013, sign level
+        # B; stimulation may recruit passing fibres), but its transmitter has not
+        # been shown (Hong & Hikosaka 2008); rodent EP -> LHb terminals co-release
+        # glutamate and GABA (Shabel et al. 2014). Open for the user's decision.
 
         # ── D1: corticostriatal inputs (type 1) ────────────────────────────────
         self._bi("PFC", "Caudate", "Corticostriatal — PFC to Caudate (Selemon & Goldman-Rakic 1985)",

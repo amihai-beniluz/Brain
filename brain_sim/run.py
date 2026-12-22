@@ -122,11 +122,14 @@ def load_checkpoint(path: str, sim: Optional[SimGraph] = None):
     Rebuild a checkpoint's network. A shuffled-wiring checkpoint is rebuilt
     from its wiring seed (``shuffle_sim_graph`` is deterministic) and its edge
     list must match the stored one; checkpoints without a ``wiring`` entry
-    predate stage 0 and are atlas-wired.
+    predate stage 0 and are atlas-wired. The atlas version comes from the
+    checkpoint's ``atlas`` block; checkpoints without one predate Stage 3 closure
+    and are atlas version 0.
     """
     ckpt = torch.load(path, map_location="cpu")
     wiring = ckpt.get("wiring", {"kind": "atlas"})
-    sim = sim or build_sim_graph(verbose=False)
+    version = ckpt.get("atlas", {}).get("atlas_version", 0)
+    sim = sim or build_sim_graph(verbose=False, version=version)
     if wiring["kind"] == "shuffled" and sim.graph.graph.get("wiring") != "shuffled":
         sim = shuffle_sim_graph(sim, int(wiring["seed"]),
                                 match_paths=bool(wiring.get("match_paths", False)))
