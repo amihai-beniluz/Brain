@@ -653,7 +653,12 @@ def periodic_check(model, step: int, with_battery: bool) -> Dict:
                "dopamine": c["dopamine"],
                "region_rates": {r: [round(mu, 4), round(act, 3)] for r, (mu, act) in st.items()},
                "homeo_by_region": {r: round(float(model.homeo[model.sim.idx(r)].mean()), 4)
-                                   for r in model.sim.regions}}
+                                   for r in model.sim.regions},
+               "homeo_abs_max_by_region": {r: [round(float(model.homeo[model.sim.idx(r)].abs().mean()), 4),
+                                               round(float(model.homeo[model.sim.idx(r)].abs().max()), 4)]
+                                           for r in model.sim.regions},
+               "bias_by_region": {r: round(float(model.bias[model.sim.idx(r)].mean()), 4)
+                                  for r in model.sim.regions}}
         W = model.effective_tract_weights().abs().mean((1, 2))
         watch = ("GPi", "SNr", "Thal_VA", "Thal_MD")
         row["tract_mean_abs_w"] = {f"{e.src}->{e.dst}": round(float(W[k]), 5) for k, e in
@@ -671,7 +676,7 @@ def train(seed: int, out_dir: str, *, wiring: str = "v2", levels: Optional[Dict[
           stop_at: Optional[int] = None, state_every: int = 500, eval_at: Sequence[int] = (),
           stop_file: Optional[str] = None, log_every: int = 50, n_valid: int = 512,
           lr: float = RECIPE["lr"], homeo_tau: Optional[float] = None, check_every: int = 0,
-          battery_every: int = 0) -> Optional[str]:
+          battery_every: int = 0, keep_at: Sequence[int] = ()) -> Optional[str]:
     """
     ``arm`` "trunk" runs global steps 1..TRUNK_STEPS (battery only). Any other arm
     ("A2", "A3", ...) loads ``start_from`` (the trunk state) and runs to
@@ -768,6 +773,9 @@ def train(seed: int, out_dir: str, *, wiring: str = "v2", levels: Optional[Dict[
         stop = stop_file and os.path.exists(stop_file)
         if step % state_every == 0 or stop or step == end:
             save_state(state_path, step, model, vhead, opt, sched, gens, {"meta": meta, **homeo_extra(model, r0)})
+        if step in keep_at:
+            save_state(os.path.join(out_dir, f"{tag}.step{step}.pt"), step, model, vhead, opt, sched, gens,
+                       {"meta": meta, **homeo_extra(model, r0)})
         if stop and step < end:
             print(f"[state] {tag}: clean stop at step {step}", flush=True)
             return None
@@ -1010,6 +1018,7 @@ def main(argv=None):
     t.add_argument("--homeo-tau", type=float, default=None, help="exploratory homeostatic rule (steps)")
     t.add_argument("--check-every", type=int, default=0)
     t.add_argument("--battery-every", type=int, default=0)
+    t.add_argument("--keep-at", type=int, nargs="*", default=[])
     c = sub.add_parser("check")
     c.add_argument("--state", required=True)
     c.add_argument("--out", required=True)
@@ -1056,7 +1065,8 @@ def main(argv=None):
     if a.cmd == "train":
         r = train(a.seed, a.out, arm=a.arm, eta=a.eta, start_from=a.start_from, stop_at=a.stop_at,
                   stop_file=a.stop_file, eval_at=a.eval_at, n_valid=a.n_valid, state_every=a.state_every,
-                  homeo_tau=a.homeo_tau, check_every=a.check_every, battery_every=a.battery_every)
+                  homeo_tau=a.homeo_tau, check_every=a.check_every, battery_every=a.battery_every,
+                  keep_at=a.keep_at)
         raise SystemExit(0 if r else 75)
     model, vhead, meta, st = load(a.state)
     if a.cmd == "check":

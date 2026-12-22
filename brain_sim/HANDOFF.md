@@ -5325,3 +5325,35 @@ do not change training.
 - Success (fixed): a, b and c pass at step 16,000, and the battery is ≥ 0.931 (within
   2 points of 0.951). Reported whatever the outcome. No pilot or main run follows.
 - It runs from a separate pinned checkout, so later edits cannot reach it.
+
+**Reviewer round on the design (2026-12-23): proceed.** Recorded before launch, as
+asked:
+1. **Check b is not evidence.** The rule drives each unit back to its starting rate on
+   the same batch and measure that b uses, so a b pass is the rule working. The result
+   rests on a (the chain responds), c (the dopamine nuclei respond enough) and the
+   battery bar. The striatal gain fell 4× in stop 1, and holding mean rates does not
+   obviously restore gains.
+2. **Convergence.** A silent unit's h rises only at r0/τ per step, about 2.5e-4 for VA.
+   Undoing stop 1's extra inhibition would take about 9,000 steps, and the chained
+   integrators can oscillate slowly. If a or c fail while the rate error is still
+   shrinking at step 16,000, the reading is "not converged within the trunk", not "the
+   rule fails". A longer run would be a new decision for the user.
+3. **Windup.** The learned bias has the same form as h and Adam can outrun h, so
+   backprop could cancel it. The checks now log per region the mean h, mean |h|, max |h|
+   and mean bias. States are kept at steps 4,000, 8,000 and 12,000, for timing.
+4. **Biological basis.** The sources show slow homeostasis in cortex, striatum, the
+   stomatogastric ganglion and spinal neurons. None shows it in GPi/SNr, VA or MD,
+   where the rule has to act, so category 1 there is an extrapolation. Two choices are
+   mine, not the user's wording:
+   - each **unit**, not each region: Hengen's set point is per cell, and only per-unit
+     regulation undoes the GPi split;
+   - all 92 regions, read as "every core region".
+5. **The −35-point battery loss** when GPi/SNr are lesioned does not separate drift
+   from suppression: any long-silent region frees its downstream weights. It is
+   removed as evidence for suppression, so the reading is "mixed", leaning on the GPi/SNr
+   rate rise only.
+6. **After the run**, no-training lesions on the new trunk test whether VA/MD reach
+   cortex: VA+MD, GPi+SNr, and GPi+SNr+VA+MD. Passing a-c does not show this.
+- Run: from a pinned checkout, output in the main tree's `_runs/stage4/homeo_diag_s7`
+  (new directory), with STAGE4_DRY unset. Off is still bit-identical, re-tested after
+  the logging change.
