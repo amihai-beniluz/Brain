@@ -4825,3 +4825,79 @@ region whose mean drive is inhibitory sits below the rectifier floor unless it h
   - The striatum at rest (0.66-0.71) is in the compressed range of the normalisation, so +0.5 current moves it only
     about 0.04-0.05. That is little room for the direct pathway; reported, not fixed.
 
+
+## Stage 4 — final drive rule (user decisions 2026-12-22; one pass, no training)
+
+**User decisions:**
+1. Thalamic drive for Thal_VA, Thal_VL and Thal_MD under the same level rule. No drive if a region is already ≥ 0.2.
+   Fixed, not learnable.
+2. LC, Raphe and Purkinje are deferred to Stages 5-7. Raphe is still silent, so serotonin remains untested. Logged in
+   the ROADMAP open questions.
+3. The shuffled wiring gets its own levels by the same rule, set by script before A4
+   (`python -m brain_sim.scripts.stage4_drive_levels pm<seed>`).
+4. Cortex → Thal_VA is logged as a missing-pathway candidate for before Stage 7. No atlas change now.
+5. Striatum: test a fixed negative bias on Caudate, Putamen and Nuc_Accumbens, the smallest that brings the resting rate
+   to ≤ 0.2 while at least 10 % of units stay active, then re-set all levels jointly. Keep it only if checks a-c pass
+   and the striatal response to +0.5 at least doubles. Otherwise drop it, use decision 1 alone, and record it as the
+   first candidate for attempt 2.
+
+**Sources (PubMed abstracts read):**
+- **Thalamic drive.** Type 1 in part, and type 2 in part.
+  - Steriade, McCormick & Sejnowski 1993, Science 262:679. On waking, the activation of several neuromodulatory
+    transmitter systems blocks the slow oscillations of thalamocortical networks and restores full responsiveness.
+  - McCormick 1992, Prog Neurobiol 39:337, is a review of neurotransmitter actions on thalamic neurons. Its abstract is
+    not on PubMed, so it is cited as a review without a claim from the abstract.
+  - Our brainstem arousal regions (LC, Raphe, basal forebrain) do not supply this arousal input in the model: Raphe is
+    silent, and their projections act as gain terms.
+  - It also covers the centring artifact (type 2), and the lack of any excitatory input to VA in our atlas.
+- **Striatum quiet at rest.** Wilson & Kawaguchi 1996, J Neurosci 16:2397. Spiny neurons recorded intracellularly in
+  vivo switch between a hyperpolarised Down state (−61 to −94 mV) and an Up state. The Up state is driven by a
+  maintained barrage of cortical excitation and is clamped by potassium currents. Spikes occur only in the Up state.
+  - The abstract does not give firing rates. That spiny neurons are nearly silent at rest is the standard reading, and
+    the abstract supports it only through the Down state.
+
+**Result** (`brain_sim/scripts/stage4_drive_levels.py` → `brain_sim/_runs/stage4/drive_levels_v2.txt`; finer search in
+`_runs/stage4/striatal_fine.py` → `striatal_fine.txt`; seeds 0, 1, 2, 7; noise on):
+
+- **Version A (decision 1 alone):**
+  - Levels: **GPe 4, GPi 4, SNr 4, STN 1, VTA 2, SNc 2, Dentate 1, Interposed_Fastigial 2, Thal_VA 1, Thal_VL 0.5,
+    Thal_MD 0** (Thal_MD was already above 0.2).
+  - **Checks a, b and c pass in all four seeds.**
+    - Thal_VL is now 0.21-0.30 with 88-97 % of units active (it was at the silence boundary).
+    - Thal_VA is 0.13-0.26.
+  - Silent: Raphe and VPL only.
+  - Striatum: rest 0.68, 94 % of units active; response to +0.5 is 0.046.
+- **Version B (striatal bias), on the ×2 grid {−0.25 … −8}:**
+
+  | bias | rest | units active, mean | units active, least active region | response |
+  |---|---|---|---|---|
+  | −1 | 0.35 | 0.60 | | 0.048 |
+  | **−2** | 0.10 | 0.20 | **Putamen 6-9 % (3 seeds), Caudate_L 9 % (seed 2)** | 0.122 |
+  | −1.25 (fine search) | 0.31 | 0.52 | 0.34 | 0.062 |
+  | −1.5 (fine search) | **0.214** | 0.38 | 0.16 | 0.126 |
+  | −1.75 (fine search) | 0.148 | 0.28 | **0.06** | 0.131 |
+
+  - At −2, checks a-c pass and the response is 2.7× that of A. But the bias also lowers GP/SNr: the levels re-set to
+    GPe 0, GPi 0.5, SNr 0.5, SNc 0.
+  - **No bias meets both conditions per region:** rest ≤ 0.2 *and* every striatal region in every seed with ≥ 10 % of
+    units active.
+  - At −2 the 10 % condition holds only on the mean across regions (0.20). Putamen would then be **silent by our own
+    criterion** (< 10 % active), and Putamen is the main site of the Stage 4 rule.
+- **Choice: version A.** The striatal condition was read per region, because a striatal region the rule cannot act on
+  would defeat the test. This reading was chosen after seeing the −2 result. It is stated here so the reviewer can
+  challenge it.
+  - The striatal bias is recorded as the **first candidate for attempt 2** (ROADMAP open question). The finer grid
+    shows the window is narrow: between −1.5 (rest just above 0.2) and −1.75 (Putamen too quiet).
+  - The striatum at 0.68 stays a reported limitation. It sits in the compressed range, so its response is small
+    (0.046).
+
+**Preregistration update (identical in every arm):**
+- Fixed drives as in version A, for the v2 wiring, in the shared trunk and in all v2 arms (A2, A3).
+- A1 (v0) and A4 (path-matched) get their own levels by the same script and rule before they run.
+- The levels are saved in each checkpoint.
+- **Post-trunk and end-of-training checks** (stop if a Stage 4 region is silent or the sign test fails):
+  - check (b) for silence;
+  - check (c) for the sign test;
+  - check (a) for the chain;
+  - plus the **striatal resting rate and its response to a +0.5 input**, reported alongside.
+- Stage 4 regions: Caudate, Putamen, Nuc_Accumbens, GPe, GPi, SNr, STN, VTA, SNc, Thal_VA, Thal_VL, Thal_MD, PFC, M1.
