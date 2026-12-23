@@ -5357,3 +5357,46 @@ asked:
 - Run: from a pinned checkout, output in the main tree's `_runs/stage4/homeo_diag_s7`
   (new directory), with STAGE4_DRY unset. Off is still bit-identical, re-tested after
   the logging change.
+
+## Stage 4 — exploratory homeostatic trunk: result (2026-12-23, seed 7, τ 1000, one setting)
+
+**Fixed criterion: FAILED** (check a). Exploratory, one seed; the battery passing does not offset a.
+
+| step 16,000 | untrained s7 | pilot stop 1 | homeo trunk |
+|---|---|---|---|
+| a / b / c | pass | fail / fail / fail | **fail** / pass / pass |
+| battery | — | 0.951 | 0.947 (bar 0.931) |
+| VA_L / MD_L rate | 0.256 / 0.157 | 0 / 0 | 0.375 / 0.243 (overshoot) |
+| striatal rest / response to +0.5 | — / 0.044 | 0.807 / 0.012 | 0.733 / 0.0175 |
+| GPi_L / VA_L / MD_L chain | −0.041 / 0.072 / 0.031 | −0.003 / 0 / 0 | −0.007 / 0.007 / 0.003 |
+
+- a never passed in 16 checks (closest at 8k: MD 0.003/0.005). VA/MD revived by step 3,000.
+- Set-point error flat at ~0.20 from 9k (also on the r0 measure: 0.264 / 0.215 / 0.203 / 0.201 at
+  4k/8k/12k/16k), so not "still converging"; mean |h| rises ~0.11 per 1,000 steps (2.35 at 16k;
+  per-unit max up to 21.7 in Putamen_L). Learned biases stay small (≤ 0.19).
+- **h set to 0** on the final trunk: battery 0.947 → 0.201; VA/MD_L silent; GPi 0.71/0.64, SNr
+  0.87/0.85. The direction (GPi/SNr up, VA/MD silent, as in stop 1) shows that training keeps
+  pushing toward the stop-1 state and h pushes back; the network now depends on h.
+- **Silent units** (mean rate < 0.01 excluding the first 4 steps, as region_stats): GPi 17 and 19
+  of 32, SNr 16 and 17 — the per-unit rule did not undo the GPi split. Over active units only the
+  chain is larger (GPi_R −0.039, SNr_R −0.024), so silent output units explain much of the GPi/SNr
+  shortfall. VA_L (32/32 active, 0.007) and MD_L (31/32, 0.003) are weak with no silent units: a
+  gain loss downstream too. The largest single loss is the striatum's own response (×0.38).
+- **Lesions, no training** (256 trials; homeo vs pilot trunk): intact 0.947 / 0.951; VA+MD 0.875 /
+  0.947; GPi+SNr 0.835 / 0.596; GPi+SNr+VA+MD 0.868 / 0.947. With the rule, VA/MD carry task
+  information to cortex (−7.2 points).
+- Reading: the rule holds region means but neither unit rates nor gains. Trunk reuse as the pilot
+  trunk: no (criterion failed; decision 5).
+- Reviewer: round 1 revise (per-unit failure, floor, overshoot — addressed above); round 2
+  **escalate**: a trunk-task fix changes the preregistered recipe and needs a training run outside
+  the sanctioned set; the draft's own rule (option 1 only if a-c pass but the lesion costs nothing)
+  does not hold; Pasupathy & Miller 2005 is reward-learned reversal, not instructed choice, so no
+  source for instructed pre-training was found; a rule+task run would need a task-without-rule
+  control and a pre-fixed lesion bar.
+- Files: `_runs/stage4/homeo_diag_s7/` (trunk.jsonl, post/lesions.json, post/units.json);
+  scripts `stage4_homeo_lesions.py`, `stage4_homeo_units.py`.
+
+**Attempt 2 (per-region striatal bias), report only: not accepted.** The bias was one shared value
+before. Per region: Caudate −1.75, Putamen −2.0, NAc −2.0. With the joint rule: rest 0.116, response
+0.130 (×2.9 vs 0.046), but Putamen falls silent (min active 0.03), b fails in all 4 seeds, a fails
+in seeds 1 and 2. Untrained acceptance would not address the post-training failure anyway.
